@@ -1,6 +1,6 @@
 # 用 FC 和 Agent Sandbox 提供 Codex Agents API
 
-[English](README.en.md) · [完整 HTTP API 参考](API.md) · [官方 Python SDK 调用示例](example_openai.py)
+[English](README.en.md) · [完整 HTTP API 参考](API.md) · [OpenAPI 3.1](openapi.yaml) · [官方 Python SDK 调用示例](example_openai.py)
 
 为内部工具提供一个可以持续对话、操作文件的 Codex HTTP 服务。业务客户端只需要 FC 的地址和应用访问密钥。例如，第一轮让 Codex 把两天的销量写成报告，第二轮让它读取同一份文件、补上第三天的数据，再通过 HTTP 下载。
 
