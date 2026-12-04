@@ -1,6 +1,6 @@
 # Serve Codex over HTTP with Function Compute and Agent Sandbox
 
-[中文](README.md) · [HTTP API reference](API.en.md) · [OpenAI Python client example](example_openai.py)
+[中文](README.md) · [HTTP API reference](API.en.md) · [OpenAPI 3.1](openapi.yaml) · [OpenAI Python client example](example_openai.py)
 
 Give a trusted application one HTTPS endpoint for multi-turn coding tasks. Each session owns one Alibaba Cloud Agent Sandbox. A user can ask Codex to write a sales report, send another message to update the same file, and download either turn's copy. The client needs the function URL and an application key.
 

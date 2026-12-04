@@ -1,0 +1,1163 @@
+openapi: 3.1.0
+info:
+  title: Codex session HTTP API
+  version: '2026-12-04'
+  description: HTTP contract for the codex-agents-apis example. Set fcHost to your deployed FC trigger. Only the listed
+    operations are supported. List query parameters may appear once. Other operations accept no query parameters.
+servers:
+- url: https://{fcHost}
+  variables:
+    fcHost:
+      default: your-function.example.invalid
+      description: Public FC HTTP trigger hostname from the deployment.
+security:
+- ApplicationBearer: []
+paths:
+  /v1/agents/sessions:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    post:
+      operationId: createSession
+      summary: Create a session
+      description: Provision a private Sandbox using the configured template. Initial input starts an asynchronous turn.
+        List turns to find its ID. Create has no idempotency key.
+      requestBody:
+        required: false
+        description: UTF-8 JSON object, at most 32,768 bytes.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSession'
+            example:
+              agent_id: codex
+              metadata: {run: e2e}
+              input: Use Python to add 12 and 19. Write just the decimal sum followed by one newline to result.md in
+                the current directory. Reply briefly.
+      responses:
+        '201':
+          description: Create a session. Returns Session.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_json, expected_object, unsupported_session_option, streaming_not_supported,
+            expected_codex_agent, unsupported_environment, invalid_metadata, expected_one_text_message, text_too_long,
+            invalid_unicode.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_initialized.
+        '409':
+          $ref: '#/components/responses/HttpError'
+          description: session_already_initialized.
+        '413':
+          $ref: '#/components/responses/HttpError'
+          description: body_too_large, invalid_body_length.
+        '422':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_request.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable,
+            sandbox_worker_not_ready.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured, invalid_model_endpoint, sandbox_cleanup_pending.
+  /v1/agents/sessions/{session_id}:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: getSession
+      summary: Retrieve a session
+      description: Read current session state and metadata. The session expires with its instance.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      responses:
+        '200':
+          description: Retrieve a session. Returns Session.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+    post:
+      operationId: updateSession
+      summary: Replace session metadata
+      description: Replace all metadata. Send {} or null as the metadata value to clear the map.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      requestBody:
+        required: true
+        description: UTF-8 JSON object, at most 32,768 bytes.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceMetadata'
+            example:
+              metadata: {purpose: sales}
+      responses:
+        '200':
+          description: Replace session metadata. Returns Session.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_json, expected_object, expected_metadata_update, invalid_metadata, invalid_unicode.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized.
+        '413':
+          $ref: '#/components/responses/HttpError'
+          description: body_too_large, invalid_body_length.
+        '422':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_request.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+    delete:
+      operationId: deleteSession
+      summary: Delete a session and release its instance
+      description: Release the instance, including its workspace, history and artifact snapshots. Further requests with
+        the ID receive 404.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      responses:
+        '200':
+          description: Delete a session and release its instance. Returns SessionDeleted.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDeleted'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/events:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    post:
+      operationId: submitEvent
+      summary: Submit a message or cancel the active turn
+      description: Accept one user message or one cancellation. Only one turn can run at a time. Poll the returned turn
+        ID for a terminal state. A new message after completion continues the same Codex thread.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        description: UTF-8 JSON object, at most 32,768 bytes.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitEvent'
+            examples:
+              message:
+                value:
+                  events:
+                  - type: agent.session.input.message
+                    input:
+                    - type: message
+                      role: user
+                      content:
+                      - type: input_text
+                        text: Read the existing result.md with Python. Append the sum of its first line and 7, as a decimal
+                          number followed by one newline. Keep the first line. Reply briefly.
+              cancel:
+                value:
+                  events:
+                  - {type: agent.session.input.cancel}
+      responses:
+        '202':
+          description: Submit a message or cancel the active turn. Returns Turn.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_json, expected_object, expected_one_event, unsupported_event, invalid_idempotency_key,
+            expected_one_text_message, text_too_long, invalid_unicode.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized.
+        '409':
+          $ref: '#/components/responses/HttpError'
+          description: turn_in_progress, no_active_turn, idempotency_key_conflict.
+        '413':
+          $ref: '#/components/responses/HttpError'
+          description: body_too_large, invalid_body_length.
+        '422':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_request.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured, invalid_model_endpoint.
+  /v1/agents/sessions/{session_id}/turns:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: listTurns
+      summary: List turns in a session
+      description: Order by turn creation time, then by ID when timestamps tie.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/after'
+      responses:
+        '200':
+          description: List turns in a session. Returns TurnPage.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnPage'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_cursor.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/turns/{turn_id}:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: getTurn
+      summary: Retrieve a turn and its result
+      description: Read the execution state or final result. A failed turn is a successful lookup with status failed.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/turn_id'
+      responses:
+        '200':
+          description: Retrieve a turn and its result. Returns Turn.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized, turn_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/items:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: listSessionItems
+      summary: List messages in a session
+      description: Read user messages and successful final assistant replies across the session, in recording order.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/after'
+      responses:
+        '200':
+          description: List messages in a session. Returns MessagePage.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_cursor.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/turns/{turn_id}/items:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: listTurnItems
+      summary: List messages in a turn
+      description: Read the user message and any final assistant reply for this turn, in recording order.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/turn_id'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/after'
+      responses:
+        '200':
+          description: List messages in a turn. Returns MessagePage.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_cursor.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, turn_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/artifacts:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: listArtifacts
+      summary: List artifacts in a session
+      description: Order by publication time and ID. A successful turn can publish one snapshot of the regular workspace
+        file result.md, up to 256 KiB.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/after'
+      - $ref: '#/components/parameters/environment_id'
+      responses:
+        '200':
+          description: List artifacts in a session. Returns ArtifactPage.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactPage'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query, invalid_cursor.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/artifacts/{artifact_id}:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: getArtifact
+      summary: Retrieve artifact metadata
+      description: Read metadata about the immutable snapshot published by one turn.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/artifact_id'
+      responses:
+        '200':
+          description: Retrieve artifact metadata. Returns Artifact.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, session_not_initialized, artifact_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+    delete:
+      operationId: deleteArtifact
+      summary: Delete a published artifact
+      description: Remove just this published snapshot. The workspace file and snapshots from other turns remain available.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/artifact_id'
+      responses:
+        '200':
+          description: Delete a published artifact. Returns ArtifactDeleted.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactDeleted'
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, artifact_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/artifacts/{artifact_id}/content:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: downloadArtifact
+      summary: Download a file by artifact ID
+      description: Download the unmodified bytes of this published snapshot. It can be empty.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/artifact_id'
+      responses:
+        '200':
+          description: Raw snapshot bytes (0–262,144).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Content-Disposition:
+              required: true
+              schema: {type: string, const: attachment; filename="result.md"}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, artifact_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable,
+            unexpected_artifact_response.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+  /v1/agents/sessions/{session_id}/turns/{turn_id}/artifacts/result.md:
+    parameters:
+    - $ref: '#/components/parameters/BetaHeader'
+    get:
+      operationId: downloadTurnArtifact
+      summary: Download result.md by turn ID
+      description: Download the same published snapshot by turn ID and the fixed filename. Deleting that snapshot invalidates
+        both download URLs.
+      parameters:
+      - $ref: '#/components/parameters/session_id'
+      - $ref: '#/components/parameters/turn_id'
+      responses:
+        '200':
+          description: Raw snapshot bytes (0–262,144).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Content-Disposition:
+              required: true
+              schema: {type: string, const: attachment; filename="result.md"}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/HttpError'
+          description: invalid_query.
+        '401':
+          $ref: '#/components/responses/HttpError'
+          description: unauthorized.
+        '404':
+          $ref: '#/components/responses/HttpError'
+          description: not_found, sandbox_or_template_not_found, session_not_found, artifact_not_found.
+        '502':
+          $ref: '#/components/responses/HttpError'
+          description: sandbox_control_failed, serving_request_failed, protected_sandbox_route_unavailable, sandbox_worker_unavailable,
+            unexpected_artifact_response.
+        '503':
+          $ref: '#/components/responses/HttpError'
+          description: serving_auth_not_configured.
+components:
+  securitySchemes:
+    ApplicationBearer:
+      type: http
+      scheme: bearer
+      description: AGENTS_API_KEY configured on this FC deployment.
+  parameters:
+    session_id:
+      in: path
+      name: session_id
+      required: true
+      description: Required opaque Session.id from this deployment.
+      schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,128}\.[0-9a-f]{32}$'}
+    turn_id:
+      in: path
+      name: turn_id
+      required: true
+      description: Required Turn.id in this session.
+      schema: {type: string, pattern: '^turn_[0-9a-f]{32}$'}
+    artifact_id:
+      in: path
+      name: artifact_id
+      required: true
+      description: Required Artifact.id in this session.
+      schema: {type: string, pattern: '^art_[0-9a-f]{32}$'}
+    BetaHeader:
+      in: header
+      name: OpenAI-Beta
+      required: false
+      description: Optional client compatibility header. The example works when omitted.
+      schema: {type: string}
+      example: agents=v1
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: false
+      description: Per session and event only. Replaying the same text or cancellation returns the same turn in its current
+        state. Different input under a used key returns 409.
+      schema:
+        type: string
+        pattern: ^[!-~]{1,256}$
+        minLength: 1
+        maxLength: 256
+    limit:
+      in: query
+      name: limit
+      required: false
+      schema:
+        type: integer
+        default: 20
+        minimum: 1
+        maximum: 100
+      description: Page size. Send unsigned decimal digits without leading zeros.
+    order:
+      in: query
+      name: order
+      required: false
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: desc
+      description: List direction. Keep the same sort and filters on subsequent requests.
+    after:
+      in: query
+      name: after
+      required: false
+      schema: {type: string}
+      description: Exclusive ID from the same filtered collection, normally the previous page’s last_id. Omit for the
+        first page.
+    environment_id:
+      in: query
+      name: environment_id
+      required: false
+      schema: {type: string}
+      description: Only artifacts for this exact Session.environment.id. A nonmatching value returns an empty first page.
+  headers:
+    NoStore:
+      description: Returned for every response.
+      required: true
+      schema: {type: string, const: no-store}
+  responses:
+    HttpError:
+      description: Error codes are listed on each operation and status.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HttpError'
+  schemas:
+    Metadata:
+      type: object
+      maxProperties: 16
+      propertyNames:
+        type: string
+        minLength: 1
+        maxLength: 64
+      additionalProperties: {type: string, maxLength: 512}
+      description: String map. Key and value limits count Unicode characters. An empty map is valid.
+    UserText:
+      type: string
+      pattern: \S
+      maxLength: 16000
+      description: Must contain a non-whitespace character. The service enforces a limit of 16,000 UTF-8 bytes over the
+        whole string, including whitespace.
+    InputText:
+      type: object
+      additionalProperties: false
+      properties:
+        type: {type: string, const: input_text}
+        text:
+          $ref: '#/components/schemas/UserText'
+      required: [type, text]
+    OutputText:
+      type: object
+      additionalProperties: false
+      properties:
+        type: {type: string, const: output_text}
+        text:
+          type: string
+          description: Final reply, up to 65,536 UTF-8 bytes.
+      required: [type, text]
+    InputMessage:
+      type: object
+      additionalProperties: false
+      properties:
+        role: {type: string, const: user}
+        type:
+          type: string
+          const: message
+          default: message
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/InputText'
+          minItems: 1
+          maxItems: 1
+      required: [role, content]
+    InputMessages:
+      type: array
+      items:
+        $ref: '#/components/schemas/InputMessage'
+      minItems: 1
+      maxItems: 1
+    CreateSession:
+      type: object
+      additionalProperties: false
+      properties:
+        agent_id:
+          type: string
+          const: codex
+          default: codex
+        agent:
+          oneOf:
+          - {type: string, const: codex}
+          - type: object
+            additionalProperties: false
+            properties:
+              model:
+                type: string
+                description: The model name configured on the deployment (MODEL_NAME).
+            required: [model]
+          default: codex
+        environment:
+          type: object
+          additionalProperties: false
+          properties:
+            type: {type: string, const: agent_sandbox}
+          required: [type]
+          default: {type: agent_sandbox}
+        input:
+          oneOf:
+          - $ref: '#/components/schemas/UserText'
+          - $ref: '#/components/schemas/InputMessages'
+          - {type: 'null'}
+          default: null
+        metadata:
+          oneOf:
+          - $ref: '#/components/schemas/Metadata'
+          - {type: 'null'}
+          default: {}
+        stream:
+          type: boolean
+          const: false
+          default: false
+      description: All fields are optional. An empty body or {} creates an idle Codex session on the configured template,
+        with metadata {}. Omit input or send null for no initial turn. The model is fixed by the deployment. Each accepted
+        create provisions its own instance.
+    ReplaceMetadata:
+      type: object
+      additionalProperties: false
+      properties:
+        metadata:
+          oneOf:
+          - $ref: '#/components/schemas/Metadata'
+          - {type: 'null'}
+      required: [metadata]
+      description: Replace the entire map. Null and {} both clear all entries.
+    MessageEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        type: {type: string, const: agent.session.input.message}
+        input:
+          $ref: '#/components/schemas/InputMessages'
+      required: [type, input]
+    CancelEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        type: {type: string, const: agent.session.input.cancel}
+      required: [type]
+    SubmitEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        events:
+          type: array
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/MessageEvent'
+            - $ref: '#/components/schemas/CancelEvent'
+          minItems: 1
+          maxItems: 1
+      required: [events]
+    Session:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Opaque session ID returned by this FC deployment.
+        object: {type: string, const: agent.session}
+        agent:
+          type: object
+          additionalProperties: false
+          properties:
+            id: {type: string, const: codex}
+            model:
+              type: string
+              description: The model name configured on the deployment (MODEL_NAME).
+          required: [id, model]
+        environment:
+          type: object
+          additionalProperties: false
+          properties:
+            type: {type: string, const: agent_sandbox}
+            id:
+              type: string
+              description: Sandbox instance ID from Session.environment.id.
+            workspace_directory:
+              type: string
+              description: Absolute path inside the Sandbox.
+          required: [type, id, workspace_directory]
+        created_at:
+          type: integer
+          description: Unix time in seconds.
+        last_active_at:
+          type: integer
+          description: Unix seconds at the most recent session state change. Reads do not update this value.
+        status:
+          type: string
+          enum: [idle, in_progress]
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        required_actions: {type: array, maxItems: 0}
+        usage: {type: 'null'}
+        error: {type: 'null'}
+      required: [id, object, agent, environment, created_at, last_active_at, status, metadata, required_actions, usage,
+        error]
+    TurnError:
+      type: object
+      additionalProperties: false
+      properties:
+        code: {type: string, const: server_error}
+        message:
+          type: string
+          enum: [codex_failed, codex_timeout, worker_restarted]
+      required: [code, message]
+    Turn:
+      type: object
+      additionalProperties: false
+      properties:
+        object: {type: string, const: agent.session.turn}
+        id:
+          type: string
+          description: Opaque turn ID returned for this session.
+        agent_id: {type: string, const: codex}
+        session_id:
+          type: string
+          description: Opaque session ID returned by this FC deployment.
+        subagent_id: {type: 'null'}
+        usage: {type: 'null'}
+        created_at:
+          type: integer
+          description: Unix time in seconds.
+        started_at:
+          type: integer
+          description: Unix time in seconds.
+        completed_at:
+          type: [integer, 'null']
+          description: Unix time in seconds, or null while the turn is running.
+        status:
+          type: string
+          enum: [in_progress, completed, failed, cancelled]
+        error:
+          oneOf:
+          - $ref: '#/components/schemas/TurnError'
+          - {type: 'null'}
+        output_text:
+          type: string
+          description: Only on a completed turn. Final reply, up to 65,536 UTF-8 bytes.
+        artifacts:
+          type: array
+          items: {type: string, const: result.md}
+          maxItems: 1
+          description: Only on a completed turn. Contains the filename while the snapshot exists.
+      required: [object, id, agent_id, session_id, subagent_id, usage, created_at, started_at, completed_at, status,
+        error]
+      allOf:
+      - if:
+          properties:
+            status: {type: string, const: completed}
+        then:
+          required: [output_text, artifacts]
+        else:
+          not:
+            anyOf:
+            - required: [output_text]
+            - required: [artifacts]
+      - if:
+          properties:
+            status: {type: string, const: in_progress}
+        then:
+          properties:
+            completed_at: {type: 'null'}
+        else:
+          properties:
+            completed_at: {type: integer}
+      - if:
+          properties:
+            status: {type: string, const: failed}
+        then:
+          properties:
+            error:
+              $ref: '#/components/schemas/TurnError'
+        else:
+          properties:
+            error: {type: 'null'}
+    Message:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Opaque message ID. Use as a cursor in the corresponding items list.
+        type: {type: string, const: message}
+        turn_id:
+          type: string
+          description: Opaque turn ID returned for this session.
+        role:
+          type: string
+          enum: [user, assistant]
+        status: {type: string, const: completed}
+        phase:
+          oneOf:
+          - {type: 'null'}
+          - {type: string, const: final_answer}
+        content:
+          type: array
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/InputText'
+            - $ref: '#/components/schemas/OutputText'
+          minItems: 1
+          maxItems: 1
+      required: [id, type, turn_id, role, status, phase, content]
+      allOf:
+      - if:
+          properties:
+            role: {type: string, const: user}
+        then:
+          properties:
+            phase: {type: 'null'}
+            content:
+              items:
+                $ref: '#/components/schemas/InputText'
+        else:
+          properties:
+            phase: {type: string, const: final_answer}
+            content:
+              items:
+                $ref: '#/components/schemas/OutputText'
+    Artifact:
+      type: object
+      additionalProperties: false
+      properties:
+        object: {type: string, const: agent.session.artifact}
+        id:
+          type: string
+          description: Opaque artifact ID returned for this session.
+        session_id:
+          type: string
+          description: Opaque session ID returned by this FC deployment.
+        environment_id:
+          type: string
+          description: Sandbox instance ID from Session.environment.id.
+        turn_id:
+          type: string
+          description: Opaque turn ID returned for this session.
+        created_at:
+          type: integer
+          description: Unix time in seconds.
+        path:
+          type: string
+          description: Absolute path of result.md inside the original workspace.
+        size_bytes:
+          type: integer
+          minimum: 0
+          maximum: 262144
+      required: [object, id, session_id, environment_id, turn_id, created_at, path, size_bytes]
+    SessionDeleted:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Opaque session ID returned by this FC deployment.
+        object: {type: string, const: agent.session.deleted}
+        deleted: {type: boolean, const: true}
+      required: [id, object, deleted]
+    ArtifactDeleted:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Opaque artifact ID returned for this session.
+        object: {type: string, const: agent.session.artifact.deleted}
+        deleted: {type: boolean, const: true}
+      required: [id, object, deleted]
+    TurnPage:
+      type: object
+      additionalProperties: false
+      properties:
+        object: {type: string, const: list}
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+          maxItems: 100
+        first_id:
+          type: [string, 'null']
+          description: First item ID on this page. Null on an empty page.
+        last_id:
+          type: [string, 'null']
+          description: Last item ID on this page. Use as after. Null on an empty page.
+        has_more:
+          type: boolean
+          description: True if more items follow in the requested order.
+      required: [object, data, first_id, last_id, has_more]
+      allOf:
+      - if:
+          properties:
+            data: {maxItems: 0}
+        then:
+          properties:
+            first_id: {type: 'null'}
+            last_id: {type: 'null'}
+            has_more: {type: boolean, const: false}
+        else:
+          properties:
+            first_id: {type: string}
+            last_id: {type: string}
+    MessagePage:
+      type: object
+      additionalProperties: false
+      properties:
+        object: {type: string, const: list}
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+          maxItems: 100
+        first_id:
+          type: [string, 'null']
+          description: First item ID on this page. Null on an empty page.
+        last_id:
+          type: [string, 'null']
+          description: Last item ID on this page. Use as after. Null on an empty page.
+        has_more:
+          type: boolean
+          description: True if more items follow in the requested order.
+      required: [object, data, first_id, last_id, has_more]
+      allOf:
+      - if:
+          properties:
+            data: {maxItems: 0}
+        then:
+          properties:
+            first_id: {type: 'null'}
+            last_id: {type: 'null'}
+            has_more: {type: boolean, const: false}
+        else:
+          properties:
+            first_id: {type: string}
+            last_id: {type: string}
+    ArtifactPage:
+      type: object
+      additionalProperties: false
+      properties:
+        object: {type: string, const: list}
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Artifact'
+          maxItems: 100
+        first_id:
+          type: [string, 'null']
+          description: First item ID on this page. Null on an empty page.
+        last_id:
+          type: [string, 'null']
+          description: Last item ID on this page. Use as after. Null on an empty page.
+        has_more:
+          type: boolean
+          description: True if more items follow in the requested order.
+      required: [object, data, first_id, last_id, has_more]
+      allOf:
+      - if:
+          properties:
+            data: {maxItems: 0}
+        then:
+          properties:
+            first_id: {type: 'null'}
+            last_id: {type: 'null'}
+            has_more: {type: boolean, const: false}
+        else:
+          properties:
+            first_id: {type: string}
+            last_id: {type: string}
+    HttpError:
+      type: object
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum: [artifact_not_found, body_too_large, expected_codex_agent, expected_metadata_update, expected_object,
+                expected_one_event, expected_one_text_message, idempotency_key_conflict, invalid_body_length, invalid_cursor,
+                invalid_idempotency_key, invalid_json, invalid_metadata, invalid_model_endpoint, invalid_query, invalid_request,
+                invalid_unicode, no_active_turn, not_found, protected_sandbox_route_unavailable, sandbox_cleanup_pending,
+                sandbox_control_failed, sandbox_or_template_not_found, sandbox_worker_not_ready, sandbox_worker_unavailable,
+                serving_auth_not_configured, serving_request_failed, session_already_initialized, session_not_found,
+                session_not_initialized, streaming_not_supported, text_too_long, turn_in_progress, turn_not_found, unauthorized,
+                unexpected_artifact_response, unsupported_environment, unsupported_event, unsupported_session_option]
+            message: {type: string}
+            type:
+              type: string
+              enum: [invalid_request_error, authentication_error, not_found_error, conflict_error, server_error]
+            param: {type: 'null'}
+          required: [code, message, type, param]
+        id:
+          type: string
+          description: Present only for sandbox_cleanup_pending. Use to retry session deletion.
+      required: [error]
+      allOf:
+      - if:
+          properties:
+            error:
+              properties:
+                code: {type: string, const: sandbox_cleanup_pending}
+        then:
+          required: [id]
+        else:
+          not:
+            required: [id]
