@@ -1,0 +1,51 @@
+name: Codex Agents example
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  example:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: codex-agents-apis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the locked runtime dependencies
+        run: |
+          python -m pip install -r serving/requirements.txt
+          npm ci --prefix sandbox --include=optional --ignore-scripts
+          echo "$PWD/sandbox/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Verify the session API and real Codex tool calls
+        run: python -m unittest discover -s tests -v
+      - name: Build and start the Sandbox worker
+        run: |
+          docker build -t codex-agents-example ./sandbox
+          docker run --rm --network none --user codex-agent --entrypoint sh codex-agents-example -ec '
+            systemctl is-enabled codex-agents.service
+            codex --version
+            python3 /opt/codex-agents/worker.py &
+            curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health | python3 -c "import json,sys; assert json.load(sys.stdin) == {\"service\":\"codex-agents/v1\"}"
+          '
+      - name: Build the FC function with example credentials
+        env:
+          EXAMPLE_NAME: codex-agents-ci
+          SANDBOX_REGION: cn-hangzhou
+          SANDBOX_TEAM_ID: fixture-team
+          SANDBOX_TEMPLATE_ID: fixture-template
+          SANDBOX_API_KEY: fixture
+          AGENTS_API_KEY: fixture
+          MODEL_BASE_URL: https://example.invalid/v1
+          MODEL_API_KEY: fixture
+          MODEL_NAME: fixture
+        run: |
+          npm install -g @serverless-devs/s@3.1.10
+          s config add -a default --AccessKeyID fixture --AccessKeySecret fixture --AccountID 1234567890123456
+          s verify
+          s build
+          test -d serving/python/agent_sandbox_sdk

@@ -1,0 +1,13 @@
+# Codex Agents example verification
+
+Scope: the serving handler, Sandbox image and worker, Serverless Devs manifest, client and guides introduced for [issue 1](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues/1).
+
+| Result | Check | Observation |
+| --- | --- | --- |
+| PASS | Python 3.10.20, `python -m unittest discover -s tests -v` in `codex-agents-apis` | Five tests passed. Actual Codex 0.166.0 executed shell tool calls against a deterministic local Responses server, resumed the same native thread and produced the bytes `31\n` then `31\n38\n`. The other tests use a local HTTP worker and substitute the cloud and model at their boundaries. They cover authentication, resource ownership, protected routing, failure cleanup, busy and duplicate submissions, immutable per-turn files and interrupted work. |
+| PASS | Native Linux AMD64 Docker build of `sandbox/` and image preflight | The image built, the unit was enabled, the worker and unit were mode 0644, and the service user ran Codex 0.166.0. |
+| PASS | `s verify`, manifest resolution and `s build` with Serverless Devs 3.1.10, fc3 0.1.26 and fixture credentials | The FC Python 3.10 builder installed the pinned SDK and dependencies. Importing the built handler in the builder container returned HTTP 401 for a request without application credentials. The first attempt lacked a default access alias; a subsequent isolated Docker container lacked DNS. The final local run used a fixture alias and host networking for the builder. |
+| PASS | Live Hangzhou MicroVM, actual model and local FC handler | A disposable instance of an existing general-purpose template returned envd 0.6.1. Staged the example worker and the integrity-checked 0.166.0 Linux Codex package. The protected port returned 200 for the worker health check and 403 anonymously. The shipped handler reconnected through the real preview SDK. Two event submissions returned 202 and completed using a real Responses-compatible model. Downloading each turn returned 200 and exactly `FIRST\n` then `FIRST\nSECOND\n`. DELETE returned 204 and an independent instance detail request returned 404. No cloud template, Team key or model key was created for this check. |
+| PARTIAL | Separate model-driven arithmetic trial | The model produced the requested first value. One second turn wrote 14 instead of the requested 38. A completed turn means the Codex process delivered a reply. Model-generated arithmetic still needs an application-level check. |
+
+The live run staged the worker on an existing MicroVM. It did not register the locally built image as a cloud template. Verification of that exact new-template boot and an end-to-end run originating at a deployed FC URL remain separate from the results above.

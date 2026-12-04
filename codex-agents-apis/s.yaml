@@ -1,0 +1,32 @@
+edition: 3.0.0
+name: codex-agents-apis
+access: default
+resources:
+  serving:
+    component: fc3@0.1.26
+    props:
+      region: ${env('SANDBOX_REGION')}
+      functionName: ${env('EXAMPLE_NAME')}
+      runtime: python3.10
+      handler: index.handler
+      code: ./serving
+      memorySize: 1024
+      timeout: 120
+      internetAccess: true
+      environmentVariables:
+        PYTHONPATH: /code/python
+        EXAMPLE_NAME: ${env('EXAMPLE_NAME')}
+        SANDBOX_REGION: ${env('SANDBOX_REGION')}
+        SANDBOX_TEAM_ID: ${env('SANDBOX_TEAM_ID')}
+        SANDBOX_TEMPLATE_ID: ${env('SANDBOX_TEMPLATE_ID')}
+        SANDBOX_API_KEY: ${env('SANDBOX_API_KEY')}
+        AGENTS_API_KEY: ${env('AGENTS_API_KEY')}
+        MODEL_BASE_URL: ${env('MODEL_BASE_URL')}
+        MODEL_NAME: ${env('MODEL_NAME')}
+        MODEL_API_KEY: ${env('MODEL_API_KEY')}
+      triggers:
+        - triggerName: agents-http
+          triggerType: http
+          triggerConfig:
+            authType: anonymous
+            methods: [GET, POST, DELETE]
