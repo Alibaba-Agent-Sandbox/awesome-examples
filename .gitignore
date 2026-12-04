@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.env
+.env.*
+!.env.example
+.s/
+build/
+codex-agents-apis/serving/python/
+codex-agents-apis/result.md

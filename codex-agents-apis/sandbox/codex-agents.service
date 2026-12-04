@@ -1,0 +1,14 @@
+[Unit]
+Description=Codex Agents API sandbox worker
+After=network.target
+
+[Service]
+User=codex-agent
+Environment=HOME=/var/lib/codex-agent
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 /opt/codex-agents/worker.py
+Restart=on-failure
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

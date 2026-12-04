@@ -1,0 +1,2 @@
+agent-sandbox-python-sdk @ https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/archive/606ef9c7edb05fe6469350ce542203f3a4e838cd.zip
+httpx>=0.27,<1
