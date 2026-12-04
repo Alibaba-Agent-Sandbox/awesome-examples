@@ -1,6 +1,6 @@
 # Serve Codex over HTTP with Function Compute and Agent Sandbox
 
-[中文](README.md)
+[中文](README.md) · [HTTP API reference](API.en.md) · [OpenAI Python client example](example_openai.py)
 
 Give a trusted application one HTTPS endpoint for multi-turn coding tasks. Each session owns one Alibaba Cloud Agent Sandbox. A user can ask Codex to write a sales report, send another message to update the same file, and download either turn's copy. The client needs the function URL and an application key.
 
@@ -19,7 +19,7 @@ docker buildx build --platform linux/amd64 --provenance=false -t "$IMAGE" --push
 
 1. In the Agent Sandbox console, select the region, then **Express → your Team → Sandbox templates → Create template**.
 2. Choose a second-generation Linux AMD64 MicroVM and the custom image you pushed. Authorize the registry pull if it is private. Start with 2 vCPU and 4 GB of memory, and allow disk space for the image, workspace and session history.
-3. Leave the startup command empty. The image enables the `codex-agents.service` systemd unit on port 8080. If the console offers a readiness command, use `curl -fsS http://127.0.0.1:8080/health`. Wait for the template to become ready and copy its ID, Team ID and region.
+3. Leave the startup command empty. The image enables the `codex-agents.service` systemd unit on port 8080. FC checks the worker version on port 8080 after each creation. Wait for the template to become ready and copy its ID, Team ID and region.
 4. Obtain a Team API key from the same Team's **API Keys** page. FC uses this key when a client creates or accesses a session. Template setup uses the console, and Codex is installed inside the image. [Dockerfile](sandbox/Dockerfile) · [Template console](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates) · [MicroVM image and startup requirements](https://help.aliyun.com/zh/agent-sandbox/build-and-manage-custom-templates-with-code/) · [Team API keys](https://help.aliyun.com/zh/agent-sandbox/api-key-management)
 
 ## Deploy the function
@@ -66,26 +66,27 @@ For direct HTTP access, use `curl` and `jq` in the same shell.
 root="${AGENTS_API_URL%/}/v1/agents/sessions"
 auth="Authorization: Bearer $AGENTS_API_KEY"
 sid=$(curl -fsS -X POST "$root" -H "$auth" -H 'Content-Type: application/json' \
-  -d '{"agent":"codex"}' | jq -er .id)
+  -d '{"agent_id":"codex"}' | jq -er .id)
 url="$root/$sid"
 turn=$(curl -fsS -X POST "$url/events" -H "$auth" -H 'Idempotency-Key: report-first' \
   -H 'Content-Type: application/json' \
   -d '{"events":[{"type":"agent.session.input.message","input":[{"role":"user","content":[{"type":"input_text","text":"Write a short report to result.md in the current directory."}]}]}]}' | jq -er .id)
 curl -fsS "$url/turns/$turn" -H "$auth"
 # Poll until completed. If artifacts includes result.md, download it.
-curl -fsS "$url/turns/$turn/artifacts/result.md" -H "$auth" -o result.md
+artifact=$(curl -fsS "$url/artifacts" -H "$auth" |
+  jq -er --arg turn "$turn" '.data[] | select(.turn_id == $turn) | .id')
+curl -fsS "$url/artifacts/$artifact/content" -H "$auth" -o result.md
 curl -fsS -X DELETE "$url" -H "$auth" -o /dev/null -w '%{http_code}\n'
 ```
 
-| Operation | Result |
-| --- | --- |
-| `POST /v1/agents/sessions` with `{"agent":"codex"}` or `{}` | 201 and a session ID. Each call creates a new instance. If the reply is lost, use the function name in the instance's `application` metadata and the creation time to identify the resource, or let it expire. |
-| `GET /v1/agents/sessions/{id}` | 200 with the instance's `sandbox_state`. |
-| `POST /v1/agents/sessions/{id}/events` | 202 and a turn ID. Submit one user text message, up to 16,000 UTF-8 bytes. Reuse the same `Idempotency-Key` when retrying that message. Another input with the same key or another turn while one is running returns 409. |
-| `GET /v1/agents/sessions/{id}/turns/{turn_id}` | `running`, `completed` with `output_text` and `artifacts`, or `failed` with an error code. Turns have a 180-second deadline. |
-| `GET /v1/agents/sessions/{id}/turns/{turn_id}/artifacts/result.md` | The regular file named `result.md` at the workspace root when that turn finished, up to 256 KiB. Later edits preserve earlier snapshots. |
-| `DELETE /v1/agents/sessions/{id}` | 204. Releases the instance and ends any running turn. Download needed artifacts first. |
+Create with initial input, inspect message and turn history, cancel work, or manage published files using the [HTTP API reference](API.en.md). It covers each request, response object, status code, pagination rules and differences from OpenAI.
 
-Each deployment serves one trusted client group. Holders of the application key can create billable instances. The model key reaches the session's Sandbox during execution. Codex uses workspace-write permissions with networking disabled for its shell tools. Sessions start with a 600-second lifetime. Submitting, polling and downloading renew it when the backend reconnects. Reading the session's basic state does not renew it. Rotating the Team key invalidates existing session handles. Their instances remain manageable in the Sandbox console. [OpenAI Docs on non-interactive Codex](https://learn.chatgpt.com/docs/non-interactive-mode)
+To verify your own deployment, run the following command. It creates a billable session, runs a real two-turn model task, checks the exact bytes from both turns, exercises cancellation and deletion, and prints each HTTP exchange. Resource IDs are replaced with consistent labels.
+
+```bash
+python3 tests/live_sessions.py
+```
+
+Each deployment serves one trusted client group. Holders of the application key can create billable instances. The model key reaches the session's Sandbox during execution. Codex uses workspace-write permissions with networking disabled for its shell tools. Sessions start with a 600-second lifetime. Reading or updating a session, submitting events, polling and downloading renew the lifetime when the backend reconnects. Rotating the Team key invalidates existing session handles. Their instances remain manageable in the Sandbox console. [OpenAI Docs on non-interactive Codex](https://learn.chatgpt.com/docs/non-interactive-mode)
 
 For `sandbox_worker_not_ready`, check the MicroVM template, image, systemd unit, Team and port 8080. For `sandbox_cleanup_pending`, retry DELETE with the ID in the error. For `codex_failed`, check model access, outbound connectivity and streamed Responses tool support. To take the example down, release active sessions, run `s remove` from this directory and confirm the function and region. Remove an exclusively owned template and image tag from their respective consoles. Shared Team resources stay under their owners' control.

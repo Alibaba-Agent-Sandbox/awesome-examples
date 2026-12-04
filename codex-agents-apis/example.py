@@ -41,23 +41,25 @@ def run_turn(session, text):
     turn = call("POST", session + "/events", body, key=uuid4().hex)
     path = session + "/turns/" + turn["id"]
     deadline = time.monotonic() + 210
-    while turn["status"] == "running" and time.monotonic() < deadline:
+    while turn["status"] == "in_progress" and time.monotonic() < deadline:
         time.sleep(2)
         turn = call("GET", path)
     if turn["status"] != "completed":
-        raise RuntimeError(f"Turn {turn['id']} ended with {turn.get('error', turn['status'])}")
+        raise RuntimeError(f"Turn {turn['id']} ended with {turn.get('error') or turn['status']}")
     print(turn["output_text"], flush=True)
-    return path
+    return turn["id"]
 
 
 def main():
     root = "/v1/agents/sessions"
-    session = root + "/" + call("POST", root, {"agent": "codex"})["id"]
+    session = root + "/" + call("POST", root, {"agent_id": "codex"})["id"]
     print("会话", session, flush=True)
     try:
         run_turn(session, FIRST_MESSAGE)
         turn = run_turn(session, SECOND_MESSAGE)
-        report = call("GET", turn + "/artifacts/result.md", file=True)
+        artifacts = call("GET", session + "/artifacts")["data"]
+        artifact = next(a for a in artifacts if a["turn_id"] == turn)
+        report = call("GET", session + "/artifacts/" + artifact["id"] + "/content", file=True)
         print("\n下载的 result.md", flush=True)
         sys.stdout.buffer.write(report + b"\n")
         if not re.search(r"^合计[：:]\s*38\s*本\s*\Z", report.decode(), re.MULTILINE):

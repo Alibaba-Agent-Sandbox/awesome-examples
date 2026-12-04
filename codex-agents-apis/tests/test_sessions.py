@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import os
@@ -7,6 +8,7 @@ import threading
 import time
 import unittest
 from unittest.mock import Mock, patch
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -71,7 +73,7 @@ class SessionTests(unittest.TestCase):
         headers = {"Authorization": "Bearer " + os.environ["AGENTS_API_KEY"]} if auth else {}
         if key:
             headers["Idempotency-Key"] = key
-        event = {"rawPath": path, "headers": headers, "requestContext": {"http": {"method": method}},
+        event = {"rawPath": urlsplit(path).path, "rawQueryString": urlsplit(path).query, "headers": headers, "requestContext": {"http": {"method": method}},
                  "isBase64Encoded": True, "body": base64.b64encode(json.dumps(body or {}).encode()).decode()}
         result = index.handler(json.dumps(event).encode(), None)
         data = base64.b64decode(result["body"]) if result["isBase64Encoded"] else json.loads(result["body"] or "null")
@@ -89,7 +91,7 @@ class SessionTests(unittest.TestCase):
         while time.monotonic() < end:
             status, data = self.call("GET", path)
             self.assertEqual(status, 200)
-            if data["status"] != "running":
+            if data["status"] != "in_progress":
                 return data
             time.sleep(0.02)
         self.fail("turn timed out")
@@ -116,15 +118,37 @@ class SessionTests(unittest.TestCase):
         gate.set()
         first_path = session + "/turns/" + first["id"]
         self.assertEqual(self.wait_turn(first_path)["output_text"], "31")
-        self.assertEqual(self.call("POST", events, message("31"), "first")[0], 200)
+        self.assertEqual(self.call("POST", events, message("31"), "first")[0], 202)
         _, second = self.call("POST", events, message("38"), "second")
         second_path = session + "/turns/" + second["id"]
         self.assertEqual(self.wait_turn(second_path)["artifacts"], ["result.md"])
         self.assertEqual(threads, [None, "thread-1"])
         self.assertEqual(self.call("GET", first_path + "/artifacts/result.md"), (200, b"31"))
         self.assertEqual(self.call("GET", second_path + "/artifacts/result.md"), (200, b"38"))
-        self.assertEqual(self.call("GET", session)[1]["sandbox_state"], "running")
-        self.assertEqual(self.call("DELETE", session), (204, None))
+        self.assertEqual(self.call("GET", session)[1]["status"], "idle")
+        _, page = self.call("GET", session + "/turns?limit=1&order=asc")
+        self.assertTrue(page["has_more"])
+        _, next_page = self.call("GET", session + "/turns?limit=1&order=asc&after=" + page["last_id"])
+        self.assertFalse(next_page["has_more"])
+        self.assertEqual({page["first_id"], next_page["first_id"]}, {first["id"], second["id"]})
+        self.assertEqual(self.call("GET", session + "/turns?order=bad")[0], 400)
+        self.assertEqual(self.call("GET", session + "/turns?limit=2&limit=3")[0], 400)
+        _, items = self.call("GET", second_path + "/items?order=asc")
+        self.assertEqual([i["role"] for i in items["data"]], ["user", "assistant"])
+        self.assertEqual(items["data"][1]["content"], [{"type": "output_text", "text": "38"}])
+        self.assertEqual(self.call("GET", first_path + "/items?after=" + items["first_id"])[0], 400)
+        self.assertEqual(len(self.call("GET", session + "/items")[1]["data"]), 4)
+        artifact = next(a for a in self.call("GET", session + "/artifacts")[1]["data"]
+                        if a["turn_id"] == second["id"])
+        url = session + "/artifacts/" + artifact["id"]
+        self.assertEqual(self.call("GET", url), (200, artifact))
+        self.assertEqual(artifact["size_bytes"], 2)
+        self.assertEqual(self.call("GET", url + "/content"), (200, b"38"))
+        self.assertEqual(self.call("GET", session + "/artifacts?environment_id=other")[1]["data"], [])
+        self.assertTrue(self.call("DELETE", url)[1]["deleted"])
+        self.assertEqual(self.call("GET", second_path + "/artifacts/result.md")[0], 404)
+        self.assertEqual(self.call("GET", first_path + "/artifacts/result.md"), (200, b"31"))
+        self.assertEqual(self.call("DELETE", session), (200, {"object": "agent.session.deleted", "id": session.rsplit("/", 1)[1], "deleted": True}))
         self.cloud.kill.assert_called_once_with("test-sandbox", team_id="team")
 
     def test_auth_ownership_and_validation_precede_work(self):
@@ -134,7 +158,7 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.call("DELETE", index.ROOT + "/foreign." + "0" * 32)[0], 404)
         self.cloud.kill.assert_not_called()
         session = self.create()
-        self.assertEqual(self.call("POST", session + "/events", message("hi"))[0], 400)
+        self.assertEqual(self.call("POST", session + "/events", message("hi"), "bad key")[0], 400)
         self.assertEqual(self.call("POST", session + "/events", {"events": []}, "k")[0], 400)
         self.cloud.connect.assert_not_called()
 
@@ -146,8 +170,8 @@ class SessionTests(unittest.TestCase):
         self.sb.traffic_access_token = "traffic"
         self.sb.kill.side_effect = RuntimeError()
         status, error = self.call("POST", index.ROOT)
-        self.assertEqual((status, error["error"]), (503, "sandbox_cleanup_pending"))
-        self.assertEqual(self.call("DELETE", index.ROOT + "/" + error["id"])[0], 204)
+        self.assertEqual((status, error["error"]["code"]), (503, "sandbox_cleanup_pending"))
+        self.assertEqual(self.call("DELETE", index.ROOT + "/" + error["id"])[0], 200)
 
     def test_artifact_bounds_and_interrupted_turn(self):
         report = self.runtime.workspace / "result.md"
@@ -160,7 +184,41 @@ class SessionTests(unittest.TestCase):
         report.write_bytes(b"a" * (worker.ARTIFACT_LIMIT + 1))
         self.assertIsNone(worker.snapshot(self.runtime.workspace))
         with self.runtime.db:
-            self.runtime.db.execute("INSERT INTO turns(id,status) VALUES('pending','running')")
+            self.runtime.db.execute("INSERT INTO turns(id,status) VALUES('pending','in_progress')")
         restored = worker.Worker(self.directory)
         self.addCleanup(restored.db.close)
-        self.assertEqual(restored.read("pending", False)[1]["error"], "worker_restarted")
+        self.assertEqual(restored.turn("pending")["error"], "worker_restarted")
+
+    def test_initial_input_replacement_metadata_and_cancel(self):
+        started = threading.Event()
+        stopped = threading.Event()
+
+        async def delayed(*args):
+            started.set()
+            try:
+                await asyncio.sleep(20)
+            finally:
+                stopped.set()
+
+        self.enter(patch.object(worker, "run_codex", side_effect=delayed))
+        for bad in ({"stream": True}, {"input": " "}, {"metadata": {"a": 2}},
+                    {"environment": {"type": "openai_hosted"}}, {"unknown": 1}):
+            self.assertEqual(self.call("POST", index.ROOT, bad)[0], 400)
+        self.cloud.create.assert_not_called()
+        status, created = self.call("POST", index.ROOT, {"agent_id": "codex", "input": "compute",
+                                                        "metadata": {"old": "x"}})
+        self.assertEqual((status, created["object"]), (201, "agent.session"))
+        session = index.ROOT + "/" + created["id"]
+        self.assertTrue(started.wait(2))
+        info = self.call("POST", session, {"metadata": {"new": "y"}})[1]
+        self.assertEqual(info["metadata"], {"new": "y"})
+        self.assertEqual(self.call("POST", session, {"metadata": None})[1]["metadata"], {})
+        cancel = {"events": [{"type": "agent.session.input.cancel"}]}
+        status, turn = self.call("POST", session + "/events", cancel, "stop")
+        self.assertEqual(status, 202)
+        self.assertEqual(self.wait_turn(session + "/turns/" + turn["id"])["status"], "cancelled")
+        self.assertTrue(stopped.is_set())
+        self.assertEqual(self.call("POST", session + "/events", cancel, "stop")[1]["id"], turn["id"])
+        self.assertEqual(self.call("POST", session + "/events", cancel)[0], 409)
+        self.assertEqual(self.call("GET", session + "/artifacts")[1]["data"], [])
+        self.assertEqual(self.call("GET", session + "/events")[0], 501)

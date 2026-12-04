@@ -1,6 +1,6 @@
 # 用 FC 和 Agent Sandbox 提供 Codex Agents API
 
-[English](README.en.md)
+[English](README.en.md) · [完整 HTTP API 参考](API.md) · [官方 Python SDK 调用示例](example_openai.py)
 
 为内部工具提供一个可以持续对话、操作文件的 Codex HTTP 服务。业务客户端只需要 FC 的地址和应用访问密钥。例如，第一轮让 Codex 把两天的销量写成报告，第二轮让它读取同一份文件、补上第三天的数据，再通过 HTTP 下载。
 
@@ -26,7 +26,7 @@ docker buildx build --platform linux/amd64 --provenance=false -t "$IMAGE" --push
 
 1. 打开 Agent Sandbox 控制台，选择地域，进入 **极速版 → 目标 Team → 沙箱模板 → 创建模板**。
 2. 选择二代 MicroVM、Linux AMD64 和自定义镜像，填写刚推送的完整镜像地址。私有仓库按控制台提示授权拉取。可以从 2 vCPU、4 GB 内存开始，磁盘需容纳镜像、工作区和 Codex 会话。
-3. 镜像已经启用 `codex-agents.service`，保持启动命令为空。若页面提供就绪检查，可填 `curl -fsS http://127.0.0.1:8080/health`。等待模板就绪，记下 **模板 ID、Team ID 和地域**。
+3. 镜像已经启用 `codex-agents.service`，保持启动命令为空。二代模板通过镜像内的 systemd 服务启动，FC 创建实例后会检查 8080 端口的 worker 版本。等待模板就绪，记下 **模板 ID、Team ID 和地域**。
 4. 从同一 Team 的 **API Keys** 获取一个可用的 Team API Key，供 FC 创建、连接和释放实例。首次运行由 FC 创建实际实例。开发机上只需构建镜像和使用控制台。
 
 镜像通过 systemd 启动 Python worker，预装固定版本 Codex。模型密钥在单轮执行时才传给实例；镜像和模板可以在同一个 Team 中复用。[镜像定义](sandbox/Dockerfile) · [阿里云控制台管理模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates) · [二代镜像和启动要求](https://help.aliyun.com/zh/agent-sandbox/build-and-manage-custom-templates-with-code/) · [Team API Key](https://help.aliyun.com/zh/agent-sandbox/api-key-management)
@@ -70,15 +70,12 @@ export AGENTS_API_URL='https://替换为这个函数的公网访问地址'
 python3 example.py
 ```
 
-[Python 客户端](example.py) 仅使用标准库。它创建会话，提交两轮销量报告任务，等待完成，打印回答和下载的文件，并校验最终合计，再释放会话。一次实际运行下载的 `result.md` 如下，排版可能随模型变化。
+[Python 客户端](example.py) 仅使用标准库。它创建会话，提交两轮销量报告任务，等待完成，打印回答和下载的文件，并校验最终合计，再释放会话。一次通过 FC 公网入口下载的完整 `result.md` 如下，排版可能随模型变化。
 
 ```markdown
-# 销量统计
-
-第1天：12 本
-第2天：19 本
-第3天：7 本
-
+第1天销量：12 本
+第2天销量：19 本
+第3天销量：7 本
 合计：38 本
 ```
 
@@ -90,7 +87,7 @@ python3 example.py
 root="${AGENTS_API_URL%/}/v1/agents/sessions"
 auth="Authorization: Bearer $AGENTS_API_KEY"
 session=$(curl -fsS -X POST "$root" -H "$auth" -H 'Content-Type: application/json' \
-  -d '{"agent":"codex"}' | jq -er .id)
+  -d '{"agent_id":"codex"}' | jq -er .id)
 url="$root/$session"
 curl -fsS "$url" -H "$auth"
 
@@ -104,29 +101,30 @@ turn=$(submit report-day-two '把两天的销量 12、19 和合计写入当前�
 curl -fsS "$url/turns/$turn" -H "$auth"
 ```
 
-提交成功返回 HTTP 202。重复最后一条 GET，直到 `status` 从 `running` 变为 `completed` 或 `failed`。成功时读取 `output_text` 和 `artifacts`，失败时读取 `error`。待第一轮完成后继续。
+提交成功返回 HTTP 202。重复最后一条 GET，直到 `status` 从 `in_progress` 变为 `completed`、`cancelled` 或 `failed`。成功时读取 `output_text` 和 `artifacts`，失败时读取 `error`。待第一轮完成后继续。
 
 ```bash
 turn=$(submit report-day-three '读取刚才的报告，第三天又售出 7 本，请补上第三天并更新总计。')
 curl -fsS "$url/turns/$turn" -H "$auth"
 # 等到 completed 且 artifacts 包含 result.md 后执行
-curl -fsS "$url/turns/$turn/artifacts/result.md" -H "$auth" -o result.md
+artifact=$(curl -fsS "$url/artifacts" -H "$auth" |
+  jq -er --arg turn "$turn" '.data[] | select(.turn_id == $turn) | .id')
+curl -fsS "$url/artifacts/$artifact/content" -H "$auth" -o result.md
 cat result.md
 curl -fsS -X DELETE "$url" -H "$auth" -o /dev/null -w '%{http_code}\n'
 ```
 
-| 操作 | 返回与重试行为 |
-| --- | --- |
-| `POST /v1/agents/sessions`，请求 `{"agent":"codex"}` 或 `{}` | 201，返回 `id`。每次调用分配一个实例。若响应丢失，在控制台按函数名对应的 `application` 元数据和创建时间核对实例，或等待超时回收。 |
-| `GET /v1/agents/sessions/{id}` | 200，`sandbox_state` 是实例的生命周期状态。 |
-| `POST /v1/agents/sessions/{id}/events` | 每次提交一条不超过 16,000 UTF-8 字节的文本消息。重试同一输入时复用同一 `Idempotency-Key`，可找回同一轮。Key 已用于另一条输入，或上一轮仍在执行时，返回 409。 |
-| `GET /v1/agents/sessions/{id}/turns/{turn_id}` | 200，返回轮次状态和结果。单轮最长 180 秒。 |
-| `GET /v1/agents/sessions/{id}/turns/{turn_id}/artifacts/result.md` | 下载该轮完成时工作区根目录下 `result.md` 的副本，最大 256 KiB。该路径需为普通文件。后续改写不影响早先副本。 |
-| `DELETE /v1/agents/sessions/{id}` | 204，释放实例，一并终止正在运行的工作。此后会话、原生对话和产物均不可读。 |
+还可在创建时提交第一条消息，按页查看消息历史、取消活动轮次或删除指定产物。完整参考列出了每个接口的请求字段、返回对象、状态码、分页与 OpenAI 的差异。[HTTP API 参考](API.md)
+
+要在自己的部署上复验，可运行以下脚本。它会创建一个计费实例，用实际模型生成两份文件，校验两轮各自的字节，验证取消和删除，并为每次 HTTP 请求打印输入、状态码和返回内容。输出中的资源 ID 使用一致的代号。
+
+```bash
+python3 tests/live_sessions.py
+```
 
 ## 运行和清理
 
 - 一个部署供同一信任范围内的后端使用，持有应用密钥的调用方可以创建计费实例。会话 ID 限定到签发它的部署。模型密钥会进入该会话的 Sandbox，适合处理本团队信任的任务。Codex 使用 `workspace-write`，模型生成的 shell 命令禁用网络。[OpenAI Docs 非交互运行](https://learn.chatgpt.com/docs/non-interactive-mode)
-- 实例创建时设置 600 秒寿命，提交输入、查询轮次或下载产物时重新连接并续期。仅查询会话基本信息不会续期。模型回复和文件在 Sandbox 中保留到删除或过期。先下载要保留的文件，再删除会话。更换 Team Key 后，旧会话可在 Sandbox 控制台按真实实例清理。
+- 实例创建时设置 600 秒寿命，通过 FC 读取或更新已有会话、提交输入、查询轮次及下载文件时，Serving 重新连接实例并续期。模型回复和文件在 Sandbox 中保留到删除或过期。先下载要保留的文件，再删除会话。更换 Team Key 后，旧会话可在 Sandbox 控制台按真实实例清理。
 - 创建时返回 `sandbox_worker_not_ready`，请检查二代模板的镜像版本、systemd 服务、8080 端口和 Team。如果返回 `sandbox_cleanup_pending`，用响应中的 `id` 再调用 DELETE。轮次返回 `codex_failed` 时，请检查所选模型的调用权限、Sandbox 到模型端点的出网，以及该端点的流式 Responses 和工具调用支持。
 - 下线示例时，先结束仍在使用的会话，再在示例目录运行 `s remove`，确认函数名和地域。最后在 Sandbox 控制台删除这个示例专用的模板，并按需在镜像仓库删除专用镜像标签。共享的 Team、Key、模板和镜像由其拥有者管理。
