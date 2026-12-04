@@ -30,7 +30,7 @@ jobs:
             systemctl is-enabled codex-agents.service
             codex --version
             python3 /opt/codex-agents/worker.py &
-            curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health | python3 -c "import json,sys; assert json.load(sys.stdin) == {\"service\":\"codex-agents/v1\"}"
+            curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health | python3 -c "import json,sys; assert json.load(sys.stdin) == {\"service\":\"codex-agents/v2\"}"
           '
       - name: Build the FC function with example credentials
         env:
