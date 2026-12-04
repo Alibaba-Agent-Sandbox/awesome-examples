@@ -70,7 +70,17 @@ export AGENTS_API_URL='https://替换为这个函数的公网访问地址'
 python3 example.py
 ```
 
-[Python 客户端](example.py) 仅使用标准库。它创建会话，提交两轮销量报告任务，等待完成，打印 Codex 的回答和下载的文件，并在退出时删除会话。正常情况下，最终报告包含三天的合计 38 本。文本内容由所选模型生成。
+[Python 客户端](example.py) 仅使用标准库。它创建会话，提交两轮销量报告任务，等待完成，打印回答和下载的文件，并校验最终合计，再释放会话。一次实际运行下载的 `result.md` 如下，排版可能随模型变化。
+
+```markdown
+# 销量统计
+
+第1天：12 本
+第2天：19 本
+第3天：7 本
+
+合计：38 本
+```
 
 ## 3. 用 curl 调用
 
@@ -116,7 +126,7 @@ curl -fsS -X DELETE "$url" -H "$auth" -o /dev/null -w '%{http_code}\n'
 
 ## 运行和清理
 
-- 一个部署供同一信任范围内的后端使用，持有应用密钥的调用方可以创建计费实例。会话 ID 限定到签发它的部署。模型密钥会进入该会话的 Sandbox，适合处理本团队信任的任务。Codex 使用 `workspace-write`，模型生成的 shell 命令禁用网络。[OpenAI Docs 非交互运行](https://developers.openai.com/codex/noninteractive/)
+- 一个部署供同一信任范围内的后端使用，持有应用密钥的调用方可以创建计费实例。会话 ID 限定到签发它的部署。模型密钥会进入该会话的 Sandbox，适合处理本团队信任的任务。Codex 使用 `workspace-write`，模型生成的 shell 命令禁用网络。[OpenAI Docs 非交互运行](https://learn.chatgpt.com/docs/non-interactive-mode)
 - 实例创建时设置 600 秒寿命，提交输入、查询轮次或下载产物时重新连接并续期。仅查询会话基本信息不会续期。模型回复和文件在 Sandbox 中保留到删除或过期。先下载要保留的文件，再删除会话。更换 Team Key 后，旧会话可在 Sandbox 控制台按真实实例清理。
 - 创建时返回 `sandbox_worker_not_ready`，请检查二代模板的镜像版本、systemd 服务、8080 端口和 Team。如果返回 `sandbox_cleanup_pending`，用响应中的 `id` 再调用 DELETE。轮次返回 `codex_failed` 时，请检查所选模型的调用权限、Sandbox 到模型端点的出网，以及该端点的流式 Responses 和工具调用支持。
 - 下线示例时，先结束仍在使用的会话，再在示例目录运行 `s remove`，确认函数名和地域。最后在 Sandbox 控制台删除这个示例专用的模板，并按需在镜像仓库删除专用镜像标签。共享的 Team、Key、模板和镜像由其拥有者管理。

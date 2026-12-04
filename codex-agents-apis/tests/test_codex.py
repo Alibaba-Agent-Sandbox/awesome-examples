@@ -3,6 +3,7 @@
 import asyncio
 import json
 from pathlib import Path
+import shlex
 import shutil
 import tempfile
 import threading
@@ -22,7 +23,12 @@ class Responses(BaseHTTPRequestHandler):
         call = len(self.server.inputs)
         if call in (1, 3):
             tools = {tool.get("name") for tool in request.get("tools", [])}
-            command = "printf '31\\n' > result.md" if call == 1 else "printf '38\\n' >> result.md"
+            script = ("import os; from pathlib import Path; "
+                      "assert 'CODEX_MODEL_KEY' not in os.environ; "
+                      "p = Path('result.md'); ")
+            script += ("p.write_text('31\\n')" if call == 1
+                       else "p.write_text(p.read_text() + '38\\n')")
+            command = "python3 -c " + shlex.quote(script)
             if "exec_command" in tools:
                 name, arguments = "exec_command", {"cmd": command}
             elif "shell_command" in tools:
@@ -75,5 +81,6 @@ class CodexTest(unittest.TestCase):
             self.assertEqual(len(threads), 2)
             self.assertEqual(threads[0], threads[1])
             self.assertEqual(len(server.inputs), 4)
+            self.assertIn("Append to the same report.", json.dumps(server.inputs[2]))
             for index in (1, 3):
                 self.assertTrue(any(i.get("type") == "function_call_output" for i in server.inputs[index]))

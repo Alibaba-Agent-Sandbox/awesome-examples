@@ -58,7 +58,7 @@ export AGENTS_API_URL='https://your-function-url'
 python3 example.py
 ```
 
-The [standard-library Python client](example.py) writes a two-day sales report, adds day three, downloads the Markdown for the final turn and releases the instance in a `finally` block. The expected total is 38 books. Wording and file contents depend on the model.
+The [standard-library Python client](example.py) writes a two-day sales report, adds day three, downloads the Markdown for the final turn and releases the instance in a `finally` block. It checks that the downloaded report ends with the total of 38 books. The [Chinese guide](README.md) shows a report from an actual run.
 
 For direct HTTP access, use `curl` and `jq` in the same shell.
 
@@ -86,6 +86,6 @@ curl -fsS -X DELETE "$url" -H "$auth" -o /dev/null -w '%{http_code}\n'
 | `GET /v1/agents/sessions/{id}/turns/{turn_id}/artifacts/result.md` | The regular file named `result.md` at the workspace root when that turn finished, up to 256 KiB. Later edits preserve earlier snapshots. |
 | `DELETE /v1/agents/sessions/{id}` | 204. Releases the instance and ends any running turn. Download needed artifacts first. |
 
-Each deployment serves one trusted client group. Holders of the application key can create billable instances. The model key reaches the session's Sandbox during execution. Codex uses workspace-write permissions with networking disabled for its shell tools. Sessions start with a 600-second lifetime. Submitting, polling and downloading renew it when the backend reconnects. Reading the session's basic state does not renew it. Rotating the Team key invalidates existing session handles. Their instances remain manageable in the Sandbox console. [OpenAI Docs on non-interactive Codex](https://developers.openai.com/codex/noninteractive/)
+Each deployment serves one trusted client group. Holders of the application key can create billable instances. The model key reaches the session's Sandbox during execution. Codex uses workspace-write permissions with networking disabled for its shell tools. Sessions start with a 600-second lifetime. Submitting, polling and downloading renew it when the backend reconnects. Reading the session's basic state does not renew it. Rotating the Team key invalidates existing session handles. Their instances remain manageable in the Sandbox console. [OpenAI Docs on non-interactive Codex](https://learn.chatgpt.com/docs/non-interactive-mode)
 
 For `sandbox_worker_not_ready`, check the MicroVM template, image, systemd unit, Team and port 8080. For `sandbox_cleanup_pending`, retry DELETE with the ID in the error. For `codex_failed`, check model access, outbound connectivity and streamed Responses tool support. To take the example down, release active sessions, run `s remove` from this directory and confirm the function and region. Remove an exclusively owned template and image tag from their respective consoles. Shared Team resources stay under their owners' control.

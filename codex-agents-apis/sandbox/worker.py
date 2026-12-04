@@ -41,6 +41,8 @@ async def run_codex(workspace, codex_home, request, previous_thread, remember):
         "codex", "exec", "--json", "--skip-git-repo-check", "--ignore-user-config",
         "--sandbox", "workspace-write", "-c", 'approval_policy="never"',
         "-c", 'shell_environment_policy.inherit="none"',
+        "-c", 'shell_environment_policy.set.PATH="/usr/local/bin:/usr/bin:/bin"',
+        "-c", 'shell_environment_policy.set.LANG="C.UTF-8"',
         "-c", 'sandbox_workspace_write.network_access=false',
         "-c", 'model_provider="serving"', "-c", 'model_providers.serving.name="Serving"',
         "-c", "model_providers.serving.base_url=" + json.dumps(request["base_url"]),
