@@ -6,7 +6,9 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && useradd --system --create-home --home-dir /var/lib/agent-api --shell /bin/bash agent-api
 WORKDIR /opt/agent-api
 COPY claude-code-agents-apis/sandbox/package.json claude-code-agents-apis/sandbox/package-lock.json ./
-RUN npm ci --omit=dev --include=optional --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --include=optional --ignore-scripts \
+    && node node_modules/@anthropic-ai/claude-code/install.cjs \
+    && node_modules/.bin/claude --version && npm cache clean --force
 COPY shared/sandbox/ ./
 RUN chmod 0755 start-worker && cp agent-api.service /etc/systemd/system/ \
     && systemctl enable agent-api.service

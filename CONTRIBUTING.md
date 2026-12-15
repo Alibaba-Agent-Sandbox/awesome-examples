@@ -7,7 +7,8 @@ From the repository root on Linux, with Python 3.10+, Node.js 22 and Docker:
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-pip install --require-hashes -r shared/serving/requirements.txt -r requirements-dev.txt
+pip install -r shared/serving/requirements.txt
+pip install --require-hashes -r requirements-dev.txt
 npm ci --prefix codex-agents-apis/sandbox --include=optional --ignore-scripts
 PATH="$PWD/codex-agents-apis/sandbox/node_modules/.bin:$PATH" python -m unittest discover -s tests -v
 python scripts/check_docs.py

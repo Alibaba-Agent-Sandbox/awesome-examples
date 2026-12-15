@@ -80,6 +80,8 @@ class CodexTest(unittest.TestCase):
                     run_agent("codex", workspace, home, request, threads[-1] if threads else None, threads.append, lambda *args: None), 40))
                 self.assertEqual(result[0], "Report saved.")
                 self.assertIsInstance(result[1], dict)
+                self.assertTrue((workspace / "result.md").is_file(), json.dumps([
+                    item for item in server.inputs[-1] if item.get("type") == "function_call_output"]))
                 self.assertEqual((workspace / "result.md").read_bytes(), expected)
             self.assertEqual(len(threads), 2)
             self.assertEqual(threads[0], threads[1])

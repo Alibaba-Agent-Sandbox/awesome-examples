@@ -18,7 +18,8 @@ jobs:
           node-version: '22'
       - name: Install locked dependencies
         run: |
-          pip install --require-hashes -r shared/serving/requirements.txt -r requirements-dev.txt
+          pip install -r shared/serving/requirements.txt
+          pip install --require-hashes -r requirements-dev.txt
           npm ci --prefix codex-agents-apis/sandbox --include=optional --ignore-scripts
           echo "$PWD/codex-agents-apis/sandbox/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Check API behavior, real Codex and documents

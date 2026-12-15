@@ -9,7 +9,7 @@ COPY qoder-agents-apis/sandbox/package.json qoder-agents-apis/sandbox/package-lo
 RUN npm ci --omit=dev --include=optional --ignore-scripts && npm cache clean --force
 RUN curl -fsSLo /tmp/qoder.tar.gz https://qoder-ide.oss-accelerate.aliyuncs.com/qodercli/releases/1.1.89/qodercli-linux-x64.tar.gz \
     && echo '431bd471ae23add46a3cd9134b3c70a2dc2e81549b18f847038648b2af998f11  /tmp/qoder.tar.gz' | sha256sum -c - \
-    && tar -xzf /tmp/qoder.tar.gz -C /usr/local/bin qodercli \
+    && tar -xzf /tmp/qoder.tar.gz -C /usr/local/bin ./qodercli \
     && chmod 0755 /usr/local/bin/qodercli && rm /tmp/qoder.tar.gz
 COPY shared/sandbox/ ./
 RUN chmod 0755 start-worker && cp agent-api.service /etc/systemd/system/ \

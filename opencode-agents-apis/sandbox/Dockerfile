@@ -6,7 +6,9 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && useradd --system --create-home --home-dir /var/lib/agent-api --shell /bin/bash agent-api
 WORKDIR /opt/agent-api
 COPY opencode-agents-apis/sandbox/package.json opencode-agents-apis/sandbox/package-lock.json ./
-RUN npm ci --omit=dev --include=optional --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --include=optional --ignore-scripts \
+    && node node_modules/opencode-ai/postinstall.mjs \
+    && node_modules/.bin/opencode --version && npm cache clean --force
 COPY shared/sandbox/ ./
 RUN chmod 0755 start-worker && cp agent-api.service /etc/systemd/system/ \
     && systemctl enable agent-api.service
