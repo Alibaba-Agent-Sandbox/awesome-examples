@@ -123,4 +123,4 @@ s deploy
 - 会话创建设置 600 秒寿命；现有会话请求会通过 SDK connect 将其延长至 600 秒。持续轮询会保活。实例终止后，原生会话、数据库、输入和产物一起消失，没有外部数据库或自动恢复。
 - 先下载结果，再 `DELETE /v1/agents/sessions/{id}`。接口成功返回删除确认；404 表示当前目标不可见。超时或 5xx 不证明删除成功，应保留 Session ID 核对或在控制台按 Sandbox ID 清理。
 - 停用应用时，在该示例目录运行 `s remove` 删除本例函数和 HTTP 触发器。在控制台按真实 ID 删除自己创建的 Sandbox 模板，再按实际归属清理镜像。共享 Team、已有 Key 与共享仓库不属于本例自动清理范围。
-- 从旧 Codex 配方升级时，先完成旧会话并下载结果，再更新镜像和 FC。此版改变 worker 协议与 Session 签名，并将 `MODEL_BASE_URL` 改为不含版本路径的 API 根地址；旧 Session 不续接到新 worker。
+- 从旧 Codex 配方升级时，先完成旧会话并下载结果，再更新镜像和 FC。此版改变 worker 协议与 Session 签名，并将 `MODEL_BASE_URL` 改为不含版本路径的 API 根地址；旧 Session 不续接到新 worker。`Artifact.path` 现在是工作区相对路径，解析该字段的客户端需相应调整。
