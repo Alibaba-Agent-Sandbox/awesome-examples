@@ -14,8 +14,12 @@ from urllib.error import HTTPError
 
 import httpx
 
-from serving import index
-from sandbox import worker
+import sys
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "shared" / name) for name in ("serving", "sandbox")]
+import index
+import worker
+import files
+from contract import validate_http
 
 
 def message(text):
@@ -28,7 +32,7 @@ class SessionTests(unittest.TestCase):
     def setUp(self):
         env = {"AGENTS_API_KEY": "a" * 40, "SANDBOX_API_KEY": "tenant-key",
                "EXAMPLE_NAME": "example", "SANDBOX_TEAM_ID": "team", "SANDBOX_REGION": "cn-hangzhou",
-               "SANDBOX_TEMPLATE_ID": "template", "MODEL_BASE_URL": "https://model.invalid/v1",
+               "SANDBOX_TEMPLATE_ID": "template", "MODEL_BASE_URL": "https://model.example", "MODEL_PROXY_URL": "https://serving.example",
                "MODEL_API_KEY": "model-key", "MODEL_NAME": "example-model"}
         self.enter(patch.dict(os.environ, env))
         self.directory = Path(self.enter(tempfile.TemporaryDirectory()))
@@ -77,6 +81,7 @@ class SessionTests(unittest.TestCase):
                  "isBase64Encoded": True, "body": base64.b64encode(json.dumps(body or {}).encode()).decode()}
         result = index.handler(json.dumps(event).encode(), None)
         data = base64.b64decode(result["body"]) if result["isBase64Encoded"] else json.loads(result["body"] or "null")
+        validate_http(method, path, result["statusCode"], data)
         return result["statusCode"], data
 
     def create(self):
@@ -100,14 +105,14 @@ class SessionTests(unittest.TestCase):
         gate = threading.Event()
         threads = []
 
-        async def model(workspace, home, request, previous, remember):
+        async def model(agent, workspace, home, request, previous, remember, progress):
             threads.append(previous)
             gate.wait(3)
             remember("thread-1")
             (workspace / "result.md").write_text(request["text"])
-            return request["text"]
+            return request["text"], {"input_tokens": 7}
 
-        self.enter(patch.object(worker, "run_codex", side_effect=model))
+        self.enter(patch.object(worker, "run_agent", side_effect=model))
         session = self.create()
         events = session + "/events"
         status, first = self.call("POST", events, message("31"), "first")
@@ -176,13 +181,16 @@ class SessionTests(unittest.TestCase):
     def test_artifact_bounds_and_interrupted_turn(self):
         report = self.runtime.workspace / "result.md"
         report.symlink_to(self.directory / "turns.db")
-        self.assertIsNone(worker.snapshot(self.runtime.workspace))
+        with self.assertRaises(worker.AgentFailure):
+            worker.capture_outputs(self.runtime.workspace, None)
         report.unlink()
         report.mkdir()
-        self.assertIsNone(worker.snapshot(self.runtime.workspace))
+        with self.assertRaises(worker.AgentFailure):
+            worker.capture_outputs(self.runtime.workspace, None)
         report.rmdir()
-        report.write_bytes(b"a" * (worker.ARTIFACT_LIMIT + 1))
-        self.assertIsNone(worker.snapshot(self.runtime.workspace))
+        report.write_bytes(b"a" * (files.FILE_LIMIT + 1))
+        with self.assertRaises(worker.AgentFailure):
+            worker.capture_outputs(self.runtime.workspace, None)
         with self.runtime.db:
             self.runtime.db.execute("INSERT INTO turns(id,status) VALUES('pending','in_progress')")
         restored = worker.Worker(self.directory)
@@ -200,7 +208,7 @@ class SessionTests(unittest.TestCase):
             finally:
                 stopped.set()
 
-        self.enter(patch.object(worker, "run_codex", side_effect=delayed))
+        self.enter(patch.object(worker, "run_agent", side_effect=delayed))
         for bad in ({"stream": True}, {"input": " "}, {"metadata": {"a": 2}},
                     {"environment": {"type": "openai_hosted"}}, {"unknown": 1}):
             self.assertEqual(self.call("POST", index.ROOT, bad)[0], 400)

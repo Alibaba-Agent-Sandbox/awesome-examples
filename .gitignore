@@ -7,5 +7,6 @@ node_modules/
 !.env.example
 .s/
 build/
-codex-agents-apis/serving/python/
+shared/serving/python/
 codex-agents-apis/result.md
+agent-results/

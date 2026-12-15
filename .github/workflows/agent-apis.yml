@@ -1,0 +1,86 @@
+name: Agent API examples
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: |
+          pip install -r shared/serving/requirements.txt
+          pip install --require-hashes -r requirements-dev.txt
+          npm ci --prefix codex-agents-apis/sandbox --include=optional --ignore-scripts
+          echo "$PWD/codex-agents-apis/sandbox/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Check API behavior, real Codex and documents
+        run: |
+          codex --version
+          python -m unittest discover -s tests -v
+          python scripts/check_docs.py
+      - name: Verify six FC recipes and build shared payload with placeholder credentials
+        env:
+          EXAMPLE_NAME: agents-ci
+          SANDBOX_REGION: cn-hangzhou
+          SANDBOX_TEAM_ID: fixture-team
+          SANDBOX_TEMPLATE_ID: fixture-template
+          SANDBOX_API_KEY: fixture
+          AGENTS_API_KEY: fixture
+          AGENTS_API_URL: https://serving.example.invalid
+          MODEL_BASE_URL: https://model.example.invalid
+          MODEL_API_KEY: fixture
+          MODEL_NAME: fixture
+          QODER_SERVICE_ACCOUNT_KEY: fixture
+        run: |
+          npm install -g @serverless-devs/s@3.1.10
+          s config add -a default --AccessKeyID fixture --AccessKeySecret fixture --AccountID 1234567890123456
+          for demo in *-agents-apis; do (cd "$demo" && s verify); done
+          (cd codex-agents-apis && s build)
+          test -d shared/serving/python/agent_sandbox_sdk
+  images:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [codex, claude-code, qwen-code, opencode, qoder, antigravity]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pinned native image
+        env:
+          AGENT: ${{ matrix.agent }}
+        run: docker build -f "$AGENT-agents-apis/sandbox/Dockerfile" -t agent-example .
+      - name: Verify service and worker health
+        run: |
+          docker run --rm --network none --user agent-api --entrypoint sh agent-example -ec '
+            systemctl is-enabled agent-api.service
+            /opt/agent-api/start-worker &
+            curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health |
+              python3 -c "import json,os,sys; assert json.load(sys.stdin) == {\"service\":\"agents-api/v3\",\"agent\":os.environ[\"AGENT_ID\"]}"
+          '
+      - name: Exercise native runtime with local protocol fixture
+        env:
+          AGENT: ${{ matrix.agent }}
+        run: |
+          sandbox_options=()
+          if [ "$AGENT" = codex ]; then
+            # Permit Codex's nested user namespace in this isolated test container.
+            sandbox_options=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined)
+          fi
+          docker run --rm --network none "${sandbox_options[@]}" --user agent-api \
+            -e AGENT_API_RUNTIME_DIR=/opt/agent-api -v "$PWD:/repo:ro" --entrypoint sh agent-example -ec '
+            case "$AGENT_ID" in
+              codex) codex --version; python3 -m unittest discover -s /repo/tests -p test_codex.py -v ;;
+              antigravity) /opt/agent-api/venv/bin/python /repo/tests/native_roundtrip.py antigravity ;;
+              qoder) qodercli --version; python3 /repo/tests/qoder_callback.py /opt/agent-api/qoder.mjs ;;
+              *) python3 /repo/tests/native_roundtrip.py "$AGENT_ID" ;;
+            esac
+          '

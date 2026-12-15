@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -10,7 +11,9 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from sandbox.worker import run_codex
+import sys
+sys.path.insert(0, os.environ.get("AGENT_API_RUNTIME_DIR", str(Path(__file__).resolve().parents[1] / "shared/sandbox")))
+from runners import run_agent
 
 
 class Responses(BaseHTTPRequestHandler):
@@ -69,14 +72,17 @@ class CodexTest(unittest.TestCase):
             home.mkdir()
             workspace.mkdir()
             request = {"model": "fixture", "model_key": "fixture", "text": "Write the first report.",
-                       "base_url": f"http://127.0.0.1:{server.server_port}/v1"}
+                       "base_url": f"http://127.0.0.1:{server.server_port}"}
             threads = []
             for text, expected in (("Write the first report.", b"31\n"),
                                    ("Append to the same report.", b"31\n38\n")):
                 request["text"] = text
                 result = asyncio.run(asyncio.wait_for(
-                    run_codex(workspace, home, request, threads[-1] if threads else None, threads.append), 40))
-                self.assertEqual(result, "Report saved.")
+                    run_agent("codex", workspace, home, request, threads[-1] if threads else None, threads.append, lambda *args: None), 40))
+                self.assertEqual(result[0], "Report saved.")
+                self.assertIsInstance(result[1], dict)
+                self.assertTrue((workspace / "result.md").is_file(), json.dumps([
+                    item for item in server.inputs[-1] if item.get("type") == "function_call_output"]))
                 self.assertEqual((workspace / "result.md").read_bytes(), expected)
             self.assertEqual(len(threads), 2)
             self.assertEqual(threads[0], threads[1])

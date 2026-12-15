@@ -9,12 +9,13 @@ resources:
       functionName: ${env('EXAMPLE_NAME')}
       runtime: python3.10
       handler: index.handler
-      code: ./serving
+      code: ../shared/serving
       memorySize: 1024
       timeout: 120
       internetAccess: true
       environmentVariables:
         PYTHONPATH: /code/python
+        AGENT_ID: codex
         EXAMPLE_NAME: ${env('EXAMPLE_NAME')}
         SANDBOX_REGION: ${env('SANDBOX_REGION')}
         SANDBOX_TEAM_ID: ${env('SANDBOX_TEAM_ID')}
@@ -22,6 +23,7 @@ resources:
         SANDBOX_API_KEY: ${env('SANDBOX_API_KEY')}
         AGENTS_API_KEY: ${env('AGENTS_API_KEY')}
         MODEL_BASE_URL: ${env('MODEL_BASE_URL')}
+        MODEL_PROXY_URL: ${env('AGENTS_API_URL')}
         MODEL_NAME: ${env('MODEL_NAME')}
         MODEL_API_KEY: ${env('MODEL_API_KEY')}
       triggers:

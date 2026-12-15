@@ -9,15 +9,17 @@ import logging
 import os
 import re
 import time
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode
 
 import httpx
 from agent_sandbox_sdk import AgentSandbox, CloudApiError
 
+import model_proxy
+
 
 ROOT = "/v1/agents/sessions"
 TTL = 600
-MAX_BODY = 32 * 1024
+MAX_BODY = 2 * 1024 * 1024
 SESSION = re.compile(r"([a-zA-Z0-9_-]{1,128})\.([0-9a-f]{32})")
 TURN = r"turn_[0-9a-f]{32}"
 
@@ -29,12 +31,12 @@ class ApiError(Exception):
         self.fields = fields
 
 
-def reply(status, payload=None, *, file=False):
+def reply(status, payload=None, *, file=False, content_type="application/octet-stream"):
     if file:
         return {
             "statusCode": status, "isBase64Encoded": True,
-            "headers": {"Content-Type": "application/octet-stream",
-                        "Content-Disposition": 'attachment; filename="result.md"',
+            "headers": {"Content-Type": content_type,
+                        "Content-Disposition": 'attachment',
                         "Cache-Control": "no-store"},
             "body": base64.b64encode(payload).decode("ascii"),
         }
@@ -95,12 +97,7 @@ def metadata(value):
 
 
 def model_request(text, key=None):
-    base = os.environ["MODEL_BASE_URL"]
-    target = urlsplit(base)
-    if target.scheme != "https" or not target.hostname or target.username or target.password:
-        raise ApiError(503, "invalid_model_endpoint")
-    return {"text": text, "key": key, "model": os.environ["MODEL_NAME"],
-            "base_url": base, "model_key": os.environ["MODEL_API_KEY"]}
+    return {"text": text, "key": key}
 
 
 def create_options(body):
@@ -110,9 +107,9 @@ def create_options(body):
         raise ApiError(400, "streaming_not_supported")
     if body.get("environment", {"type": "agent_sandbox"}) != {"type": "agent_sandbox"}:
         raise ApiError(400, "unsupported_environment")
-    if body.get("agent_id", "codex") != "codex" or body.get("agent", "codex") not in (
-            "codex", {"model": os.environ["MODEL_NAME"]}):
-        raise ApiError(400, "expected_codex_agent")
+    if body.get("agent_id", model_proxy.agent_id()) != model_proxy.agent_id() or body.get("agent", model_proxy.agent_id()) not in (
+            model_proxy.agent_id(), {"model": os.environ["MODEL_NAME"]}):
+        raise ApiError(400, "unexpected_agent")
     initial = body.get("input")
     return metadata(body.get("metadata")), None if initial is None else model_request(message_text(initial))
 
@@ -126,15 +123,23 @@ def event_input(body, headers):
     event = body["events"][0]
     if event == {"type": "agent.session.input.cancel"}:
         return {"key": key, "cancel": True}
-    if (not isinstance(event, dict) or event.keys() != {"type", "input"} or
-            event["type"] != "agent.session.input.message" or not isinstance(event["input"], list)):
+    if (not isinstance(event, dict) or event.keys() - {"type", "input", "output_paths"} or
+            event.get("type") != "agent.session.input.message" or not isinstance(event.get("input"), list)):
         raise ApiError(400, "unsupported_event")
-    return model_request(message_text(event["input"]), key)
+    result = model_request(message_text(event["input"]), key)
+    if "output_paths" in event:
+        names = event["output_paths"]
+        if (not isinstance(names, list) or not 1 <= len(names) <= 8
+                or any(not isinstance(n, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}", n) for n in names)
+                or len(set(names)) != len(names)):
+            raise ApiError(400, "invalid_output_paths")
+        result["output_paths"] = names
+    return result
 
 
 def public_id(sandbox_id):
     # Only the serving process has the Team key. Bind handles to this deployment.
-    scope = "\0".join(("codex-agents/v1", os.environ["SANDBOX_REGION"],
+    scope = "\0".join(("agents-api/v1", model_proxy.agent_id(), os.environ["SANDBOX_REGION"],
                        os.environ["SANDBOX_TEAM_ID"], os.environ["EXAMPLE_NAME"], sandbox_id))
     tag = hmac.new(os.environ["SANDBOX_API_KEY"].encode(), scope.encode(), hashlib.sha256)
     return sandbox_id + "." + tag.hexdigest()[:32]
@@ -178,6 +183,7 @@ def forward(response, *, file=False):
 
 
 def create_session(meta, initial):
+    model_proxy.credentials("preflight")
     sb = cloud().create(
         template_id=os.environ["SANDBOX_TEMPLATE_ID"], team_id=os.environ["SANDBOX_TEAM_ID"],
         timeout=TTL, metadata={"application": os.environ["EXAMPLE_NAME"]},
@@ -189,7 +195,7 @@ def create_session(meta, initial):
         while True:
             try:
                 result = guest(sb, "GET", "/health")
-                if result.status_code == 200 and result.json() == {"service": "codex-agents/v2"}:
+                if result.status_code == 200 and result.json() == {"service": "agents-api/v3", "agent": model_proxy.agent_id()}:
                     break
                 if result.status_code not in (502, 503, 504):
                     raise ApiError(502, "sandbox_worker_not_ready")
@@ -201,6 +207,7 @@ def create_session(meta, initial):
         session = forward(guest(sb, "POST", "/session", data={
             "id": sid, "environment_id": sb.sandbox_id, "model": os.environ["MODEL_NAME"], "metadata": meta}))
         if initial:
+            initial.update(model_proxy.credentials(sid))
             forward(guest(sb, "POST", "/events", data=initial))
             session = forward(guest(sb, "GET", "/session"))
             session["statusCode"] = 201
@@ -214,8 +221,9 @@ def create_session(meta, initial):
 
 
 ARTIFACT = r"art_[0-9a-f]{32}"
-LIST = re.compile(rf"(turns|items|artifacts|turns/{TURN}/items)")
-DETAIL = re.compile(rf"(turns/{TURN}(/artifacts/result\.md)?|artifacts/{ARTIFACT}(/content)?)")
+FILE = r"file_[0-9a-f]{32}"
+LIST = re.compile(rf"(turns|items|artifacts|files|turns/{TURN}/items|turns/{TURN}/events)")
+DETAIL = re.compile(rf"(turns/{TURN}(/artifacts/result\.md)?|artifacts/{ARTIFACT}(/content)?|files/{FILE}(/content)?)")
 
 
 def query_string(event):
@@ -232,6 +240,18 @@ def dispatch(event):
     method = event["requestContext"]["http"]["method"]
     path = event["rawPath"]
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    if path.startswith("/model/"):
+        if method != "POST":
+            raise ApiError(405, "method_not_allowed")
+        body = event.get("body") or ""
+        if not isinstance(body, str) or len(body) > model_proxy.MAX_REQUEST * 2:
+            raise ApiError(413, "model_request_too_large")
+        try:
+            raw = base64.b64decode(body, validate=True) if event.get("isBase64Encoded") else body.encode()
+        except (ValueError, UnicodeError):
+            raise ApiError(400, "invalid_model_request") from None
+        status, content_type, raw = model_proxy.handle(path, headers, raw, event.get("rawQueryString", ""))
+        return reply(status, raw, file=True, content_type=content_type)
     key = os.environ["AGENTS_API_KEY"]
     if len(key) < 32:
         raise ApiError(503, "serving_auth_not_configured")
@@ -241,6 +261,8 @@ def dispatch(event):
     if path == ROOT and method == "POST":
         if query:
             raise ApiError(400, "invalid_query")
+        if "idempotency-key" in headers:
+            raise ApiError(400, "create_idempotency_not_supported")
         return create_session(*create_options(request_json(event)))
     if not path.startswith(ROOT + "/"):
         raise ApiError(404, "not_found")
@@ -266,11 +288,17 @@ def dispatch(event):
             method, data = "PATCH", {"metadata": metadata(body["metadata"])}
     elif route == "events" and method == "POST":
         data = event_input(request_json(event), headers)
+        if not data.get("cancel"):
+            data.update(model_proxy.credentials(sid))
+    elif route == "files" and method == "POST":
+        data = request_json(event)
+        if data.keys() != {"path", "content_base64"}:
+            raise ApiError(400, "expected_file_upload")
     elif route == "events" and method == "GET":
         raise ApiError(501, "streaming_not_supported")
     elif method == "GET" and (LIST.fullmatch(route) or DETAIL.fullmatch(route)):
         pass
-    elif not (method == "DELETE" and re.fullmatch(rf"artifacts/{ARTIFACT}", route)):
+    elif not (method == "DELETE" and re.fullmatch(rf"(artifacts/{ARTIFACT}|files/{FILE})", route)):
         raise ApiError(404, "not_found")
     sb = resources.connect(sandbox_id, team_id=team, timeout=TTL)
     target = "/" + route + ("?" + urlencode(query) if query else "")
@@ -288,8 +316,8 @@ def failure(status, code, **fields):
 def handler(event, context):
     try:
         return dispatch(json.loads(event))
-    except ApiError as exc:
-        return failure(exc.status, exc.code, **exc.fields)
+    except (ApiError, model_proxy.ProxyError) as exc:
+        return failure(exc.status, exc.code, **getattr(exc, "fields", {}))
     except CloudApiError as exc:
         if exc.status_code == 404:
             return failure(404, "sandbox_or_template_not_found")
