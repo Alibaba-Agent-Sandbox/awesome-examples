@@ -16,89 +16,18 @@ from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-ARTIFACT_LIMIT = 256 * 1024
+from runners import AgentFailure, run_agent
+from files import capture_outputs, upload_file, file_info
+
+AGENT = os.environ.get("AGENT_ID", "codex")
 TURN_TIMEOUT = 180
-
-
-def snapshot(workspace):
-    """Capture only a bounded regular file at the fixed artifact name."""
-    try:
-        fd = os.open(workspace / "result.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except OSError:
-        return None
-    try:
-        info = os.fstat(fd)
-        if stat.S_ISREG(info.st_mode) and info.st_size <= ARTIFACT_LIMIT:
-            with os.fdopen(fd, "rb", closefd=False) as file:
-                data = file.read(ARTIFACT_LIMIT + 1)
-            if len(data) <= ARTIFACT_LIMIT:
-                return data
-    finally:
-        os.close(fd)
-    return None
-
-
-async def run_codex(workspace, codex_home, request, previous_thread, remember):
-    args = [
-        "codex", "exec", "--json", "--skip-git-repo-check", "--ignore-user-config",
-        "--sandbox", "workspace-write", "-c", 'approval_policy="never"',
-        "-c", 'shell_environment_policy.inherit="none"',
-        "-c", 'shell_environment_policy.set.PATH="/usr/local/bin:/usr/bin:/bin"',
-        "-c", 'shell_environment_policy.set.LANG="C.UTF-8"',
-        "-c", 'sandbox_workspace_write.network_access=false',
-        "-c", 'model_provider="serving"', "-c", 'model_providers.serving.name="Serving"',
-        "-c", "model_providers.serving.base_url=" + json.dumps(request["base_url"]),
-        "-c", 'model_providers.serving.env_key="CODEX_MODEL_KEY"',
-        "-c", 'model_providers.serving.wire_api="responses"', "--model", request["model"],
-    ]
-    if previous_thread:
-        args.extend(["resume", previous_thread])
-    args.append("-")
-    env = {"PATH": os.environ["PATH"], "HOME": str(codex_home.parent),
-           "CODEX_HOME": str(codex_home), "LANG": "C.UTF-8",
-           "CODEX_MODEL_KEY": request["model_key"]}
-    proc = await asyncio.create_subprocess_exec(
-        *args, cwd=workspace, env=env, start_new_session=True, limit=2 * 1024 * 1024,
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
-    try:
-        proc.stdin.write(request["text"].encode())
-        await proc.stdin.drain()
-        proc.stdin.close()
-        thread_id, final, completed = None, None, False
-        async for line in proc.stdout:
-            event = json.loads(line)
-            kind = event.get("type")
-            if kind == "thread.started":
-                thread_id = str(uuid.UUID(event["thread_id"]))
-                if previous_thread and thread_id != previous_thread:
-                    raise RuntimeError("unexpected Codex thread")
-                remember(thread_id)
-            elif kind == "item.completed" and event["item"]["type"] == "agent_message":
-                final = event["item"]["text"]
-            elif kind == "turn.completed":
-                completed = True
-            elif kind == "turn.failed":
-                raise RuntimeError("Codex turn failed")
-        if await proc.wait() or not completed or not thread_id or not isinstance(final, str):
-            raise RuntimeError("incomplete Codex result")
-        if len(final.encode()) > 65536:
-            raise ValueError("reply too large")
-        return final
-    finally:
-        if proc.returncode is None:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            # Drain the pipe after cancellation so a full buffer cannot block wait().
-            await proc.communicate()
+MAX_TURNS = 32
 
 
 TURN = r"turn_[0-9a-f]{32}"
 ARTIFACT = r"art_[0-9a-f]{32}"
-TURN_FIELDS = "id, created_at, completed_at, status, output, error, length(artifact) AS size"
+TURN_FIELDS = "id, created_at, completed_at, status, output, error, native_usage"
+FILE = r"file_[0-9a-f]{32}"
 
 
 class Problem(Exception):
@@ -110,9 +39,11 @@ class Problem(Exception):
 class Worker:
     def __init__(self, directory):
         self.workspace = directory / "workspace"
-        self.home = directory / "codex-home"
+        self.home = directory / "agent-home"
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.home.mkdir(mode=0o700, exist_ok=True)
+        (self.workspace / "inputs").mkdir(exist_ok=True)
+        (self.workspace / "outputs").mkdir(exist_ok=True)
         self.lock = threading.Lock()
         self.active_task = None
         self.cancel_requested = None
@@ -126,13 +57,23 @@ class Worker:
                 );
                 CREATE TABLE IF NOT EXISTS turns (
                     id TEXT PRIMARY KEY, created_at INTEGER, completed_at INTEGER,
-                    status TEXT, output TEXT, error TEXT, artifact BLOB
+                    status TEXT, output TEXT, error TEXT, native_usage TEXT
                 );
                 CREATE TABLE IF NOT EXISTS items (
                     id TEXT PRIMARY KEY, turn_id TEXT NOT NULL, role TEXT, text TEXT
                 );
                 CREATE TABLE IF NOT EXISTS requests (
                     key TEXT PRIMARY KEY, digest TEXT, turn_id TEXT
+                );
+                CREATE TABLE IF NOT EXISTS artifacts (
+                    id TEXT PRIMARY KEY, turn_id TEXT, created_at INTEGER, path TEXT, content BLOB
+                );
+                CREATE TABLE IF NOT EXISTS files (
+                    id TEXT PRIMARY KEY, path TEXT UNIQUE, created_at INTEGER, content BLOB
+                );
+                CREATE TABLE IF NOT EXISTS progress (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT, turn_id TEXT,
+                    created_at INTEGER, type TEXT, name TEXT, status TEXT
                 );
                 UPDATE turns SET status='failed', error='worker_restarted', completed_at=CAST(strftime('%s','now') AS INTEGER)
                   WHERE status='in_progress';
@@ -148,7 +89,7 @@ class Worker:
         row = self.session()
         busy = self.db.execute("SELECT 1 FROM turns WHERE status='in_progress'").fetchone()
         return {"id": row["id"], "object": "agent.session",
-                "agent": {"id": "codex", "model": row["model"]},
+                "agent": {"id": AGENT, "model": row["model"]},
                 "environment": {"type": "agent_sandbox", "id": row["environment_id"],
                                 "workspace_directory": str(self.workspace)},
                 "created_at": row["created_at"], "last_active_at": row["last_active_at"],
@@ -176,20 +117,23 @@ class Worker:
         return row
 
     def turn_info(self, row):
-        result = {"object": "agent.session.turn", "id": row["id"], "agent_id": "codex",
+        result = {"object": "agent.session.turn", "id": row["id"], "agent_id": AGENT,
                   "session_id": self.session()["id"], "subagent_id": None, "usage": None,
                   "created_at": row["created_at"], "started_at": row["created_at"],
                   "completed_at": row["completed_at"], "status": row["status"], "error": None}
         if row["error"]:
             result["error"] = {"code": "server_error", "message": row["error"]}
         if row["status"] == "completed":
-            result.update(output_text=row["output"], artifacts=["result.md"] if row["size"] is not None else [])
+            result.update(output_text=row["output"], artifacts=[r[0] for r in self.db.execute(
+                "SELECT path FROM artifacts WHERE turn_id=? ORDER BY path", (row["id"],))])
+        result["native_usage"] = json.loads(row["native_usage"]) if row["native_usage"] else None
+        result["usage_scope"] = "native_reported" if result["native_usage"] is not None else None
         return result
 
     def submit(self, data):
         key = data.get("key")
         cancel = data.get("cancel") is True
-        digest = "cancel" if cancel else hashlib.sha256(data["text"].encode()).hexdigest()
+        digest = "cancel" if cancel else hashlib.sha256(json.dumps([data["text"], data.get("output_paths")], ensure_ascii=False).encode()).hexdigest()
         with self.lock, self.db:
             session = self.session()
             saved = self.db.execute("SELECT * FROM requests WHERE key=?", (key,)).fetchone()
@@ -197,6 +141,8 @@ class Worker:
                 if saved["digest"] != digest:
                     raise Problem(409, "idempotency_key_conflict")
                 return 202, self.turn_info(self.turn(saved["turn_id"]))
+            if not cancel and data.get("model") != session["model"]:
+                raise Problem(409, "model_configuration_changed")
             active = self.db.execute("SELECT id FROM turns WHERE status='in_progress'").fetchone()
             if cancel:
                 if not active:
@@ -209,6 +155,8 @@ class Worker:
             else:
                 if active:
                     raise Problem(409, "turn_in_progress")
+                if self.db.execute("SELECT count(*) FROM turns").fetchone()[0] >= MAX_TURNS:
+                    raise Problem(409, "session_turn_limit")
                 turn_id = "turn_" + uuid.uuid4().hex
                 self.db.execute("INSERT INTO turns(id,created_at,status) VALUES(?,?,'in_progress')",
                                 (turn_id, int(time.time())))
@@ -228,6 +176,17 @@ class Worker:
         with self.lock, self.db:
             self.db.execute("UPDATE session SET thread_id=?", (thread_id,))
 
+    def progress(self, turn_id, kind, name, status):
+        # Store metadata, never native reasoning, tool arguments, credentials or raw logs.
+        with self.lock, self.db:
+            count = self.db.execute("SELECT count(*) FROM progress WHERE turn_id=?", (turn_id,)).fetchone()[0]
+            if count >= 256:
+                return
+            self.db.execute("INSERT INTO progress(id,turn_id,created_at,type,name,status) VALUES(?,?,?,?,?,?)",
+                ("evt_" + uuid.uuid4().hex, turn_id, int(time.time()), kind,
+                 re.sub(r"[^a-zA-Z0-9_.-]", "_", str(name))[:80],
+                 status if status in {"running", "completed", "failed", "pending"} else "running"))
+
     def execute(self, turn_id, data, previous):
         async def run():
             with self.lock:
@@ -236,40 +195,53 @@ class Worker:
                 self.active_task = (asyncio.get_running_loop(), asyncio.current_task())
             try:
                 return await asyncio.wait_for(
-                    run_codex(self.workspace, self.home, data, previous, self.remember), TURN_TIMEOUT)
+                    run_agent(AGENT, self.workspace, self.home, data, previous, self.remember,
+                              lambda *args: self.progress(turn_id, *args)), TURN_TIMEOUT)
             finally:
                 with self.lock:
                     self.active_task = None
 
-        output = artifact = error = None
+        output = usage = error = None
+        artifacts = []
         try:
-            output = asyncio.run(run())
-            artifact = snapshot(self.workspace)
+            output, usage = asyncio.run(run())
+            artifacts = capture_outputs(self.workspace, data.get("output_paths"))
         except asyncio.CancelledError:
             pass
         except asyncio.TimeoutError:
-            error = "codex_timeout"
+            error = "agent_timeout"
+        except AgentFailure as exc:
+            error = exc.code
         except Exception:
-            error = "codex_failed"
+            error = "agent_failed"
         with self.lock, self.db:
             if self.cancel_requested == turn_id:
                 status = "cancelled"
-                self.cancel_requested = output = artifact = error = None
+                self.cancel_requested = output = error = None
+                artifacts = []
             elif error:
                 status = "failed"
             else:
                 status = "completed"
-                self.add_item(turn_id, "assistant", output)
-            self.db.execute("""UPDATE turns SET status=?,completed_at=?,output=?,error=?,artifact=?
-                               WHERE id=?""", (status, int(time.time()), output, error, artifact, turn_id))
+                total = self.db.execute("SELECT coalesce(sum(length(content)),0) FROM artifacts").fetchone()[0]
+                if total + sum(len(content) for _, content in artifacts) > 32 * 1024 * 1024:
+                    status, error, artifacts = "failed", "artifact_storage_limit", []
+                else:
+                    self.add_item(turn_id, "assistant", output)
+                    for path, content in artifacts:
+                        self.db.execute("INSERT INTO artifacts VALUES(?,?,?,?,?)",
+                            ("art_" + uuid.uuid4().hex, turn_id, int(time.time()), path, content))
+            self.db.execute("""UPDATE turns SET status=?,completed_at=?,output=?,error=?,native_usage=?
+                               WHERE id=?""", (status, int(time.time()), output, error,
+                                              json.dumps(usage) if usage else None, turn_id))
             self.touch()
 
     def artifact_info(self, row):
-        s = self.session()
-        return {"object": "agent.session.artifact", "id": "art_" + row["id"][5:],
-                "session_id": s["id"], "environment_id": s["environment_id"], "turn_id": row["id"],
-                "created_at": row["completed_at"], "path": str(self.workspace / "result.md"),
-                "size_bytes": row["size"]}
+        session = self.session()
+        return {"object": "agent.session.artifact", "id": row["id"],
+                "session_id": session["id"], "environment_id": session["environment_id"],
+                "turn_id": row["turn_id"], "created_at": row["created_at"],
+                "path": row["path"], "size_bytes": row["size"]}
 
     @staticmethod
     def item_info(row):
@@ -294,11 +266,19 @@ class Worker:
         if route == "/turns":
             fields, table, sort, project = TURN_FIELDS, "turns", "created_at", self.turn_info
         elif route == "/artifacts":
-            fields, table, sort, project = TURN_FIELDS, "turns", "completed_at", self.artifact_info
-            where.append("artifact IS NOT NULL")
+            fields, table, sort, project = "id,turn_id,created_at,path,length(content) AS size", "artifacts", "created_at", self.artifact_info
             if "environment_id" in query:
                 where.append("?=?")
                 args.extend((query["environment_id"][0], self.session()["environment_id"]))
+        elif route == "/files":
+            fields, table, sort, project = "id,path,created_at,length(content) AS size", "files", "created_at", file_info
+        elif route.endswith("/events"):
+            fields, table, sort = "id,turn_id,created_at,type,name,status", "progress", "seq"
+            project = lambda row: dict(row)
+            turn_id = route.split("/")[2]
+            self.turn(turn_id)
+            where.append("turn_id=?")
+            args.append(turn_id)
         else:
             fields, table, sort, project = "*", "items", "rowid", self.item_info
             if route != "/items":
@@ -309,10 +289,6 @@ class Worker:
         condition = " AND ".join(where) or "1"
         if after is not None:
             anchor = after
-            if route == "/artifacts":
-                if not re.fullmatch(ARTIFACT, after):
-                    raise Problem(400, "invalid_cursor")
-                anchor = "turn_" + after[4:]
             row = self.db.execute(f"SELECT {sort},id FROM {table} WHERE {condition} AND id=?",
                                   (*args, anchor)).fetchone()
             if row is None:
@@ -339,26 +315,44 @@ class Worker:
                     self.db.execute("UPDATE session SET metadata=?", (json.dumps(data["metadata"]),))
                     self.touch()
                 return 200, self.session_info()
-            if method == "GET" and (route in ("/turns", "/items", "/artifacts") or
-                                    re.fullmatch(rf"/turns/{TURN}/items", route)):
+            if route == "/files" and method == "POST":
+                self.session()
+                if self.db.execute("SELECT 1 FROM turns WHERE status='in_progress'").fetchone():
+                    raise Problem(409, "turn_in_progress")
+                try:
+                    return 201, upload_file(self.db, self.workspace, data)
+                except AgentFailure as exc:
+                    raise Problem(400, exc.code) from None
+            if method == "GET" and (route in ("/turns", "/items", "/artifacts", "/files") or
+                                    re.fullmatch(rf"/turns/{TURN}/(items|events)", route)):
                 return 200, self.page(route, parse_qs(url.query, keep_blank_values=True))
             turn = re.fullmatch(rf"/turns/({TURN})(/artifacts/result\.md)?", route)
             artifact = re.fullmatch(rf"/artifacts/({ARTIFACT})(/content)?", route)
             if turn and method == "GET" and not turn[2]:
                 return 200, self.turn_info(self.turn(turn[1]))
-            if artifact or (turn and turn[2]):
-                turn_id = "turn_" + artifact[1][4:] if artifact else turn[1]
-                row = self.db.execute(f"SELECT {TURN_FIELDS} FROM turns WHERE id=?", (turn_id,)).fetchone()
-                if row is None or row["size"] is None:
-                    raise Problem(404, "artifact_not_found")
+            file = re.fullmatch(rf"/files/({FILE})(/content)?", route)
+            if artifact or file or (turn and turn[2]):
+                table = "files" if file else "artifacts"
+                match = artifact or file
+                if match:
+                    row = self.db.execute(f"SELECT *,length(content) AS size FROM {table} WHERE id=?", (match[1],)).fetchone()
+                else:
+                    row = self.db.execute("SELECT *,length(content) AS size FROM artifacts WHERE turn_id=? AND path='result.md'", (turn[1],)).fetchone()
+                if row is None:
+                    raise Problem(404, "file_not_found" if file else "artifact_not_found")
                 if method == "GET":
-                    if turn or artifact[2]:
-                        return 200, self.db.execute("SELECT artifact FROM turns WHERE id=?", (turn_id,)).fetchone()[0]
-                    return 200, self.artifact_info(row)
-                if artifact and not artifact[2] and method == "DELETE":
-                    self.db.execute("UPDATE turns SET artifact=NULL WHERE id=?", (turn_id,))
-                    self.touch()
-                    return 200, {"object": "agent.session.artifact.deleted", "id": artifact[1], "deleted": True}
+                    if not match or match[2]:
+                        return 200, row["content"]
+                    return 200, file_info(row) if file else self.artifact_info(row)
+                if match and not match[2] and method == "DELETE":
+                    if file:
+                        if self.db.execute("SELECT 1 FROM turns WHERE status='in_progress'").fetchone():
+                            raise Problem(409, "turn_in_progress")
+                        from files import remove_input
+                        remove_input(self.workspace, row["path"])
+                    self.db.execute(f"DELETE FROM {table} WHERE id=?", (match[1],))
+                    return 200, {"object": "agent.session.file.deleted" if file else "agent.session.artifact.deleted",
+                                 "id": match[1], "deleted": True}
             raise Problem(404, "not_found")
 
 
@@ -374,12 +368,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self):
         if self.path == "/health" and self.command == "GET":
-            return self.send(200, {"service": "codex-agents/v2"})
+            return self.send(200, {"service": "agents-api/v3", "agent": AGENT})
         try:
             data = None
             if self.command in ("POST", "PATCH"):
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 64 * 1024:
+                if not 0 < length <= 2 * 1024 * 1024:
                     raise Problem(413, "invalid_body_length")
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
@@ -399,5 +393,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
-    server.worker = Worker(Path.home() / "codex-agents")
+    server.worker = Worker(Path.home() / "agent-api")
     server.serve_forever()

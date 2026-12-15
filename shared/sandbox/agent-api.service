@@ -1,0 +1,18 @@
+[Unit]
+Description=Agent API worker
+After=network.target
+
+[Service]
+User=agent-api
+Group=agent-api
+Environment=HOME=/var/lib/agent-api
+Environment=PATH=/opt/agent-api/venv/bin:/opt/agent-api/node_modules/.bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/opt/agent-api/agent.env
+WorkingDirectory=/opt/agent-api
+ExecStart=/opt/agent-api/start-worker
+Restart=on-failure
+KillMode=control-group
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

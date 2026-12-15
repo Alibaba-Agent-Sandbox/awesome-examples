@@ -1,0 +1,8 @@
+**/node_modules
+**/__pycache__
+**/.venv
+.git
+.agents
+**/.s
+**/python
+**/*.pyc

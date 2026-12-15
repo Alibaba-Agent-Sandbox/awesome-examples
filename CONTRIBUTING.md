@@ -1,0 +1,24 @@
+# Contributing
+
+Keep examples focused on an end-to-end user task. Use native agent execution and session continuation; do not substitute another agent behind a familiar name. Changes to the shared protocol must update both API references, the OpenAPI contract and affected examples.
+
+From the repository root on Linux, with Python 3.10+, Node.js 22 and Docker:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install --require-hashes -r shared/serving/requirements.txt -r requirements-dev.txt
+npm ci --prefix codex-agents-apis/sandbox --include=optional --ignore-scripts
+PATH="$PWD/codex-agents-apis/sandbox/node_modules/.bin:$PATH" python -m unittest discover -s tests -v
+python scripts/check_docs.py
+```
+
+The HTTP tests validate observed replies against `shared/openapi.yaml`. The Codex test must run with the pinned executable; a missing-executable skip is not acceptance.
+
+CI builds all six images from the repository root, verifies service registration and worker health, and runs actual native tools against deterministic local model protocols. Claude Code, Qwen Code, OpenCode and Antigravity use `tests/native_roundtrip.py`; Codex uses `tests/test_codex.py`. They assert two-turn continuation and exact file bytes. `tests/qoder_callback.py` checks the actual Qoder SDK/CLI host callback and controlled authentication failure; it does **not** establish successful Qoder inference. CI also validates all six Serverless Devs recipes and builds the shared FC payload with placeholder credentials.
+
+For a real deployment, follow the selected example's README and run `python3 shared/example.py`. This creates a billable instance, invokes the configured model, downloads and independently checks three output files across two turns, then requests deletion. Independently confirm cleanup through the cloud control API or console. Real Qoder testing needs an authorized Service Account; Claude Code and Antigravity need their respective model protocols and credentials. Local protocol fixtures, real models, image builds and full cloud deployments are separate validation scopes.
+
+Pin native dependencies and update lockfiles together. Regenerate Python locks with `uv pip compile --generate-hashes` using the Python version stated in each lock's header. Never place upstream model keys, Team keys, private logs or build output in commits. The trusted Serving process owns upstream model authentication; the Sandbox receives temporary credentials only.
+
+Use a scoped issue and branch, Conventional Commits and a pull request explaining the problem, resulting behavior, validation and limitations. Require CI before merging. Add an English decision record under `.agents/notes/` and a dated verification summary under `.agents/evidence/verify/`; preserve earlier records. Keep full run logs outside the repository or in CI. Report failures and missing credentials separately from passes. See [engineering records](.agents/README.md).

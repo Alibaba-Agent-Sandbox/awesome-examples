@@ -1,0 +1,23 @@
+# Native Agent API verification
+
+Issue: https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues/6
+
+Baseline: `fdb5bf41c881d6174fc8e1665e0c3af7e28e493c`.
+
+## Local observations
+
+- Shared HTTP tests exercise authentication/ownership, initial input, metadata replacement, two turns, event replay/conflict, cancellation, interrupted worker state, pagination, input files, multiple immutable artifacts, missing/oversized outputs and temporary model credentials. Observed JSON replies are checked against the published OpenAPI contract.
+- Codex 0.166.0, Claude Code 2.1.316, Qwen Code 0.19.3, OpenCode 1.19.5 and Google Antigravity SDK 0.1.24 each ran their actual native programs against deterministic local model-protocol fixtures. Each executed a tool, wrote `31\n`, resumed the same native conversation and produced `31\n38\n`. Native usage was present. Codex additionally checked that the tool environment did not contain its model credential. These are executable/protocol tests, not real-provider inference.
+- The actual Qoder SDK 1.0.62 and CLI 1.1.89 invoked the configured host callback. A deliberately unavailable token exchange yielded `DAEMON_AUTH_CALLBACK_FAILED`. The trusted exchange unit test checks that the SA key stays on the upstream request and excessive SAT lifetimes are rejected. No authorized Qoder Service Account was available for successful inference or continuation.
+- The complete published `shared/example.py` ran through real local HTTP, the actual shared FC handler/worker and native Codex, Qwen Code and OpenCode. All three used an existing Responses/Chat Completions compatible endpoint with `deepseek-v4-pro`, via temporary credentials and the trusted proxy. Each completed two turns and independently validated the downloaded JSON total/days, report total and SVG root/total: 31 over two days, then 38 over three days. Sandbox control was a local substitute; these runs are not deployed FC-to-Sandbox acceptance. No long-lived model key was passed to native processes.
+- No suitable Anthropic or Gemini model credentials were available for real-provider Claude Code or Antigravity inference. Their native fixtures are listed separately above.
+
+## Commands and reproducibility
+
+Install locked Serving and development dependencies, then use the commands in `CONTRIBUTING.md`. `tests/native_roundtrip.py AGENT` requires the selected pinned runtime; Antigravity uses its own locked Python environment. `tests/qoder_callback.py BRIDGE_PATH` requires the Qoder bridge adjacent to its installed npm dependencies and the pinned CLI at `/usr/local/bin/qodercli`.
+
+Raw local model observations are outside the checkout under `artifacts/agent-apis-implementation-20261215/`; they contain no credentials. The workspace could not run Docker, so image and FC build results must be established by the branch's GitHub Actions run. Do not infer successful builds from source inspection or standalone executable tests.
+
+## Remaining acceptance boundary
+
+No new cloud template, image registration, FC function or Sandbox was created during local checks. Six full deployed user journeys, provider-specific inference for Claude Code/Antigravity/Qoder, distributed limits, performance guarantees and recovery after instance expiry are not established by this change. Runtime and model scope must remain explicit when publishing results.

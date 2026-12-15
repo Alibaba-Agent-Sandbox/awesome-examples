@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -x /opt/agent-api/venv/bin/python ]; then
+  exec /opt/agent-api/venv/bin/python /opt/agent-api/worker.py
+fi
+exec python3 /opt/agent-api/worker.py
