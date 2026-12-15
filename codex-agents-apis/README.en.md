@@ -11,6 +11,8 @@ Add Codex to a backend: upload CSV data, generate and update a report across two
 | Model protocol | Responses |
 | Example `MODEL_BASE_URL` | `https://api.openai.com` (without `/v1`) |
 
+The runtime must permit Codex's Linux user namespaces. This recipe retains its native `workspace-write` policy. Run the complete file task after checking health to verify tool execution.
+
 The model endpoint must support Responses tool calls. Keep the upstream API key in FC; the Sandbox receives a proxy token valid for 240 seconds.
 
 1. Follow the [deployment guide](../shared/DEPLOY.en.md): build this [Dockerfile](sandbox/Dockerfile) and create a generation-two Sandbox template in the console.

@@ -16,6 +16,8 @@ python scripts/check_docs.py
 
 The HTTP tests validate observed replies against `shared/openapi.yaml`. The Codex test must run with the pinned executable; a missing-executable skip is not acceptance.
 
+Image tests load adapters from `/opt/agent-api`, not the mounted source checkout. The Codex fixture permits nested user namespaces through Docker's seccomp/AppArmor options in its isolated container with no external network. It retains Codex's own `workspace-write` policy and byte assertions; the image's production command is unchanged.
+
 CI builds all six images from the repository root, verifies service registration and worker health, and runs actual native tools against deterministic local model protocols. Claude Code, Qwen Code, OpenCode and Antigravity use `tests/native_roundtrip.py`; Codex uses `tests/test_codex.py`. They assert two-turn continuation and exact file bytes. `tests/qoder_callback.py` checks the actual Qoder SDK/CLI host callback and controlled authentication failure; it does **not** establish successful Qoder inference. CI also validates all six Serverless Devs recipes and builds the shared FC payload with placeholder credentials.
 
 For a real deployment, follow the selected example's README and run `python3 shared/example.py`. This creates a billable instance, invokes the configured model, downloads and independently checks three output files across two turns, then requests deletion. Independently confirm cleanup through the cloud control API or console. Real Qoder testing needs an authorized Service Account; Claude Code and Antigravity need their respective model protocols and credentials. Local protocol fixtures, real models, image builds and full cloud deployments are separate validation scopes.

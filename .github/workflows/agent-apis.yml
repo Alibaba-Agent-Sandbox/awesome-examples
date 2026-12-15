@@ -70,7 +70,13 @@ jobs:
         env:
           AGENT: ${{ matrix.agent }}
         run: |
-          docker run --rm --network none --user agent-api -v "$PWD:/repo:ro" --entrypoint sh agent-example -ec '
+          sandbox_options=()
+          if [ "$AGENT" = codex ]; then
+            # Permit Codex's nested user namespace in this isolated test container.
+            sandbox_options=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined)
+          fi
+          docker run --rm --network none "${sandbox_options[@]}" --user agent-api \
+            -e AGENT_API_RUNTIME_DIR=/opt/agent-api -v "$PWD:/repo:ro" --entrypoint sh agent-example -ec '
             case "$AGENT_ID" in
               codex) codex --version; python3 -m unittest discover -s /repo/tests -p test_codex.py -v ;;
               antigravity) /opt/agent-api/venv/bin/python /repo/tests/native_roundtrip.py antigravity ;;

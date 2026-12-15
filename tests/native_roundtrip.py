@@ -1,11 +1,12 @@
 """Run one actual native runtime with local model protocols: no cloud/model claim."""
 
 import asyncio
+import os
 from pathlib import Path
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/sandbox"))
+sys.path.insert(0, os.environ.get("AGENT_API_RUNTIME_DIR", str(Path(__file__).resolve().parents[1] / "shared/sandbox")))
 from runners import run_agent
 from native_fixture import FileTask, serve
 

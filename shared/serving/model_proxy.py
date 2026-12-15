@@ -50,7 +50,8 @@ def signature(payload):
 
 def credentials(session_id):
     base = https_url(os.environ["MODEL_PROXY_URL"])
-    https_url(os.environ["MODEL_BASE_URL"])
+    if agent_id() != "qoder":
+        https_url(os.environ["MODEL_BASE_URL"])
     key_name = "QODER_SERVICE_ACCOUNT_KEY" if agent_id() == "qoder" else "MODEL_API_KEY"
     if not os.environ.get(key_name):
         raise ProxyError(503, "model_auth_not_configured")

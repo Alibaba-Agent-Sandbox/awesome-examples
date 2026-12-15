@@ -81,7 +81,7 @@ export AGENTS_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32)
 
 `MODEL_BASE_URL` 是协议版本路径之前的 API 根地址，不带 `/v1` 或 `/v1beta`；例如 Qwen 兼容服务可用 `https://dashscope.aliyuncs.com/compatible-mode`。模型必须能完成工具回合，仅能返回普通文本不够。每个 Agent 的 README 列出所需协议。
 
-Qoder 改为设置 `MODEL_BASE_URL=https://openapi.qoder.sh`、`MODEL_NAME=performance`（或账号可用模型），读取并导出 `QODER_SERVICE_ACCOUNT_KEY`，无需 `MODEL_API_KEY`。管理员在 Qoder 组织中创建并授权 Service Account。Serving 按官方宿主回调方式申请 `models.read chat.completions`、240 秒 SAT，拒绝缺失或超出期限的回执。[Qoder 官方认证](https://docs.qoder.com/cli/sdk/authentication)
+Qoder 使用固定的官方令牌交换端点。设置 `MODEL_NAME=performance`（或账号可用模型），读取并导出 `QODER_SERVICE_ACCOUNT_KEY`，无需 `MODEL_BASE_URL` 或 `MODEL_API_KEY`。管理员在 Qoder 组织中创建并授权 Service Account。Serving 按官方宿主回调方式申请 `models.read chat.completions`、240 秒 SAT，拒绝缺失或超出期限的回执。[Qoder 官方认证](https://docs.qoder.com/cli/sdk/authentication)
 
 | 配置 | 来源、用途 |
 | --- | --- |

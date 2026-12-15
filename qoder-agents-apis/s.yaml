@@ -22,7 +22,6 @@ resources:
         SANDBOX_TEMPLATE_ID: ${env('SANDBOX_TEMPLATE_ID')}
         SANDBOX_API_KEY: ${env('SANDBOX_API_KEY')}
         AGENTS_API_KEY: ${env('AGENTS_API_KEY')}
-        MODEL_BASE_URL: ${env('MODEL_BASE_URL')}
         MODEL_PROXY_URL: ${env('AGENTS_API_URL')}
         MODEL_NAME: ${env('MODEL_NAME')}
         QODER_SERVICE_ACCOUNT_KEY: ${env('QODER_SERVICE_ACCOUNT_KEY')}

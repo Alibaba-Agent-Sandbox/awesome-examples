@@ -6,3 +6,7 @@
 **/.s
 **/python
 **/*.pyc
+.env
+.env.*
+**/.env
+**/.env.*

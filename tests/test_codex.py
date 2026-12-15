@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -11,7 +12,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "sandbox"))
+sys.path.insert(0, os.environ.get("AGENT_API_RUNTIME_DIR", str(Path(__file__).resolve().parents[1] / "shared/sandbox")))
 from runners import run_agent
 
 

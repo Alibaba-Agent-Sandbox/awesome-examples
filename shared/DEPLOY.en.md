@@ -81,7 +81,7 @@ export AGENTS_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32)
 
 `MODEL_BASE_URL` is the API root before the version path, without `/v1` or `/v1beta`. A Qwen-compatible endpoint may use `https://dashscope.aliyuncs.com/compatible-mode`. The model must handle tool calls and their results; a successful plain-text request is insufficient. Each Agent README identifies its protocol.
 
-For Qoder, set `MODEL_BASE_URL=https://openapi.qoder.sh`, `MODEL_NAME=performance` or another available model, and read/export `QODER_SERVICE_ACCOUNT_KEY` instead of `MODEL_API_KEY`. A Qoder organization administrator creates and authorizes the Service Account. Serving uses the official host callback flow to request a 240-second SAT with `models.read chat.completions`; a missing or excessive expiry is rejected. [Qoder authentication](https://docs.qoder.com/cli/sdk/authentication)
+Qoder uses its fixed official token-exchange endpoint. Set `MODEL_NAME=performance` or another available model, and read/export `QODER_SERVICE_ACCOUNT_KEY` instead of `MODEL_API_KEY`. A Qoder organization administrator creates and authorizes the Service Account. Serving uses the official host callback flow to request a 240-second SAT with `models.read chat.completions`; a missing or excessive expiry is rejected. [Qoder authentication](https://docs.qoder.com/cli/sdk/authentication)
 
 | Setting | Source and use |
 | --- | --- |

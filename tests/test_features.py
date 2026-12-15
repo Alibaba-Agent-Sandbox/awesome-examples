@@ -129,6 +129,7 @@ class ProxyTests(unittest.TestCase):
     def test_qoder_exchange_retains_long_lived_key_and_requires_short_ttl(self):
         import httpx
         with patch.dict(os.environ, {"AGENT_ID": "qoder", "QODER_SERVICE_ACCOUNT_KEY": "long-lived-sa"}):
+            os.environ.pop("MODEL_BASE_URL", None)  # Qoder uses its fixed official exchange endpoint.
             headers = {"authorization": "Bearer " + model_proxy.credentials("s")["model_key"]}
             with patch.object(model_proxy.httpx, "post", return_value=httpx.Response(200,
                     json={"access_token": "short-sat", "expires_in": 240})) as upstream:

@@ -11,6 +11,8 @@
 | 模型协议 | Responses |
 | `MODEL_BASE_URL` 示例 | `https://api.openai.com`（不追加 `/v1`） |
 
+运行环境需允许 Codex 创建 Linux 用户命名空间；本配方保留原生 `workspace-write` 沙箱策略。健康检查成功后，还应执行完整文件任务确认工具可用。
+
 模型服务必须支持 Responses 的工具调用。真实模型 API Key 只配置在 FC；沙箱获得 240 秒临时代理令牌。
 
 1. 按[部署指南](../shared/DEPLOY.md)构建本目录的 [Dockerfile](sandbox/Dockerfile)，在控制台创建二代 Sandbox 模板。

@@ -9,7 +9,6 @@
 | Agent ID | `qoder` |
 | 固定原生版本 | CLI 1.1.89 / SDK 1.0.62 |
 | 模型协议 | Qoder SAT |
-| `MODEL_BASE_URL` 示例 | `https://openapi.qoder.sh`（不追加 `/v1`） |
 
 Qoder 需要组织管理员提供 Service Account Key；Serving 调用官方交换接口，只把最长 240 秒的 SAT 交给 Qoder。普通 PAT 和本机登录缓存不适用于此配方。
 

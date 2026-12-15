@@ -9,7 +9,6 @@ Add Qoder to a backend: upload CSV data, generate and update a report across two
 | Agent ID | `qoder` |
 | Pinned native version | CLI 1.1.89 / SDK 1.0.62 |
 | Model protocol | Qoder SAT |
-| Example `MODEL_BASE_URL` | `https://openapi.qoder.sh` (without `/v1`) |
 
 Qoder requires an organization Service Account key. Serving exchanges it through the official endpoint and passes only a SAT lasting at most 240 seconds. A PAT or cached workstation login is not a replacement.
 
