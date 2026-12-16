@@ -1,85 +1,65 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agents API：Qoder 部署步骤</title><link rel="stylesheet" href="guide.css"></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Agents API：Qoder 部署步骤</h1></header><main><h2 id="第一步准备账号与凭据">第一步：准备账号与凭据</h2>
-<ol>
-<li>向管理员取得杭州 Sandbox、FC 的部署权限、私有镜像拉取权限，以及<a href="TRY-IMAGES.html#4-%E4%B8%BA%E6%A8%A1%E6%9D%BF%E6%9F%A5%E8%AF%A2%E5%92%8C%E4%B8%B4%E6%97%B6%E5%9F%9F%E5%90%8D%E5%87%86%E5%A4%87%E5%87%BD%E6%95%B0%E8%A7%92%E8%89%B2">完整指南第 4 节</a>所需的函数执行角色 ARN。</li>
-<li>打开 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 控制台</a>，选择「华东 1（杭州）」。</li>
-<li>左侧 Team 下拉框 →「管理 Team」→ 复制目标 Team 名称下方的完整 ID。</li>
-<li>选中同一 Team →「API Keys」→ 点击有效 Key 旁的复制按钮，保存完整 Key。</li>
-<li>打开 <a href="https://qoder.com/account/integrations">Qoder 服务集成</a> →「个人访问令牌」→「创建个人访问令牌」→ 设置权限、有效期 → 创建并立即复制完整 PAT。</li>
-<li>向镜像提供者取得私有仓库的拉取用户名和密码。</li>
-</ol>
-<p><img src="images/experience/qoder-pat.webp" alt="Qoder：服务集成 → 创建个人访问令牌"></p>
-<h2 id="第二步创建-sandbox-模板">第二步：创建 Sandbox 模板</h2>
-<ol>
-<li>在 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 模板列表</a>点击「创建模板」→「自定义创建」。</li>
-<li>按下表填写。</li>
-</ol>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agents API：Qoder 部署步骤</title><link rel="stylesheet" href="guide.css"></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Agents API：Qoder 部署步骤</h1><p>使用本文提供的镜像，在阿里云控制台创建一个 Sandbox 模板和一个 FC Web 函数，即可打开网页体验 Qoder。以下操作统一使用 <strong>华东 1（杭州）</strong>。</p>
+</header><main><h2 id="第一步获取-qoder-个人访问令牌">第一步：获取 Qoder 个人访问令牌</h2>
+<p>打开 <a href="https://qoder.com/account/integrations">Qoder 服务集成页面</a>，登录自己的 Qoder 账号。在「个人访问令牌」区域点击 <strong>「创建个人访问令牌」</strong>，设置权限和有效期，创建后立即复制完整的 <strong>PAT</strong>。关闭创建页面后无法再次查看令牌值。</p>
+<p><img src="images/experience/qoder-pat.webp" alt="Qoder 服务集成页面：点击「创建个人访问令牌」"></p>
+<p>保存好这个 PAT，第五步会把它填入 FC 的 <code>QODER_PAT</code> 环境变量。它是个人长期凭据，运行时会传给当前会话的 Sandbox；请使用自己的令牌，只运行信任的任务。<a href="https://docs.qoder.com/cli/sdk/authentication">Qoder 官方说明</a></p>
+<h2 id="第二步登录阿里云并创建-sandbox-模板">第二步：登录阿里云并创建 Sandbox 模板</h2>
+<p>打开 <a href="https://account.aliyun.com/login/login.htm">阿里云登录页面</a>。如果还没有阿里云账号，先<a href="https://account.aliyun.com/register/register.htm">注册账号</a>并完成<a href="https://help.aliyun.com/zh/account/real-name-authentication">实名认证</a>。</p>
+<p>登录后，打开 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 模板页面</a>，确认地域为 <strong>华东 1（杭州）</strong>，在左侧选择本次使用的 Team，点击 <strong>「创建模板」→「自定义创建」</strong>。首次进入时，先按页面提示开通服务；使用 RAM 身份且无权限时，请管理员为当前登录身份授权。</p>
+<h3 id="填写模板名称和规格">填写模板名称和规格</h3>
+<p>模板名称填 <code>qoder-agents-demo</code>，vCPU 选 <strong>2 核</strong>，内存选 <strong>4 GB</strong>，磁盘选 <strong>15 GB</strong>。后续步骤使用这个模板名称；也可以自定义，但填写 FC 环境变量时要保持一致。截图用于定位配置项，规格以这里的文字为准。</p>
+<p><img src="images/experience/sandbox-basic.png" alt="Sandbox 自定义创建：填写模板名称、vCPU、内存和磁盘"></p>
+<h3 id="填写-sandbox-镜像">填写 Sandbox 镜像</h3>
+<p>沙箱镜像来源选 <strong>「自定义镜像」</strong>，访问类型切换为 <strong>「公网访问」</strong>。在镜像地址中直接粘贴：</p>
+<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
+</code></pre>
+<p>这个镜像位于私有仓库。向镜像提供者取得拉取用户名和密码，勾选 <strong>「配置用户名和密码」</strong> 并填写；仅有镜像地址无法取得拉取权限。</p>
+<p><img src="images/experience/sandbox-image.png" alt="Sandbox 镜像配置：公网访问、镜像地址及拉取凭据"></p>
+<h3 id="填写就绪检查">填写就绪检查</h3>
+<p>在「模板构建配置」中，<strong>启动命令留空</strong>，将下面的完整命令填入 <strong>「就绪检查」</strong>：</p>
+<pre><code class="language-bash">curl -fsS http://127.0.0.1:8080/health
+</code></pre>
+<p><img src="images/experience/sandbox-startup.png" alt="模板构建配置：启动命令留空，填写就绪检查"></p>
+<h3 id="核对高级配置并创建">核对高级配置并创建</h3>
+<p>展开「高级配置」，按下表选择：</p>
 <div class="guide-table"><table>
 <thead>
 <tr>
 <th>配置项</th>
-<th>填写值</th>
+<th>选择值</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>模板名称</td>
-<td><code>qoder-agents-demo</code></td>
-</tr>
-<tr>
-<td>vCPU / 内存 / 磁盘</td>
-<td><code>2 核</code> / <code>4 GB</code> / <code>15 GB</code></td>
-</tr>
-<tr>
-<td>沙箱镜像来源</td>
-<td>自定义镜像</td>
-</tr>
-<tr>
-<td>访问类型</td>
-<td>公网访问</td>
-</tr>
-<tr>
-<td>镜像地址</td>
-<td>复制下方 Sandbox 镜像</td>
-</tr>
-<tr>
-<td>配置用户名和密码</td>
-<td>勾选，填写镜像提供者给出的拉取凭据</td>
-</tr>
-<tr>
-<td>启动命令</td>
-<td>留空</td>
-</tr>
-<tr>
-<td>就绪检查</td>
-<td><code>curl -fsS http://127.0.0.1:8080/health</code></td>
-</tr>
-<tr>
-<td>日志</td>
+<td>日志配置</td>
 <td>暂不配置</td>
 </tr>
 <tr>
-<td>允许访问 VPC / 仅允许指定 VPC 访问</td>
-<td>均关闭</td>
+<td>允许访问 VPC</td>
+<td>关闭</td>
 </tr>
 <tr>
 <td>使用平台默认公网出口</td>
 <td>开启</td>
 </tr>
 <tr>
+<td>仅允许指定 VPC 访问沙箱</td>
+<td>关闭</td>
+</tr>
+<tr>
 <td>默认安装存储客户端</td>
-<td>开启</td>
+<td>开启，保留默认值</td>
 </tr>
 </tbody></table></div>
-<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
-</code></pre>
-<ol start="3">
-<li>点击「创建」，等待状态变为「就绪」。无需手动创建沙箱实例。</li>
-</ol>
-<h2 id="第三步创建-fc-web-函数">第三步：创建 FC Web 函数</h2>
-<ol>
-<li>打开 <a href="https://fcnext.console.aliyun.com/cn-hangzhou/functions">FC 函数列表</a> →「创建函数」→「Web 函数」。</li>
-<li>按下表填写。</li>
-</ol>
+<p><img src="images/experience/sandbox-advanced.png" alt="Sandbox 高级配置：日志、网络和存储选项"></p>
+<p>点击 <strong>「创建」</strong>，等待模板状态变为 <strong>「就绪」</strong>。记住模板名称和所选 Team。到这里模板已准备好，网页发送第一条消息时会自动创建沙箱实例。</p>
+<h2 id="第三步获取这个-team-的-id-和-api-key">第三步：获取这个 Team 的 ID 和 API Key</h2>
+<p>在 Sandbox 控制台左侧的 Team 下拉框中点击 <strong>「管理 Team」</strong>，复制刚才所选 Team <strong>名称下方的完整 ID</strong>，保存为 <code>SANDBOX_TEAM_ID</code>。</p>
+<p>回到左侧，选中同一个 Team，打开 <strong>「API Keys」</strong>。找到已启用、未过期的 Key，点击「Access Key」旁的 <strong>复制按钮</strong>，保存为 <code>SANDBOX_API_KEY</code>。复制按钮取得的是完整值；不要手工复制页面显示的 <code>e2b_…****…</code> 掩码。</p>
+<p>如果没有可用 Key，请有权限的管理员按<a href="TRY-IMAGES.html#23-%E8%8E%B7%E5%8F%96-team-id-%E5%92%8C-sandbox-api-key">创建 API Key 的说明</a>创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。</p>
+<h2 id="第四步创建-fc-web-函数">第四步：创建 FC Web 函数</h2>
+<p>打开 <a href="https://fcnext.console.aliyun.com/cn-hangzhou/functions">FC 函数列表</a>，确认地域为 <strong>华东 1（杭州）</strong>，点击 <strong>「创建函数」→「Web 函数」→「创建 Web 函数」</strong>。</p>
+<h3 id="填写函数名称和规格">填写函数名称和规格</h3>
 <div class="guide-table"><table>
 <thead>
 <tr>
@@ -88,8 +68,8 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>地域 / 函数名称</td>
-<td>杭州 / <code>agents-api-demo</code></td>
+<td>函数名称</td>
+<td><code>agents-api-demo</code></td>
 </tr>
 <tr>
 <td>实例类型</td>
@@ -99,31 +79,27 @@
 <td>vCPU / 内存 / 磁盘</td>
 <td><code>1 vCPU</code> / <code>1 GB</code> / <code>512 MB</code></td>
 </tr>
+</tbody></table></div>
+<p><img src="images/experience/fc-basic.png" alt="FC Web 函数：填写函数名称和规格"></p>
+<p>在「弹性配置」中，将 <strong>最小实例数设为 <code>0</code></strong>，<strong>单实例并发度设为 <code>20</code></strong>。</p>
+<p><img src="images/experience/fc-capacity.png" alt="FC 弹性配置：最小实例数和单实例并发度"></p>
+<h3 id="填写-serving-镜像">填写 Serving 镜像</h3>
+<p>运行环境选择 <strong>「自定义镜像」→「使用 ACR 中的镜像」</strong>，在「容器镜像」输入框直接粘贴下面的地址。FC 也需要具备该私有仓库的拉取权限，请由镜像提供者或管理员准备。</p>
+<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
+</code></pre>
+<p>启动命令选择 <strong>「默认模式」</strong>，监听端口填 <strong><code>8080</code></strong>，执行超时时间填 <strong><code>120</code> 秒</strong>。</p>
+<p><img src="images/experience/fc-image.png" alt="FC 容器镜像配置：粘贴 Serving 镜像并选择默认启动模式"></p>
+<h3 id="配置函数角色和网络">配置函数角色和网络</h3>
+<p>展开「高级配置」。在「权限 → 函数角色」中，选择用于查询 Sandbox 模板和申请临时域名的执行角色。已有合适角色可以复用；没有时，请管理员按<a href="TRY-IMAGES.html#4-%E4%B8%BA%E6%A8%A1%E6%9D%BF%E6%9F%A5%E8%AF%A2%E5%92%8C%E4%B8%B4%E6%97%B6%E5%9F%9F%E5%90%8D%E5%87%86%E5%A4%87%E5%87%BD%E6%95%B0%E8%A7%92%E8%89%B2">函数角色准备步骤</a>创建并授权，将完整角色 ARN 粘贴到输入框后按 Enter。该说明包含可复制的权限策略，以及实际部署者所需的授权。</p>
+<p>其余选项按下表配置：</p>
+<div class="guide-table"><table>
+<thead>
 <tr>
-<td>最小实例数 / 单实例并发度</td>
-<td><code>0</code> / <code>20</code></td>
+<th>配置项</th>
+<th>选择值</th>
 </tr>
-<tr>
-<td>运行环境</td>
-<td>自定义镜像 → 使用 ACR 中的镜像</td>
-</tr>
-<tr>
-<td>容器镜像</td>
-<td>直接粘贴下方 Serving 镜像</td>
-</tr>
-<tr>
-<td>启动命令</td>
-<td>选择「默认模式」，不填命令</td>
-</tr>
-<tr>
-<td>监听端口 / 执行超时</td>
-<td><code>8080</code> / <code>120</code> 秒</td>
-</tr>
-<tr>
-<td>函数角色</td>
-<td>粘贴第一步准备的完整角色 ARN，按 Enter</td>
-</tr>
-<tr>
+</thead>
+<tbody><tr>
 <td>允许访问 VPC</td>
 <td>关闭</td>
 </tr>
@@ -132,17 +108,29 @@
 <td>开启</td>
 </tr>
 <tr>
-<td>NAS / OSS 挂载、日志、链路追踪、亲和性、延迟释放</td>
+<td>NAS / OSS 挂载</td>
 <td>均关闭</td>
 </tr>
+<tr>
+<td>日志监控 / 链路追踪</td>
+<td>均关闭</td>
+</tr>
+<tr>
+<td>实例隔离 / 会话亲和</td>
+<td>均关闭</td>
+</tr>
+<tr>
+<td>延时释放弹性实例</td>
+<td>关闭</td>
+</tr>
+<tr>
+<td>资源组 / 标签 / 时区</td>
+<td>留空 / 留空 / UTC</td>
+</tr>
 </tbody></table></div>
-<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
-</code></pre>
-<h2 id="第四步填写环境变量并创建函数">第四步：填写环境变量并创建函数</h2>
-<ol>
-<li>展开「更多配置」→「环境变量」→「使用 JSON 格式编辑」。</li>
-<li>粘贴下方 JSON，替换三处 <code>REPLACE_...</code>。修改过模板名或函数名时，同步修改对应名称。确认账号支持下列模型 ID；需要更换时按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">完整指南第 2.4 节</a>查询并填写模型的 <code>value</code>。</li>
-</ol>
+<p>保持在创建页面，继续填写下面的环境变量。</p>
+<h2 id="第五步填写环境变量并创建函数">第五步：填写环境变量并创建函数</h2>
+<p>展开 <strong>「更多配置」→「环境变量」→「使用 JSON 格式编辑」</strong>，粘贴下方内容：</p>
 <pre><code class="language-json">{
   &quot;AGENT_ID&quot;: &quot;qoder&quot;,
   &quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo&quot;,
@@ -156,58 +144,97 @@
   &quot;AGENTS_API_DOMAIN_ENABLED&quot;: &quot;true&quot;
 }
 </code></pre>
-<ol start="3">
-<li>点击「创建」。</li>
-</ol>
-<h2 id="第五步配置触发器并取得网页地址">第五步：配置触发器并取得网页地址</h2>
-<ol>
-<li>函数详情 →「触发器」→ 编辑 <code>defaultTrigger</code>。</li>
-<li>版本保留 <code>LATEST</code>，方法保留全部七项；关闭「禁用公网访问 URL」；认证选择「无需认证」；禁用 CORS；保存。</li>
-<li>仅向体验人员分享入口，复制 HTTPS 公网访问地址，在 Bash、macOS 终端或 WSL 执行：</li>
-</ol>
+<p>把三处占位值替换为前面保存的内容，保留两侧的双引号：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>要替换的值</th>
+<th>填入什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>REPLACE_YOUR_QODER_PAT</code></td>
+<td>第一步取得的完整 Qoder PAT</td>
+</tr>
+<tr>
+<td><code>REPLACE_TEAM_ID</code></td>
+<td>第三步取得的完整 Team ID</td>
+</tr>
+<tr>
+<td><code>REPLACE_TEAM_API_KEY</code></td>
+<td>第三步取得的完整 Sandbox API Key</td>
+</tr>
+</tbody></table></div>
+<p>如果改过模板名称或函数名称，同时修改 <code>SANDBOX_TEMPLATE_NAME</code> 和 <code>EXAMPLE_NAME</code>。确认自己的 Qoder 账号支持这里的基础（Standard）模型；需要换模型时，按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">模型查询方法</a>取得可用模型的 <code>value</code>，填入 <code>MODEL_NAME</code>。</p>
+<p>FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 <code>QODER_PAT</code>，不要同时配置 <code>QODER_SERVICE_ACCOUNT_KEY</code>。核对后点击页面底部 <strong>「创建」</strong>。</p>
+<h2 id="第六步开启-http-访问">第六步：开启 HTTP 访问</h2>
+<p>进入函数详情的 <strong>「触发器」</strong> 页签，找到自动创建的 <strong><code>defaultTrigger</code></strong>，点击右侧 <strong>「编辑」</strong>，按下表修改并保存：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>选择值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>版本或别名</td>
+<td><code>LATEST</code></td>
+</tr>
+<tr>
+<td>请求方法</td>
+<td>保留全部七项：GET、POST、PUT、DELETE、HEAD、OPTIONS、PATCH</td>
+</tr>
+<tr>
+<td>禁用公网访问 URL</td>
+<td>关闭</td>
+</tr>
+<tr>
+<td>认证方式</td>
+<td>无需认证</td>
+</tr>
+<tr>
+<td>CORS</td>
+<td>禁用</td>
+</tr>
+</tbody></table></div>
+<p><img src="images/experience/fc-http-trigger.png" alt="FC HTTP 触发器：编辑 defaultTrigger，选择无需认证"></p>
+<p>复制触发器的 <strong>HTTPS 公网访问地址</strong>，下一步使用。这个体验入口允许访问者创建计费 Sandbox，仅向体验人员分享，结束后关闭入口或删除函数。</p>
+<h2 id="第七步取得并打开体验网址">第七步：取得并打开体验网址</h2>
+<p>在本机 Bash、macOS 终端或 WSL 执行下面的命令，将第一行替换为刚复制的函数公网地址：</p>
 <pre><code class="language-bash">export AGENTS_API_URL=&#39;https://替换为函数实际公网地址&#39;
 curl --fail-with-body --silent --show-error &quot;$AGENTS_API_URL/ui/config&quot;
-curl --fail-with-body --silent --show-error --max-time 120 \
+</code></pre>
+<p>返回的 JSON 中，<code>agent</code> 应为 <code>qoder</code>，<code>model</code> 应为第五步填写的模型 ID。然后执行：</p>
+<pre><code class="language-bash">curl --fail-with-body --silent --show-error --max-time 120 \
   -X POST &quot;$AGENTS_API_URL/v1/agents/preview-domain&quot; \
   -H &#39;Content-Type: application/json&#39; --data &#39;{}&#39;
 </code></pre>
-<ol start="4">
-<li>复制第二条请求返回的完整 <code>url</code> 到浏览器打开，保留返回的 <code>http://</code>。请求超时时，先到 FC「域名管理」核对绑定。</li>
-</ol>
-<h2 id="第六步发送第一轮任务">第六步：发送第一轮任务</h2>
-<ol>
-<li>进入「在线体验」，确认「已连接」，点击「试试：分析销售数据」。</li>
-<li>在「保存产物」填写 <code>summary.json, report.md, chart.svg</code>。</li>
-<li>在任务框粘贴下方内容，点击「发送」。</li>
-</ol>
+<p>复制返回 JSON 中的完整 <strong><code>url</code></strong>，粘贴到浏览器打开。地址已经包含 <code>/ui</code>，保留返回的 <code>http://</code>。如果请求超时，先到 FC「域名管理」核对是否已创建绑定。</p>
+<p>临时体验域名有效期为一天，过期后可再次执行第二条命令申请；域名到期不会自动释放云资源。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
+<h2 id="第八步完成两轮-qoder-对话">第八步：完成两轮 Qoder 对话</h2>
+<p>打开网页后，进入 <strong>「在线体验」</strong>，确认显示 <strong>「已连接」</strong>，点击 <strong>「试试：分析销售数据」</strong>。页面会准备 <code>sales.csv</code>；在「保存产物」填写 <code>summary.json, report.md, chart.svg</code>。</p>
+<p>在任务框粘贴以下内容，点击 <strong>「发送」</strong>：</p>
 <pre><code class="language-text">读取 inputs/sales.csv，用 Python 计算 units 的合计。
 写入 outputs/summary.json，包含 total 和 days 两个整数字段；
 写入 outputs/report.md，说明计算过程与合计；
 写入 outputs/chart.svg，生成包含合计文字的柱状图。
 实际执行代码并保存三个文件，最终用 Markdown 表格展示结果。
 </code></pre>
-<ol start="4">
-<li>等待完成，点击右侧三个产物下载；打开 JSON，核对 <code>total=38</code>、<code>days=3</code>；打开报告和图表，核对合计 <code>38</code>。</li>
-</ol>
-<h2 id="第七步继续第二轮任务">第七步：继续第二轮任务</h2>
-<ol>
-<li>保持当前会话和「保存产物」，粘贴下方内容，点击「发送」。</li>
-</ol>
+<p>等待完成，下载右侧的三个产物：JSON 应为 <code>total=38</code>、<code>days=3</code>，报告与图表的合计应为 <code>38</code>。</p>
+<p>保持当前会话和「保存产物」，粘贴以下内容，再点击 <strong>「发送」</strong>：</p>
 <pre><code class="language-text">继续使用当前工作区。在 inputs/sales.csv 中新增第 4 天，units 为 5，
 重新执行 Python 计算，更新 outputs/summary.json、outputs/report.md
 和 outputs/chart.svg。summary.json 保留 total 和 days 两个整数字段。
 最终用 Markdown 表格比较修改前后的结果。
 </code></pre>
-<ol start="2">
-<li>下载最新三个产物，核对 JSON 的 <code>total=43</code>、<code>days=4</code>，报告与图表合计为 <code>43</code>。</li>
-<li>进入「最佳实践」，下载完整指南、深入分析或本步骤文档。</li>
-</ol>
-<h2 id="第八步保存结果并释放资源">第八步：保存结果并释放资源</h2>
+<p>下载最新的三个产物，核对 JSON 的 <code>total=43</code>、<code>days=4</code>，报告与图表的合计为 <code>43</code>。下图为同一会话完成第二轮后的实际页面：</p>
+<p><img src="images/experience/qoder-two-turns.png" alt="Qoder 第二轮完成：同一工作区继续计算并生成可下载文件"></p>
+<h2 id="第九步保存结果并释放资源">第九步：保存结果并释放资源</h2>
 <ol>
-<li>下载需要保留的全部文件。</li>
-<li>对每个体验会话点击「释放」并确认；到 Sandbox 控制台确认相应实例已释放。</li>
-<li>在 FC「域名管理」删除本次域名绑定；删除本次专用触发器和函数。</li>
+<li>下载需要保留的全部文件；会话数据保存在 Sandbox 内，实例释放后无法继续读取。</li>
+<li>对每个体验会话点击 <strong>「释放」</strong> 并确认，到 Sandbox 控制台核对相应实例已释放。</li>
+<li>在 FC「域名管理」删除本次域名绑定，再删除本次专用触发器和函数。</li>
 <li>在 Sandbox 控制台删除本次专用模板。</li>
-<li>本次专用角色、策略和 PAT 不再使用时，由其管理员撤销；保留仍被其他应用使用的资源。</li>
+<li>本次专用角色、策略、Sandbox API Key 和 Qoder PAT 不再使用时，由其管理员撤销；保留其他应用仍在使用的资源。</li>
 </ol>
 </main></body></html>
