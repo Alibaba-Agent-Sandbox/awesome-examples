@@ -14,10 +14,14 @@ export AGENTS_API_UI_ENABLED=true
 
 Open `/ui` (or `/`) on Serving. The static page and documentation are public. Connect with the deployment's `AGENTS_API_KEY` to perform operations. Do not enter a Sandbox Team Key, model key or Qoder PAT. The application key stays in page memory and must be entered again after a reload. The current UI uses Chinese labels.
 
-- The playground creates or connects a session, uploads files, submits tasks, polls tool progress, cancels work, downloads artifacts and releases the session. Its sample prepares a CSV task producing JSON, a report and a chart.
+- Send a task directly: the playground creates a Sandbox, uploads staged files and starts execution. Later messages reuse that session. The sample prepares a CSV and a task producing JSON, a report and a chart; press Send to start. You can inspect progress, cancel work, download artifacts and release sessions.
 - The reference shows each operation's parameters, nested input and response schemas, allows real requests, and copies cURL with an environment-variable placeholder for authentication. The downloadable OpenAPI follows the repository contract.
 
-One page retains one active session and displays the latest 100 records per collection. Use the reference's pagination inputs for older records. Polling stops when a turn finishes, the page is hidden, a request fails or four minutes elapse; refresh manually to check again. Polling renews the Sandbox lifetime. Closing the page does not release it. Keep the Session ID, download outputs and release the session explicitly. A timeout does not prove a write failed; the UI does not replay writes automatically.
+New conversation (「新对话」) opens a blank draft; its billable Sandbox starts only when you send the first message. Files are staged in page memory until send and can be removed beforehand. Each file is limited to 1 MiB, with up to 16 input files per session. Once creation succeeds, an upload or submission failure retains the session and unsent content for inspection or a later explicit attempt.
+
+The session selector switches between sessions created or connected in this page and preserves their unsent drafts. Connect session (「连接会话」) accepts an existing Session ID. The selector and drafts live only in page memory; reconnect after a reload. Starting or switching conversations does not release older instances. Keep their IDs, download outputs and release each session explicitly.
+
+The workspace fills the viewport with independently scrolling conversation, file and reference panels. On mobile, use 「文件与进度／返回对话」 to switch between the inspector and conversation. Each collection shows the latest 100 records; use the reference's pagination inputs for older records. Polling the selected session stops when a turn finishes, the session changes, the page is hidden, a request fails or four minutes elapse; refresh manually to check again. Polling renews the Sandbox lifetime. Closing the page does not release it. A timeout does not prove a write failed; the UI does not replay writes automatically.
 
 Omit the variable or set `AGENTS_API_UI_ENABLED=false` to return 404 for all UI assets, documentation and configuration routes while keeping business APIs available.
 
