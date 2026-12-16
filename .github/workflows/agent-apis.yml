@@ -88,3 +88,13 @@ jobs:
               *) python3 /repo/tests/native_roundtrip.py "$AGENT_ID" ;;
             esac
           '
+
+      - name: Export Qoder candidate for this deployment verification
+        if: matrix.agent == 'qoder'
+        run: docker save agent-example | gzip -1 > /tmp/qoder-candidate.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: matrix.agent == 'qoder'
+        with:
+          name: qoder-candidate
+          path: /tmp/qoder-candidate.tar.gz
+          retention-days: 1
