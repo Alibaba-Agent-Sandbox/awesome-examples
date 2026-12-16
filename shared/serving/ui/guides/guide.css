@@ -1,0 +1,44 @@
+@page { size: A4; margin: 17mm 17mm 18mm; }
+* { box-sizing: border-box; }
+html { print-color-adjust: exact; -webkit-print-color-adjust: exact; scroll-behavior: smooth; }
+body { color: #233b35; background: white; font-family: 'Noto Sans CJK SC', 'PingFang SC', sans-serif; font-size: 10pt; line-height: 1.7; margin: 0; }
+a { color: #146c5a; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
+p { margin: 0 0 3mm; orphans: 3; widows: 3; }
+h1, h2, h3 { color: #173f34; break-after: avoid; }
+h1 { font-size: 26pt; line-height: 1.5; margin: 5mm 0 10mm; }
+h2 { font-size: 18pt; line-height: 1.5; border-bottom: 1pt solid #c8ded3; padding-bottom: 3mm; margin: 8mm 0 5mm; }
+h3 { font-size: 12.5pt; margin: 5mm 0 3mm; }
+li { margin-bottom: 2mm; orphans: 3; widows: 3; }
+pre { padding: 3mm 4mm; border: .6pt solid #d5e2db; background: #f4f8f6; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; font-size: 8pt; line-height: 1.65; }
+code { font-family: 'DejaVu Sans Mono', 'Noto Sans Mono CJK SC', monospace; font-size: .9em; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 3mm 0 5mm; font-size: 8.3pt; line-height: 1.65; }
+th, td { border: .6pt solid #d4e1da; padding: 2mm; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #eaf3ee; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: auto; margin: 4mm auto; object-fit: contain; break-inside: avoid; }
+.cover { padding: 9mm 0; }
+.cover > span { font-size: 9pt; color: #617e70; letter-spacing: 1px; }
+.contents { padding: 5mm 0 12mm; }
+.contents a { display: block; padding: 2.5mm 0; border-bottom: .5pt solid #dbe5df; text-decoration: none; }
+.long-guide .contents { break-after: page; }
+.long-guide:not(.full-guide) { line-height: 1.6; }
+.long-guide:not(.full-guide) p { margin-bottom: 2.5mm; }
+.full-guide .cover { padding-top: 20mm; min-height: 210mm; break-after: page; }
+.quickstart { font-size: 9pt; line-height: 1.65; }
+.quickstart h1 { font-size: 23pt; margin-bottom: 3mm; }
+.quickstart h2 { font-size: 14pt; margin-top: 6mm; padding-bottom: 2mm; }
+.quickstart img { max-height: 80mm; }
+.quickstart pre { font-size: 7.8pt; }
+.quickstart th, .quickstart td { padding: 1.5mm 2mm; }
+@media screen {
+  body { max-width: 1040px; padding: 28px clamp(18px, 4vw, 56px); margin: auto; font-size: 15px; }
+  .cover { padding: 12px 0; }
+  .full-guide .cover { padding-top: 12px; min-height: 0; }
+  h1 { font-size: clamp(24px, 4vw, 38px); }
+  h2 { font-size: 23px; }
+  .guide-table { overflow-x: auto; }
+  table { font-size: 13px; min-width: 540px; }
+  .quickstart table { min-width: 0; }
+  img { max-height: none; }
+}

@@ -1,6 +1,8 @@
 """Optional, same-origin UI. Public assets contain no deployment credentials."""
 
 import base64
+import json
+import mimetypes
 import os
 from pathlib import Path
 
@@ -17,6 +19,11 @@ ASSETS = {
     "/ui/openapi.json": ("openapi.json", "application/json"),
 }
 
+# This committed build manifest is the allowlist, never a client-supplied path.
+for _name in json.loads((DIRECTORY / "guides/manifest.json").read_text())["files"]:
+    _type = mimetypes.guess_type(_name)[0] or "application/octet-stream"
+    ASSETS["/ui/guides/" + _name] = ("guides/" + _name, _type)
+
 
 def enabled():
     return os.environ.get("AGENTS_API_UI_ENABLED", "").strip().lower() == "true"
@@ -24,7 +31,7 @@ def enabled():
 
 def asset(path):
     name, content_type = ASSETS[path]
-    return {
+    response = {
         "statusCode": 200,
         "isBase64Encoded": True,
         "headers": {
@@ -37,3 +44,6 @@ def asset(path):
         },
         "body": base64.b64encode((DIRECTORY / name).read_bytes()).decode("ascii"),
     }
+    if name.endswith((".pdf", ".zip", ".md")):
+        response["headers"]["Content-Disposition"] = 'attachment; filename="' + Path(name).name + '"'
+    return response

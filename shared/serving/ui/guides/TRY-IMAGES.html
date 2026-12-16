@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>用两个镜像部署 Agents API：Qoder 在线体验指南</title><link rel="stylesheet" href="guide.css"></head><body class="long-guide full-guide"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>用两个镜像部署 Agents API：Qoder 在线体验指南</h1><p>本文面向第一次部署和体验 Agents API 的使用者。你可以直接使用第 2.1 节提供的两个镜像，在控制台完成 <strong>一个 Sandbox 模板和一个 FC Web 函数</strong>的部署，再用一条 cURL 请求取得临时体验域名，即可打开页面，让 Qoder 读取文件、执行 Python、生成报告并继续多轮对话。</p>
+<p>本文使用华东 1（杭州）<code>cn-hangzhou</code>，以 <strong>Qoder 个人 PAT</strong> 为例。镜像地址直接使用本文提供的值；Team、模板名称和凭据使用你自己的配置。FC 账号 ID 由平台自动提供，无需填写。截图中的账号、资源名称和地址仅用于说明位置，不需要照抄。</p>
+<p><strong>控制台入口：</strong><a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 模板</a> · <a href="https://fcnext.console.aliyun.com/cn-hangzhou/functions">函数计算 FC</a></p>
+</header><nav class="contents" aria-label="目录"><h2>目录</h2><a href="#1-先了解部署后怎样工作">1. 先了解部署后怎样工作</a>
+<a href="#2-开始前准备好这些值">2. 开始前准备好这些值</a>
+<a href="#3-部署-sandbox-模板">3. 部署 Sandbox 模板</a>
+<a href="#4-为模板查询和临时域名准备函数角色">4. 为模板查询和临时域名准备函数角色</a>
+<a href="#5-部署-serving-web-函数">5. 部署 Serving Web 函数</a>
+<a href="#6-用-curl-取得临时体验域名">6. 用 cURL 取得临时体验域名</a>
+<a href="#7-在网页完成一次完整体验">7. 在网页完成一次完整体验</a>
+<a href="#8-用-curl-调用同一套-agents-api">8. 用 cURL 调用同一套 Agents API</a>
+<a href="#9-常见问题与检查位置">9. 常见问题与检查位置</a>
+<a href="#10-保存结果和释放资源">10. 保存结果和释放资源</a></nav><main><h2 id="1-先了解部署后怎样工作">1. 先了解部署后怎样工作</h2>
+<p><img src="images/experience/architecture.png" alt="Agents API 的部署与运行原理"></p>
+<p>两个镜像有不同用途：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>镜像</th>
+<th>填写位置</th>
+<th>负责什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Sandbox 镜像</strong></td>
+<td>Sandbox 控制台 → 创建模板 → 镜像地址</td>
+<td>包含 Qoder 原生运行时、Python、文件工作区和 Agents API worker；每次新建会话时，平台从这个模板创建一台独立 Sandbox</td>
+</tr>
+<tr>
+<td><strong>Serving 镜像</strong></td>
+<td>FC 控制台 → 创建 Web 函数 → 容器镜像</td>
+<td>提供网页、API 文档、业务 API、Sandbox 创建与连接、可选临时域名申请</td>
+</tr>
+</tbody></table></div>
+<p>浏览器始终访问同一个 Serving 地址。发送新对话的第一条消息时，页面自动创建 Sandbox、上传暂存的文件并提交任务。后续消息使用同一个 Session ID，继续访问同一工作区。页面持续查询任务状态和工具事件，结束后自动展示完整 Markdown 回复及可下载文件。</p>
+<p>个人 PAT 配置在 <strong>FC 环境变量</strong>中，运行时由 Serving 传给该会话 Sandbox 中的 Qoder。它不是临时令牌；不写入代码、镜像或 Sandbox 模板。Sandbox Team Key 仅在 Serving 中使用。每位部署者配置自己的凭据。</p>
+<p>当前体验的会话记录使用 <strong>Sandbox 内的 SQLite</strong>，输入和产物也保存在该 Sandbox。实例释放或到期后，这些内容不可再读取。OSS 作为体验对象存储、RDS 作为生产数据库是后续扩展方向，当前镜像尚未提供相应后端或启用开关。</p>
+<h2 id="2-开始前准备好这些值">2. 开始前准备好这些值</h2>
+<h3 id="21-两个镜像">2.1 两个镜像</h3>
+<p>直接复制下面两个完整地址，无需安装 Docker、构建源码或在 ACR 镜像列表中选择：</p>
+<p><strong>Sandbox 镜像：</strong></p>
+<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
+</code></pre>
+<p><strong>Serving 镜像：</strong></p>
+<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
+</code></pre>
+<p>这两个地址当前位于私有仓库，拉取仍需仓库授权。Sandbox 创建页需要填写镜像提供者给出的拉取用户名和密码；FC 侧也必须具备该仓库的拉取权限。当前步骤适用于已有拉取授权的账号，仅填写地址不会获得私有仓库权限。</p>
+<p>以下配置适用于这两个镜像：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>本文使用的镜像约定</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU 架构</td>
+<td>两个镜像均为 <code>linux/amd64</code></td>
+</tr>
+<tr>
+<td>Sandbox 运行方式</td>
+<td>支持极速版二代 MicroVM；已启用 <code>agent-api.service</code>，开机启动 worker；内部监听 <code>8080</code></td>
+</tr>
+<tr>
+<td>Sandbox 健康检查</td>
+<td><code>GET http://127.0.0.1:8080/health</code> 返回 <code>{&quot;service&quot;:&quot;agents-api/v3&quot;,&quot;agent&quot;:&quot;qoder&quot;}</code></td>
+</tr>
+<tr>
+<td>Serving 默认启动</td>
+<td>镜像的默认命令为 <code>python /opt/agents-api/serve.py --host 0.0.0.0 --port 8080</code></td>
+</tr>
+<tr>
+<td>Serving 内容</td>
+<td>已打包 UI、API 文档、临时域名路由及 Python 依赖</td>
+</tr>
+<tr>
+<td>版本搭配</td>
+<td>两个镜像使用相同版本的会话协议；不能用普通 Python 或 Node 基础镜像代替</td>
+</tr>
+</tbody></table></div>
+<p>本文参数对应<a href="https://github.com/Alibaba-Agent-Sandbox/awesome-examples/tree/main/qoder-agents-apis">示例源码</a>及<a href="https://github.com/Alibaba-Agent-Sandbox/awesome-examples/blob/main/shared/serving/Dockerfile">Serving 镜像配方</a>。自定义过镜像路径、端口或启动方式时，使用镜像提供者给出的实际值。</p>
+<h3 id="22-账号凭据和名称">2.2 账号、凭据和名称</h3>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>需要准备的值</th>
+<th>在哪里取得</th>
+<th>后面填写在哪里</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sandbox Team ID</td>
+<td>按第 2.3 节，从「管理 Team」复制名称下方的完整 ID</td>
+<td>FC 环境变量 <code>SANDBOX_TEAM_ID</code></td>
+</tr>
+<tr>
+<td>Sandbox API Key</td>
+<td>按第 2.3 节，在同一 Team 的「API Keys」列表点击 Key 旁的复制按钮</td>
+<td>FC 环境变量 <code>SANDBOX_API_KEY</code></td>
+</tr>
+<tr>
+<td>Qoder 个人 PAT</td>
+<td>按第 2.4 节，从 Qoder <strong>Account → Integrations</strong> 创建并立即复制</td>
+<td>FC 环境变量 <code>QODER_PAT</code></td>
+</tr>
+<tr>
+<td>Qoder 模型 ID</td>
+<td>本文使用基础（Standard）的实际 ID；第 2.4 节给出查询自己账号可用 ID 的完整方法</td>
+<td>FC 环境变量 <code>MODEL_NAME</code></td>
+</tr>
+<tr>
+<td>Sandbox 模板名</td>
+<td>自己取名，例如 <code>qoder-agents-demo</code>，同一 Team 内保持唯一</td>
+<td>模板的「模板名称」及 FC 环境变量 <code>SANDBOX_TEMPLATE_NAME</code>，两处完全相同</td>
+</tr>
+<tr>
+<td>FC 函数名</td>
+<td>自己取名，例如 <code>agents-api-demo</code>，当前地域内保持唯一</td>
+<td>创建函数的「函数名称」和环境变量 <code>EXAMPLE_NAME</code>，两处完全相同</td>
+</tr>
+<tr>
+<td>FC 执行角色 ARN</td>
+<td>管理员提供，或按第 4 节准备</td>
+<td>FC「高级配置 → 权限 → 函数角色」</td>
+</tr>
+</tbody></table></div>
+<p>本教程选用字母开头、只含小写字母、数字和连字符的函数名，如 <code>agents-api-demo</code>。域名申请接口要求函数名长度不超过 63 个字符。模板和函数名称是两项独立配置。</p>
+<p>**需要区分的三件事：**Sandbox Team Key 用于管理 Sandbox；Qoder PAT 用于 Qoder 推理；函数角色用于按名称查询模板、申请和绑定临时域名。页面和普通 Agents API 请求无需额外的应用密钥，不需要 <code>AGENTS_API_KEY</code>。</p>
+<h3 id="23-获取-team-id-和-sandbox-api-key">2.3 获取 Team ID 和 Sandbox API Key</h3>
+<ol>
+<li>打开 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 控制台</a>，选择 <strong>华东 1（杭州）</strong>。</li>
+<li>点击左侧「极速版」下面的 <strong>Team 名称下拉框</strong>，点击「管理 Team」。列表中每行第一列上方是名称，下方是完整 Team ID。复制目标 Team 的 ID，保存为 <code>SANDBOX_TEAM_ID</code>。不要复制 Team 名称，也不要复制阿里云数字账号 ID。</li>
+<li>回到左侧 Team 下拉框，选中同一个 Team，然后点击 <strong>API Keys</strong>。</li>
+<li>找到状态为「启用」且未过期的 Key，把鼠标移到「Access Key」列，点击 Key 旁的 <strong>复制图标</strong>。复制得到完整 Key，填入 <code>SANDBOX_API_KEY</code>；页面显示的 <code>e2b_…****…</code> 是掩码，不能手工复制这个掩码。</li>
+</ol>
+<p>没有 Key 时，由有权限的 Team 管理员点击「创建 API Key」，按以下内容创建并保存完整值。创建新 Key 不会代替给其他应用已有 Key 续期；不要为了本教程重置其他应用正在使用的 Key。</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>创建 API Key 的字段</th>
+<th>本次体验填写或选择值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>描述</td>
+<td><code>Agents API 体验</code>，用于辨认用途</td>
+</tr>
+<tr>
+<td>所属 Team</td>
+<td>选择与模板相同的 Team</td>
+</tr>
+<tr>
+<td>过期时间</td>
+<td>选择「自定义过期时间」，设置为计划体验结束之后的时间</td>
+</tr>
+<tr>
+<td>来源 IP 访问控制 → 访问模式</td>
+<td><code>不限制</code>；本文的 FC 使用平台默认公网出口，没有固定出口 IP</td>
+</tr>
+<tr>
+<td>来源 VPC 访问控制 → 来源 VPC 限制</td>
+<td><code>不限制</code>；本文不配置私网入口</td>
+</tr>
+</tbody></table></div>
+<p>完成后点击「创建」并保存完整 API Key。没有创建或复制权限时，请管理员为实际登录身份授权，或向管理员取得该 Team 的可用 Key；不要改用云账号 AK/SK 填充此项。<a href="https://help.aliyun.com/zh/agent-sandbox/api-key-management">API Key 官方说明</a></p>
+<h3 id="24-获取-qoder-pat-和模型-id">2.4 获取 Qoder PAT 和模型 ID</h3>
+<p>打开 <a href="https://qoder.com/account/integrations">Qoder Account → Integrations</a>，登录你自己的 Qoder 账号，创建 PAT，选择本次调用所需权限和有效期，并立即复制生成的完整值。关闭创建页面后不能再次查看该值。将它填入本例的 <code>QODER_PAT</code>，不要填 Qoder 登录密码或 Sandbox API Key。<a href="https://docs.qoder.com/cli/sdk/authentication">Qoder PAT 说明</a></p>
+<p>中文页面入口是 <strong>「服务集成 → 个人访问令牌 → 创建个人访问令牌」</strong>，如下图。图中的名称仅为示例；点击创建按钮后复制新生成的令牌值，不是复制列表里的名称。</p>
+<p><img src="images/experience/qoder-pat.webp" alt="Qoder 获取 PAT：服务集成页面右侧的「创建个人访问令牌」"></p>
+<p>本文使用基础（Standard）模型：</p>
+<pre><code class="language-text">mode-8c1e23a59a97435baf5fb5acd977e18e
+</code></pre>
+<p>这是从 Qoder 当前模型列表取得的 <code>value</code>。确认自己的账号支持该模型后，可直接填入 <code>MODEL_NAME</code>；<code>基础（Standard）</code> 是展示名称，不能代替 ID。</p>
+<p>需要查询自己的模型列表时，在安装了 Node.js 22 的本机终端执行以下完整命令。这个查询只读取模型目录，不提交 Agent 任务。PAT 通过隐藏输入读取，不写进脚本：</p>
+<pre><code class="language-bash">mkdir qoder-model-query
+cd qoder-model-query
+npm init -y
+npm install --save-exact @qoder-ai/qoder-agent-sdk@1.0.62
+read -rsp &#39;Qoder PAT: &#39; QODER_PERSONAL_ACCESS_TOKEN
+printf &#39;\n&#39;
+export QODER_PERSONAL_ACCESS_TOKEN
+node --input-type=module &lt;&lt;&#39;JS&#39;
+import { query, accessToken, shutdownDaemon } from &#39;@qoder-ai/qoder-agent-sdk&#39;;
+const session = query({
+  prompt: (async function* () {})(),
+  options: {
+    auth: accessToken(process.env.QODER_PERSONAL_ACCESS_TOKEN),
+    settingSources: [],
+  },
+});
+try {
+  const models = await session.getAvailableModels({ fetchStrategy: &#39;live&#39; });
+  console.table(models.map(({ displayName, value }) =&gt; ({ displayName, value })));
+} finally {
+  try { await session.close(); } finally { await shutdownDaemon(); }
+}
+JS
+unset QODER_PERSONAL_ACCESS_TOKEN
+</code></pre>
+<p>从输出中选择账号可用的模型，把同一行的 <strong><code>value</code></strong> 复制到 <code>MODEL_NAME</code>。这里显式使用 <code>fetchStrategy: &#39;live&#39;</code>，避免空的本机缓存被误认为没有模型。</p>
+<h2 id="3-部署-sandbox-模板">3. 部署 Sandbox 模板</h2>
+<h3 id="31-打开模板列表">3.1 打开模板列表</h3>
+<p>进入 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 模板控制台</a>，确认顶部地域为 <strong>华东 1（杭州）</strong>，左侧极速版选中你准备使用的 Team。点击「创建模板」。</p>
+<h3 id="32-填写基础配置和镜像">3.2 填写基础配置和镜像</h3>
+<p>选择「自定义创建」，填写下面的配置。截图展示的是界面位置；本文体验规格以表格为准。</p>
+<p><img src="images/experience/sandbox-basic.png" alt="Sandbox 自定义创建：名称与 15 GB 磁盘"></p>
+<p><img src="images/experience/sandbox-image.png" alt="直接填写 Sandbox 镜像地址"></p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面配置项</th>
+<th>是否需要填写</th>
+<th>本教程填写值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>创建方式</td>
+<td>必选</td>
+<td>自定义创建</td>
+<td>使用已经准备好的 Sandbox 镜像</td>
+</tr>
+<tr>
+<td>模板名称</td>
+<td>必填</td>
+<td><code>qoder-agents-demo</code>，或你自己的名称</td>
+<td>创建后由 Serving 在指定 Team 中按该名称查找模板</td>
+</tr>
+<tr>
+<td>vCPU</td>
+<td>必填</td>
+<td><code>2 核</code></td>
+<td>本教程的体验起点，非最低配置承诺</td>
+</tr>
+<tr>
+<td>内存</td>
+<td>必填</td>
+<td><code>4 GB</code></td>
+<td>对应约 <code>4096 MB</code> 的控制台配置</td>
+</tr>
+<tr>
+<td>磁盘</td>
+<td>必填</td>
+<td><code>15 GB</code></td>
+<td>直接选择 <code>15 GB</code>，用于镜像与工作区</td>
+</tr>
+<tr>
+<td>沙箱镜像来源</td>
+<td>必选</td>
+<td>自定义镜像</td>
+<td>填 Qoder Sandbox 镜像，不能填 Serving 镜像</td>
+</tr>
+<tr>
+<td>访问类型</td>
+<td>必选</td>
+<td><strong>公网访问</strong></td>
+<td>手动从默认的「VPC 内网访问」切换；切换后无需填写构建网络的 VPC、交换机和安全组</td>
+</tr>
+<tr>
+<td>镜像地址</td>
+<td>必填</td>
+<td>直接粘贴第 2.1 节的 <strong>Sandbox 镜像</strong>完整地址</td>
+<td>不点击 ACR 镜像选择器</td>
+</tr>
+<tr>
+<td>配置用户名和密码</td>
+<td>必选</td>
+<td><strong>勾选</strong></td>
+<td>本文当前镜像位于私有仓库</td>
+</tr>
+<tr>
+<td>仓库用户名</td>
+<td>必填</td>
+<td>镜像提供者给出的拉取用户名</td>
+<td>直接填写，不需要选择 ACR 镜像</td>
+</tr>
+<tr>
+<td>密码</td>
+<td>必填，敏感</td>
+<td>与拉取用户名配套的仓库密码</td>
+<td>由镜像提供者给出；不是阿里云登录密码、Sandbox API Key 或 Qoder PAT</td>
+</tr>
+</tbody></table></div>
+<h3 id="33-模板启动配置">3.3 模板启动配置</h3>
+<p>向下滚动到「模板构建配置」。本教程的镜像已经启用 systemd 服务，不依靠镜像 <code>CMD</code> 启动 worker。</p>
+<p><img src="images/experience/sandbox-startup.png" alt="启动命令留空，填写完整就绪检查命令"></p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面配置项</th>
+<th>本教程填写值</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>启动命令</td>
+<td>留空</td>
+<td>本镜像已启用 <code>agent-api.service</code>，避免额外启动第二个 worker</td>
+</tr>
+<tr>
+<td>就绪检查</td>
+<td><code>curl -fsS http://127.0.0.1:8080/health</code></td>
+<td>将整条命令粘贴到「就绪检查」输入框</td>
+</tr>
+</tbody></table></div>
+<p>展开「高级配置」，按下表逐项核对：</p>
+<p><img src="images/experience/sandbox-advanced.png" alt="Sandbox 高级配置"></p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面配置项</th>
+<th>本教程选择或填写值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>日志配置 → 配置方式</td>
+<td><strong>暂不配置</strong></td>
+<td>此次体验不创建日志项目或日志库</td>
+</tr>
+<tr>
+<td>网络访问配置 → 允许访问 VPC</td>
+<td><strong>关闭</strong></td>
+<td>不配置实例的 VPC、交换机或安全组</td>
+</tr>
+<tr>
+<td>使用平台默认公网出口</td>
+<td><strong>开启</strong></td>
+<td>Qoder 需要访问模型服务</td>
+</tr>
+<tr>
+<td>仅允许指定 VPC 访问沙箱</td>
+<td><strong>关闭</strong></td>
+<td>Serving 使用实例的公网业务入口及流量令牌</td>
+</tr>
+<tr>
+<td>存储挂载配置 → 默认安装存储客户端</td>
+<td><strong>开启</strong>，保留默认值</td>
+<td>本文不另外创建或挂载存储卷</td>
+</tr>
+</tbody></table></div>
+<p>Qoder PAT、Sandbox Team Key 和模型配置填写在后面的 FC 环境变量中。自定义模板的预热默认关闭，创建页无需另外填写预热参数。</p>
+<p>点击底部「创建」，等待构建状态变为 <strong>就绪</strong>。打开模板详情，核对名称和 Team，后面的 FC 使用：</p>
+<pre><code class="language-text">SANDBOX_REGION       = cn-hangzhou
+SANDBOX_TEAM_ID      = 刚才选中的完整 Team ID
+SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
+</code></pre>
+<p>本文直接使用模板名称，无需复制模板 ID；不要在名称中加 Team 前缀或镜像标签。到这里只需要模板就绪，<strong>无需手动点击「创建沙箱实例」</strong>；网页发送首条消息时会自动创建。<a href="https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates">控制台模板说明</a></p>
+<h2 id="4-为模板查询和临时域名准备函数角色">4. 为模板查询和临时域名准备函数角色</h2>
+<p>Serving 按名称查询模板、申请临时域名时需要函数执行角色。已有合适角色可直接复用；仅有控制台登录权限、Sandbox Team Key 或 Qoder PAT 都不能替代这项授权。</p>
+<h3 id="41-管理员准备执行角色">4.1 管理员准备执行角色</h3>
+<p>在 RAM 控制台创建或选择一个受信任服务为 <strong>函数计算 <code>fc.aliyuncs.com</code></strong> 的角色，例如 <code>AgentsApiDemoRole</code>。信任策略如下：</p>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;1&quot;,
+  &quot;Statement&quot;: [{
+    &quot;Effect&quot;: &quot;Allow&quot;,
+    &quot;Principal&quot;: {&quot;Service&quot;: [&quot;fc.aliyuncs.com&quot;]},
+    &quot;Action&quot;: &quot;sts:AssumeRole&quot;
+  }]
+}
+</code></pre>
+<p>创建自定义权限策略并附加到这个角色。下表列出当前流程实际需要的操作：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>功能</th>
+<th>RAM Action</th>
+<th>资源范围</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>在指定 Team 中按名称查询模板</td>
+<td><code>sandbox:ListTemplates</code></td>
+<td>当前策略使用 <code>*</code>；程序查询 <code>SANDBOX_TEAM_ID</code> 指定的 Team</td>
+</tr>
+<tr>
+<td>检查目标函数和验证函数；创建、删除验证函数</td>
+<td><code>fc:GetFunction</code>、<code>fc:CreateFunction</code>、<code>fc:DeleteFunction</code></td>
+<td>策略中的 <code>*</code>，代码只操作当前 Serving 和本次挑战验证函数</td>
+</tr>
+<tr>
+<td>查询或首次创建验证服务</td>
+<td><code>fc:GetService</code>、<code>fc:CreateService</code></td>
+<td><code>*</code>；旧 FC API 的 <code>serverless-devs-check</code> 服务</td>
+</tr>
+<tr>
+<td>创建和删除验证函数的 HTTP 触发器</td>
+<td><code>fc:CreateTrigger</code>、<code>fc:DeleteTrigger</code></td>
+<td><code>*</code>；本次验证函数的触发器</td>
+</tr>
+<tr>
+<td>查询、创建体验域名绑定</td>
+<td><code>fc:GetCustomDomain</code>、<code>fc:CreateCustomDomain</code></td>
+<td><code>*</code>；当前部署对应域名</td>
+</tr>
+</tbody></table></div>
+<p>可复制的权限策略：</p>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;1&quot;,
+  &quot;Statement&quot;: [{
+    &quot;Effect&quot;: &quot;Allow&quot;,
+    &quot;Action&quot;: [
+      &quot;sandbox:ListTemplates&quot;,
+      &quot;fc:GetFunction&quot;, &quot;fc:CreateFunction&quot;, &quot;fc:DeleteFunction&quot;,
+      &quot;fc:GetService&quot;, &quot;fc:CreateService&quot;,
+      &quot;fc:CreateTrigger&quot;, &quot;fc:DeleteTrigger&quot;,
+      &quot;fc:GetCustomDomain&quot;, &quot;fc:CreateCustomDomain&quot;
+    ],
+    &quot;Resource&quot;: &quot;*&quot;
+  }]
+}
+</code></pre>
+<p>这是按所需 Action 收窄的策略，资源范围仍为 <code>*</code>，并非仅授权一台函数。策略绑定后，复制角色 ARN，例如 <code>acs:ram::你的账号ID:role/agentsapidemorole</code>，稍后在函数配置中选择该角色。</p>
+<h3 id="42-确认部署者可以创建资源并绑定角色">4.2 确认部署者可以创建资源并绑定角色</h3>
+<p>部署者是操作控制台的 RAM 用户或角色；执行角色是函数运行时的身份。管理员需要把下列部署权限授予<strong>实际登录控制台的身份</strong>，并允许它将上一步的角色传给 FC：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>功能</th>
+<th>RAM Action</th>
+<th>资源范围</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>查看 Team、创建和管理本教程模板</td>
+<td><code>sandbox:ListTeams</code>、<code>sandbox:CreateTemplate</code>、<code>sandbox:ListTemplates</code>、<code>sandbox:GetTemplate</code>、<code>sandbox:DeleteTemplate</code></td>
+<td>当前 API 的 <code>*</code>；使用已有模板时可只保留读取权限</td>
+</tr>
+<tr>
+<td>查看 API Key 列表、复制已有完整 Key</td>
+<td><code>sandbox:ListApiKeys</code>、<code>sandbox:DescribeApiKey</code></td>
+<td>当前 API 的 <code>*</code>；由管理员提供完整 Key 时，部署者无需这两项</td>
+</tr>
+<tr>
+<td>创建、配置、查询和删除函数</td>
+<td><code>fc:CreateFunction</code>、<code>fc:GetFunction</code>、<code>fc:ListFunctions</code>、<code>fc:UpdateFunction</code>、<code>fc:DeleteFunction</code></td>
+<td>当前 API 的 <code>*</code></td>
+</tr>
+<tr>
+<td>管理 HTTP 触发器</td>
+<td><code>fc:CreateTrigger</code>、<code>fc:GetTrigger</code>、<code>fc:ListTriggers</code>、<code>fc:UpdateTrigger</code>、<code>fc:DeleteTrigger</code></td>
+<td>当前 API 的 <code>*</code></td>
+</tr>
+<tr>
+<td>把指定执行角色赋给函数</td>
+<td><code>ram:PassRole</code></td>
+<td>上一步实际角色的 ARN</td>
+</tr>
+</tbody></table></div>
+<p>可作为部署者授权起点的策略如下。先把角色 ARN 占位值替换为真实 ARN，再由管理员附加到实际用户或角色：</p>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;1&quot;,
+  &quot;Statement&quot;: [
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;sandbox:ListTeams&quot;, &quot;sandbox:CreateTemplate&quot;, &quot;sandbox:ListTemplates&quot;, &quot;sandbox:GetTemplate&quot;, &quot;sandbox:DeleteTemplate&quot;, &quot;sandbox:ListApiKeys&quot;, &quot;sandbox:DescribeApiKey&quot;], &quot;Resource&quot;: &quot;*&quot;},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;fc:CreateFunction&quot;, &quot;fc:GetFunction&quot;, &quot;fc:ListFunctions&quot;, &quot;fc:UpdateFunction&quot;, &quot;fc:DeleteFunction&quot;, &quot;fc:CreateTrigger&quot;, &quot;fc:GetTrigger&quot;, &quot;fc:ListTriggers&quot;, &quot;fc:UpdateTrigger&quot;, &quot;fc:DeleteTrigger&quot;], &quot;Resource&quot;: &quot;*&quot;},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;ram:PassRole&quot;], &quot;Resource&quot;: &quot;acs:ram::你的账号ID:role/agentsapidemorole&quot;}
+  ]
+}
+</code></pre>
+<p>此策略不包含新建 RAM 角色、首次开通云产品、创建或重置 Team Key、查看 ACR 镜像列表及私有仓库拉取等权限。相应资源由管理员准备；创建 Team Key 需要管理员具备 <code>sandbox:CreateApiKey</code>（资源范围 <code>*</code>）。私有镜像按所在 ACR 实例的授权方式配置。不要通过额外创建长期 AK/SK 来代替函数执行角色。<a href="https://api.aliyun.com/document/FC/2023-03-30/ram">FC 授权参考</a> · <a href="https://api.aliyun.com/document/Sandbox/2026-08-20/ram">Sandbox 授权参考</a></p>
+<h2 id="5-部署-serving-web-函数">5. 部署 Serving Web 函数</h2>
+<h3 id="51-选择-web-函数">5.1 选择 Web 函数</h3>
+<p>打开 <a href="https://fcnext.console.aliyun.com/cn-hangzhou/functions">FC 函数列表</a>，确认地域为 <strong>华东 1（杭州）</strong>，点击「创建函数」。</p>
+<p>在函数类型选择框中选择 <strong>Web 函数</strong>，点击「创建 Web 函数」。</p>
+<h3 id="52-填写基础和弹性配置">5.2 填写基础和弹性配置</h3>
+<p><img src="images/experience/fc-basic.png" alt="Web 函数基础配置"></p>
+<p><img src="images/experience/fc-capacity.png" alt="Web 函数弹性配置"></p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面配置项</th>
+<th>本教程填写值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>地域</td>
+<td>华东 1（杭州），<code>cn-hangzhou</code></td>
+<td>与 Sandbox 模板保持一致</td>
+</tr>
+<tr>
+<td>函数名称</td>
+<td><code>agents-api-demo</code>，或你的独立函数名</td>
+<td>后面 <code>EXAMPLE_NAME</code> 必须与它完全一致</td>
+</tr>
+<tr>
+<td>实例类型</td>
+<td>弹性实例</td>
+<td>使用普通 CPU Web 函数</td>
+</tr>
+<tr>
+<td>vCPU</td>
+<td><code>1 vCPU</code></td>
+<td>体验起点，非最低配置承诺</td>
+</tr>
+<tr>
+<td>内存</td>
+<td><code>1 GB</code> / <code>1024 MB</code></td>
+<td>Serving 提供 HTTP 与 UI，Agent 实际运行在 Sandbox</td>
+</tr>
+<tr>
+<td>磁盘</td>
+<td><code>512 MB</code></td>
+<td>当前 Serving 不用本地磁盘保存业务会话</td>
+</tr>
+<tr>
+<td>最小实例数</td>
+<td><code>0</code></td>
+<td>允许空闲时缩容；希望减少冷启动等待可设置 <code>1</code>，保留实例会占用资源</td>
+</tr>
+<tr>
+<td>单实例并发度</td>
+<td><code>20</code></td>
+<td>页面会并行查询消息、文件和进度；这不是同一会话的并发任务数</td>
+</tr>
+</tbody></table></div>
+<h3 id="53-填写-serving-镜像和启动参数">5.3 填写 Serving 镜像和启动参数</h3>
+<p>在「函数代码 → 运行环境」中选择 <strong>自定义镜像 → 使用 ACR 中的镜像</strong>。在「容器镜像」输入框中直接粘贴第 2.1 节的 Serving 地址，<strong>不需要点击「选择镜像」或打开 ACR 列表</strong>。</p>
+<p><img src="images/experience/fc-image.png" alt="直接填写 Serving 镜像并选择默认启动模式"></p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面配置项</th>
+<th>是否必填</th>
+<th>本教程填写值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>容器镜像</td>
+<td>必填</td>
+<td>第 2.1 节的 <strong>Serving 镜像</strong>完整地址，直接粘贴</td>
+</tr>
+<tr>
+<td>启动命令</td>
+<td>必选</td>
+<td>填完镜像地址后，明确选中 <strong>默认模式</strong></td>
+</tr>
+<tr>
+<td>命令输入框</td>
+<td>无需填写</td>
+<td>「默认模式」下不显示输入框，直接使用镜像的 Entrypoint / CMD</td>
+</tr>
+<tr>
+<td>监听端口</td>
+<td>必填</td>
+<td><code>8080</code></td>
+</tr>
+<tr>
+<td>执行超时时间</td>
+<td>必填</td>
+<td><code>120</code> 秒；这是每个 Serving HTTP 请求的上限，和 Agent 单轮执行上限不同</td>
+</tr>
+</tbody></table></div>
+<p>「默认模式」会执行镜像中已经设置的完整命令 <code>python /opt/agents-api/serve.py --host 0.0.0.0 --port 8080</code>，这一节不需要输入命令。</p>
+<p>此镜像直接运行 HTTP 服务，不填写 Python 内置运行时的 <code>index.handler</code>，也不需要上传源码 ZIP。</p>
+<h3 id="54-配置网络角色和环境变量">5.4 配置网络、角色和环境变量</h3>
+<p>创建页的「高级配置」中，依次展开「权限」「网络」「存储」「日志监控、链路追踪」「隔离性、亲和性」「更多配置」，填写或核对下表：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面位置</th>
+<th>本教程选择或填写值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>权限 → 函数角色</td>
+<td>第 4 节准备的执行角色</td>
+<td>粘贴第 4 节角色的完整 ARN 并按 Enter；不能只输入角色名称；用于按名称查模板、申请和绑定临时域名</td>
+</tr>
+<tr>
+<td>网络 → 允许访问 VPC</td>
+<td><strong>关闭</strong></td>
+<td>不填写 VPC、交换机或安全组</td>
+</tr>
+<tr>
+<td>网络 → 允许默认网卡访问公网</td>
+<td><strong>开启</strong></td>
+<td>Serving 需要访问 Sandbox API、实例业务地址及域名签发服务</td>
+</tr>
+<tr>
+<td>存储 → 挂载 NAS 文件系统</td>
+<td><strong>关闭</strong></td>
+<td>不创建或挂载 NAS</td>
+</tr>
+<tr>
+<td>存储 → 挂载 OSS 对象存储</td>
+<td><strong>关闭</strong></td>
+<td>本文的文件与历史保存在会话 Sandbox 中</td>
+</tr>
+<tr>
+<td>日志监控、链路追踪 → 日志监控</td>
+<td><strong>关闭</strong></td>
+<td>创建页默认开启，本文主动关闭；不创建日志项目或日志库</td>
+</tr>
+<tr>
+<td>日志监控、链路追踪 → 链路追踪</td>
+<td><strong>关闭</strong></td>
+<td>不创建链路追踪资源</td>
+</tr>
+<tr>
+<td>隔离性、亲和性 → 实例隔离</td>
+<td><strong>关闭</strong></td>
+<td>保留默认值</td>
+</tr>
+<tr>
+<td>隔离性、亲和性 → 会话亲和</td>
+<td><strong>关闭</strong></td>
+<td>会话通过 Session ID 访问对应 Sandbox，不依赖固定 Serving 实例</td>
+</tr>
+<tr>
+<td>更多配置 → 资源组</td>
+<td><strong>留空</strong></td>
+<td>使用账号默认资源组</td>
+</tr>
+<tr>
+<td>更多配置 → 标签</td>
+<td><strong>留空</strong></td>
+<td>不添加标签键或标签值</td>
+</tr>
+<tr>
+<td>更多配置 → 时区</td>
+<td><strong>UTC</strong></td>
+<td>保留默认值，不额外添加 <code>TZ</code></td>
+</tr>
+<tr>
+<td>更多配置 → 环境变量</td>
+<td>选择 <strong>使用 JSON 格式编辑</strong></td>
+<td>粘贴下方 JSON，并替换全部 <code>REPLACE_...</code> 值</td>
+</tr>
+<tr>
+<td>更多配置 → 延时释放弹性实例</td>
+<td><strong>关闭</strong></td>
+<td>Agent 任务在 Sandbox 中执行，Serving 不依赖请求结束后的后台进程</td>
+</tr>
+</tbody></table></div>
+<p>JSON 中所有值都是字符串，保留双引号；不要粘贴 <code>export</code>。下面逐项说明哪些照抄、哪些修改，以及从哪里取得：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>变量名</th>
+<th>是否必填</th>
+<th>填写值或示例</th>
+<th>从哪里取得、用于什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AGENT_ID</code></td>
+<td>必填</td>
+<td><code>qoder</code></td>
+<td>选择 Qoder；与 Sandbox 镜像对应</td>
+</tr>
+<tr>
+<td><code>EXAMPLE_NAME</code></td>
+<td>必填</td>
+<td><code>agents-api-demo</code></td>
+<td>与当前 FC 函数名完全一致；用于会话标识和域名目标</td>
+</tr>
+<tr>
+<td><code>SANDBOX_REGION</code></td>
+<td>必填</td>
+<td><code>cn-hangzhou</code></td>
+<td>第 3 节模板所在地域</td>
+</tr>
+<tr>
+<td><code>SANDBOX_TEAM_ID</code></td>
+<td>必填，自己填写</td>
+<td>完整 Team ID</td>
+<td>第 2.3 节「管理 Team」中目标 Team 名称下面的 ID；必须是创建模板所选 Team</td>
+</tr>
+<tr>
+<td><code>SANDBOX_TEMPLATE_NAME</code></td>
+<td>必填</td>
+<td><code>qoder-agents-demo</code>，或你创建的实际名称</td>
+<td>第 3 节「模板名称」，大小写及字符须完全一致；不需要模板 ID</td>
+</tr>
+<tr>
+<td><code>SANDBOX_API_KEY</code></td>
+<td>必填，敏感，自己填写</td>
+<td>该 Team 的完整 API Key</td>
+<td>第 2.3 节「API Keys → Access Key」旁复制图标取得；不是掩码；仅保存在 Serving</td>
+</tr>
+<tr>
+<td><code>MODEL_NAME</code></td>
+<td>必填</td>
+<td><code>mode-8c1e23a59a97435baf5fb5acd977e18e</code></td>
+<td>第 2.4 节基础（Standard）模型的 <code>value</code>；换模型时查询自己账号的列表</td>
+</tr>
+<tr>
+<td><code>QODER_PAT</code></td>
+<td>必填，敏感</td>
+<td>你自己的 Qoder 个人 PAT</td>
+<td>Account → Integrations 创建；部署时填写，不写入镜像</td>
+</tr>
+<tr>
+<td><code>AGENTS_API_UI_ENABLED</code></td>
+<td>本教程必填</td>
+<td><code>true</code></td>
+<td>打开 <code>/ui</code>、在线文档与页面配置接口</td>
+</tr>
+<tr>
+<td><code>AGENTS_API_DOMAIN_ENABLED</code></td>
+<td>申请域名时必填</td>
+<td><code>true</code></td>
+<td>打开 <code>POST /v1/agents/preview-domain</code></td>
+</tr>
+</tbody></table></div>
+<p>选中「使用 JSON 格式编辑」后，粘贴以下模板并<strong>替换全部 <code>REPLACE_...</code> 值</strong>：</p>
+<pre><code class="language-json">{
+  &quot;AGENT_ID&quot;: &quot;qoder&quot;,
+  &quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo&quot;,
+  &quot;SANDBOX_REGION&quot;: &quot;cn-hangzhou&quot;,
+  &quot;SANDBOX_TEAM_ID&quot;: &quot;REPLACE_TEAM_ID&quot;,
+  &quot;SANDBOX_TEMPLATE_NAME&quot;: &quot;qoder-agents-demo&quot;,
+  &quot;SANDBOX_API_KEY&quot;: &quot;REPLACE_TEAM_API_KEY&quot;,
+  &quot;MODEL_NAME&quot;: &quot;mode-8c1e23a59a97435baf5fb5acd977e18e&quot;,
+  &quot;QODER_PAT&quot;: &quot;REPLACE_YOUR_QODER_PAT&quot;,
+  &quot;AGENTS_API_UI_ENABLED&quot;: &quot;true&quot;,
+  &quot;AGENTS_API_DOMAIN_ENABLED&quot;: &quot;true&quot;
+}
+</code></pre>
+<p>JSON 中只有 <code>REPLACE_TEAM_ID</code>、<code>REPLACE_TEAM_API_KEY</code>、<code>REPLACE_YOUR_QODER_PAT</code> 三处必须换成自己的值。如果第 3、5 节用了其他名称，再同步修改 <code>SANDBOX_TEMPLATE_NAME</code> 和 <code>EXAMPLE_NAME</code>；改用其他模型则同步修改 <code>MODEL_NAME</code>。</p>
+<p><strong>无需手填账号 ID 或云 AK/SK。</strong> FC 自动提供 <code>FC_ACCOUNT_ID</code>，并根据你选中的函数角色提供临时凭据；本镜像直接读取这些值，不需要在 JSON 中添加 <code>FC_ACCOUNT_ID</code> 或 <code>ALIBABA_CLOUD_ACCOUNT_ID</code>。<a href="https://help.aliyun.com/zh/functioncompute/environment-variables">FC 系统环境变量</a></p>
+<p>按名称创建需要第 4 节的 <code>sandbox:ListTemplates</code> 权限。同一 Team 中找不到唯一匹配名称时，创建会失败。已有部署也可以继续使用 <code>SANDBOX_TEMPLATE_ID</code>：删除 <code>SANDBOX_TEMPLATE_NAME</code>，从模板详情的「模板 ID」旁复制真实 ID 并填入 <code>SANDBOX_TEMPLATE_ID</code>，两项不能同时填写。</p>
+<p>这条 <strong>Qoder PAT</strong> 路径不需要配置 <code>MODEL_API_KEY</code>、<code>MODEL_BASE_URL</code>、<code>MODEL_PROXY_URL</code> 或 <code>QODER_SERVICE_ACCOUNT_KEY</code>。不要同时配置 PAT 和 Service Account Key；二者会产生配置冲突。此前本地使用过 <code>QODERTOKEN</code> 的用户，在函数里仍应使用实际受支持的变量名 <strong><code>QODER_PAT</code></strong>。</p>
+<p>填完后点击创建页底部「创建」，进入函数详情后核对变量名称、函数名和角色。不要把填写过真实凭据的 JSON、配置截图或终端输出提交到代码仓库。</p>
+<h3 id="55-配置-http-触发器并复制地址">5.5 配置 HTTP 触发器并复制地址</h3>
+<p>进入函数详情的 <strong>「触发器」</strong> 页签。创建 Web 函数后，控制台已自动创建名为 <strong><code>defaultTrigger</code></strong> 的 HTTP 触发器，默认使用「签名认证」。点击这一行右侧的 <strong>「编辑」</strong>，按下表配置后点击「确定」。</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>编辑触发器的配置项</th>
+<th>本教程填写或选择值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>触发器名称</td>
+<td>保留自动创建的 <code>defaultTrigger</code></td>
+</tr>
+<tr>
+<td>触发器类型</td>
+<td>HTTP 触发器，保留现值</td>
+</tr>
+<tr>
+<td>版本或别名</td>
+<td><code>LATEST</code></td>
+</tr>
+<tr>
+<td>请求方法</td>
+<td>保留默认的 <code>GET</code>、<code>POST</code>、<code>PUT</code>、<code>DELETE</code>、<code>HEAD</code>、<code>OPTIONS</code>、<code>PATCH</code></td>
+</tr>
+<tr>
+<td>禁用公网访问 URL</td>
+<td><strong>关闭</strong>，允许使用公网地址</td>
+</tr>
+<tr>
+<td>认证方式</td>
+<td>从「签名认证」改为 <strong>「无需认证」</strong></td>
+</tr>
+<tr>
+<td>CORS</td>
+<td><strong>禁用</strong>；网页与 API 使用同一个 Serving 地址</td>
+</tr>
+</tbody></table></div>
+<p>匿名入口用于当前体验：访问者可以创建计费 Sandbox，持有 Session ID 的人可以访问相应会话。按你的体验范围分享地址，体验结束后关闭入口或删除函数。</p>
+<p><img src="images/experience/fc-http-trigger.png" alt="编辑默认 HTTP 触发器并启用无需认证"></p>
+<p>复制图中「公网访问地址」的 <strong>HTTPS 完整地址</strong>。下文称它为 <code>AGENTS_API_URL</code>，例如 <code>https://你的函数地址.cn-hangzhou.fcapp.run</code>。它是本机终端变量，不需要再填回本文 PAT 路径的函数环境变量。</p>
+<h2 id="6-用-curl-取得临时体验域名">6. 用 cURL 取得临时体验域名</h2>
+<h3 id="61-先确认-serving-已启动">6.1 先确认 Serving 已启动</h3>
+<p>在本机 Bash、macOS 终端或 WSL 中执行，替换成刚复制的实际地址：</p>
+<pre><code class="language-bash">export AGENTS_API_URL=&#39;https://你的函数实际公网地址&#39;
+curl --fail-with-body --silent --show-error \
+  &quot;$AGENTS_API_URL/ui/config&quot;
+</code></pre>
+<p>成功返回 HTTP 200，JSON 中的 <code>agent</code> 为 <code>qoder</code>，<code>model</code> 为你配置的实际模型 ID：</p>
+<pre><code class="language-json">{&quot;agent&quot;:&quot;qoder&quot;,&quot;model&quot;:&quot;你配置的实际模型ID&quot;}
+</code></pre>
+<p>这是成功结构示例，不是固定输出。该检查只确认 Serving 和配置可读取；首次真实任务才会验证 Team Key、模板和 Qoder 推理。</p>
+<h3 id="62-申请并绑定域名">6.2 申请并绑定域名</h3>
+<pre><code class="language-bash">curl --fail-with-body --silent --show-error --max-time 120 \
+  -X POST &quot;$AGENTS_API_URL/v1/agents/preview-domain&quot; \
+  -H &#39;Content-Type: application/json&#39; \
+  --data &#39;{}&#39;
+</code></pre>
+<p>请求参数说明：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>参数或字段</th>
+<th>填写方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>URL</td>
+<td>当前函数 HTTPS 地址后追加 <code>/v1/agents/preview-domain</code></td>
+</tr>
+<tr>
+<td>HTTP 方法</td>
+<td><code>POST</code></td>
+</tr>
+<tr>
+<td><code>Content-Type</code></td>
+<td><code>application/json</code></td>
+</tr>
+<tr>
+<td>请求体</td>
+<td>空对象 <code>{}</code>，不传账号、地域、函数名、AK/SK 或 PAT</td>
+</tr>
+<tr>
+<td><code>Authorization</code></td>
+<td>不需要；角色凭据由 Serving 自己取得</td>
+</tr>
+<tr>
+<td>cURL 等待时间</td>
+<td>示例设置 120 秒；请求超时后先到 FC 域名管理核对绑定，不把超时当作没有生效</td>
+</tr>
+</tbody></table></div>
+<p>接口按 Serverless Devs <code>fc3-domain</code> 的挑战验证流程申请域名、清理本次验证函数，并绑定当前 Serving。客户端不需要安装该组件。</p>
+<p>成功返回结构如下，实际域名以你的响应为准：</p>
+<pre><code class="language-json">{
+  &quot;domain_name&quot;: &quot;agents-api-demo.fcv3.你的账号ID.cn-hangzhou.fc.devsapp.net&quot;,
+  &quot;url&quot;: &quot;http://agents-api-demo.fcv3.你的账号ID.cn-hangzhou.fc.devsapp.net/ui&quot;,
+  &quot;protocol&quot;: &quot;HTTP&quot;,
+  &quot;expires_at&quot;: null,
+  &quot;validity&quot;: &quot;Temporary test domain; issuer policy is one day. Reissue after expiry.&quot;,
+  &quot;https_configured&quot;: false
+}
+</code></pre>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>响应字段</th>
+<th>如何使用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>domain_name</code></td>
+<td>已绑定的域名，可在 FC「域名管理」中核对</td>
+</tr>
+<tr>
+<td><code>url</code></td>
+<td><strong>复制这个完整地址到浏览器打开</strong>，已包含 <code>/ui</code></td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>本流程新建绑定使用 <code>HTTP</code></td>
+</tr>
+<tr>
+<td><code>https_configured</code></td>
+<td><code>false</code> 表示尚未配置证书；不能自行把返回地址改成 HTTPS</td>
+</tr>
+<tr>
+<td><code>expires_at</code></td>
+<td><code>null</code>，签发服务未返回精确到期时刻</td>
+</tr>
+<tr>
+<td><code>validity</code></td>
+<td>临时测试用途和续期提示</td>
+</tr>
+</tbody></table></div>
+<p>临时域名目前有效期为 <strong>一天</strong>，过期后可再次显式调用同一路由申请。它不会自动续期，也不会因为过期而释放 Sandbox 或删除函数。<a href="https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day">临时域名有效期说明</a></p>
+<p>FC 默认触发器地址可能把 HTML 作为附件下载。因此本教程用它执行 cURL，再用返回的 devs 域名打开网页。需要长期使用或 HTTPS 时，使用自己的域名并在 FC 配置证书。</p>
+<h2 id="7-在网页完成一次完整体验">7. 在网页完成一次完整体验</h2>
+<h3 id="71-首轮分析-csv-并生成文件">7.1 首轮：分析 CSV 并生成文件</h3>
+<p>打开第 6 节返回的 <code>url</code>，确认右上角显示「已连接」。进入「在线体验」，点击 <strong>试试：分析销售数据</strong>。也可以从「最佳实践 → 数据分析与报告 → 试用示例」进入。</p>
+<p>这个操作会准备下面的文件，尚不会启动 Sandbox：</p>
+<pre><code class="language-csv">day,units
+1,12
+2,19
+3,7
+</code></pre>
+<p>文件名是 <code>sales.csv</code>；发送后会上传到 Sandbox 的 <code>inputs/sales.csv</code>。</p>
+<p>检查页面中的两个输入项：</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面位置</th>
+<th>填写内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>任务输入框</td>
+<td>使用下方任务，要求实际计算、生成文件并用 Markdown 回复</td>
+</tr>
+<tr>
+<td>保存产物</td>
+<td><code>summary.json, report.md, chart.svg</code>，英文逗号分隔，只填文件名，不加 <code>outputs/</code></td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-text">读取 inputs/sales.csv，用 Python 计算 units 的合计。
+写入 outputs/summary.json，包含 total 和 days 两个整数字段；
+写入 outputs/report.md，说明计算过程与合计；
+写入 outputs/chart.svg，生成包含合计文字的柱状图。
+实际执行代码并保存这三个文件，最终回复用 Markdown 表格展示结果。
+</code></pre>
+<p>点击「发送」。页面会自动完成：创建会话 → 启动 Sandbox → 上传 CSV → 提交任务 → 查询进度和结果。会话顶栏显示任务标题、连接状态和 Session ID。<strong>不需要提前新建实例或填写 Sandbox ID。</strong></p>
+<p>任务执行期间，右侧「执行进度」显示开始时间、等待时间、Turn ID、工具名称与时间、Event ID，以及提交和查询请求的 Request ID。工具事件直接展开。页面持续获取状态；临时网络错误会重试读取，完成后自动展示完整回复。当前使用轮询，不是逐字 SSE 输出；浏览器后台可能限制刷新频率，回到前台后会继续同步。</p>
+<p>首轮正确结果应为：</p>
+<pre><code class="language-json">{&quot;total&quot;:38,&quot;days&quot;:3}
+</code></pre>
+<p>到「任务文件 → 输出产物」依次点击文件下载。打开 <code>summary.json</code> 检查数值；打开 <code>report.md</code> 检查说明；用浏览器打开 <code>chart.svg</code> 检查图表。模型生成的文件仍需按这些业务条件核对，任务状态为 <code>completed</code> 不代替数值校验。</p>
+<h3 id="72-第二轮继续使用同一工作区">7.2 第二轮：继续使用同一工作区</h3>
+<p>保留当前会话，不点击「新对话」。在任务框输入：</p>
+<pre><code class="language-text">继续使用当前工作区。在 inputs/sales.csv 中新增第 4 天，units 为 5，
+然后重新执行 Python 计算，更新 outputs/summary.json、outputs/report.md
+和 outputs/chart.svg。summary.json 仍包含 total 和 days 两个整数字段。
+最终用 Markdown 表格比较修改前后的结果，说明实际执行的校验。
+</code></pre>
+<p>「保存产物」保持 <code>summary.json, report.md, chart.svg</code>，再点击「发送」。第二轮正确结果应为 <code>total=43</code>、<code>days=4</code>。</p>
+<p><img src="images/experience/qoder-two-turns.png" alt="同一会话完成第二轮任务后的实际页面"></p>
+<p>每一轮的产物分别保存快照，因此列表中可能有同名文件。页面按新到旧显示；从 API 下载时使用 <code>turn_id</code> 区分轮次。Agent 修改的是工作区文件，UI 输入文件列表保留的上传副本仍是首次上传的原始内容。</p>
+<h3 id="73-查看-http-请求文档和最佳实践">7.3 查看 HTTP 请求、文档和最佳实践</h3>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>页面入口</th>
+<th>可以做什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>右上角「HTTP 请求」</td>
+<td>拉出抽屉，点击某条请求，查看方法、URL 路径、时间、耗时、请求参数、响应内容和 Request ID；右上角 × 关闭</td>
+</tr>
+<tr>
+<td>「API 文档」</td>
+<td>选择接口，查看必填字段、嵌套 JSON、成功与错误返回；修改参数后对当前部署实际调用，也可复制 cURL</td>
+</tr>
+<tr>
+<td>「↓ OpenAPI」</td>
+<td>下载当前部署的接口定义，供自己的应用集成</td>
+</tr>
+<tr>
+<td>「最佳实践」</td>
+<td>阅读适用场景、本地与服务化区别、harness 取舍和真实案例；下载完整指南、深入实践及纯步骤简版 PDF，或离线文档包；示例仅准备草稿，点击发送才执行</td>
+</tr>
+<tr>
+<td>会话下拉框</td>
+<td>切换当前页面已创建或连接的会话，保留各自未发送草稿</td>
+</tr>
+<tr>
+<td>「连接会话」</td>
+<td>输入完整 Session ID，重新读取仍有效的会话</td>
+</tr>
+<tr>
+<td>「新对话」</td>
+<td>打开新草稿；发送时创建新的独立 Sandbox，不会释放旧会话</td>
+</tr>
+<tr>
+<td>「停止任务」</td>
+<td>请求取消当前轮次；仍应查看最终状态，已产生的外部副作用不会回滚</td>
+</tr>
+</tbody></table></div>
+<p>会话入口、草稿和 HTTP 请求记录只保存在当前页面内存。刷新页面后若需要继续，请先保存完整 Session ID；可以在请求抽屉的会话创建响应中复制 <code>id</code>。手机通过「文件与进度 / 返回对话」切换区域。</p>
+<h2 id="8-用-curl-调用同一套-agents-api">8. 用 cURL 调用同一套 Agents API</h2>
+<p>需要本机安装 <code>curl</code> 和 <code>jq</code>，沿用第 6 节的 <code>AGENTS_API_URL</code>。下例会额外创建一个独立 Sandbox，与网页中的会话无关；结束后按本节最后一步释放它。</p>
+<h3 id="81-创建会话上传文件">8.1 创建会话、上传文件</h3>
+<pre><code class="language-bash">api_root=&quot;${AGENTS_API_URL%/}/v1/agents/sessions&quot;
+curl --fail-with-body --silent --show-error -X POST &quot;$api_root&quot; \
+  -H &#39;Content-Type: application/json&#39; --data &#39;{}&#39; -o session.json
+session_id=$(jq -er &#39;.id&#39; session.json)
+session_url=&quot;$api_root/$session_id&quot;
+
+curl --fail-with-body --silent --show-error -X POST &quot;$session_url/files&quot; \
+  -H &#39;Content-Type: application/json&#39; \
+  --data &#39;{&quot;path&quot;:&quot;sales.csv&quot;,&quot;content_base64&quot;:&quot;ZGF5LHVuaXRzCjEsMTIKMiwxOQozLDcK&quot;}&#39;
+</code></pre>
+<p>创建成功为 HTTP <code>201</code>，<code>session.json</code> 中的 <code>id</code> 用于后续调用，<code>environment.id</code> 是对应的真实 Sandbox ID。上传请求的 <code>path</code> 只填文件名；<code>content_base64</code> 是前述 CSV 的 Base64，文件实际位于 <code>inputs/sales.csv</code>。</p>
+<h3 id="82-提交任务">8.2 提交任务</h3>
+<pre><code class="language-bash">curl --fail-with-body --silent --show-error -X POST &quot;$session_url/events&quot; \
+  -H &#39;Content-Type: application/json&#39; \
+  -H &#39;Idempotency-Key: sales-first-turn&#39; \
+  --data &#39;{&quot;events&quot;:[{&quot;type&quot;:&quot;agent.session.input.message&quot;,&quot;input&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:[{&quot;type&quot;:&quot;input_text&quot;,&quot;text&quot;:&quot;读取 inputs/sales.csv，用 Python 实际计算 units 的合计。在 outputs/summary.json 保存 total 和 days 两个整数字段，并用 Markdown 回复计算结果。&quot;}]}],&quot;output_paths&quot;:[&quot;summary.json&quot;]}]}&#39; \
+  -o turn.json
+turn_id=$(jq -er &#39;.id&#39; turn.json)
+</code></pre>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>本例含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>events</code></td>
+<td>数组，本次只提交一个事件</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>固定 <code>agent.session.input.message</code></td>
+</tr>
+<tr>
+<td><code>input</code></td>
+<td>一条 <code>user</code> 消息，内容类型为 <code>input_text</code></td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>实际任务文字，明确输入路径、计算要求和输出路径</td>
+</tr>
+<tr>
+<td><code>output_paths</code></td>
+<td>要保存为本轮产物的文件名数组，相对于 <code>outputs/</code></td>
+</tr>
+<tr>
+<td><code>Idempotency-Key</code></td>
+<td>当前会话内本轮任务的去重标识；相同 key 和相同输入返回原轮次，下一轮使用新的 key</td>
+</tr>
+</tbody></table></div>
+<p>提交成功为 HTTP <code>202</code>，表示已经接受任务，不表示完成。创建会话的接口不接受这个幂等头；创建超时后不要自动重复创建。</p>
+<h3 id="83-持续查询完整结果">8.3 持续查询完整结果</h3>
+<pre><code class="language-bash">while true; do
+  curl --fail-with-body --silent --show-error \
+    &quot;$session_url/turns/$turn_id&quot; -o result.json || break
+  turn_status=$(jq -er &#39;.status&#39; result.json) || break
+  printf &#39;任务状态：%s\n&#39; &quot;$turn_status&quot;
+  case &quot;$turn_status&quot; in
+    completed) jq -r &#39;.output_text&#39; result.json; break ;;
+    failed|cancelled) jq &#39;{status,error}&#39; result.json; break ;;
+  esac
+  sleep 2
+done
+</code></pre>
+<p>查询成功为 HTTP <code>200</code>；<code>status</code> 为 <code>in_progress</code> 时继续等待，为 <code>completed</code> 时读取完整 <code>output_text</code>。网络失败时上面的简单脚本停止等待，可再次执行查询；不需要重新提交任务。需要工具事件时调用：</p>
+<pre><code class="language-bash">curl --fail-with-body --silent --show-error \
+  &quot;$session_url/turns/$turn_id/events?limit=100&amp;order=asc&quot; | jq .
+</code></pre>
+<h3 id="84-下载当前轮次的产物并校验">8.4 下载当前轮次的产物并校验</h3>
+<p>仅在 <code>result.json</code> 的状态为 <code>completed</code> 后执行：</p>
+<pre><code class="language-bash">curl --fail-with-body --silent --show-error \
+  &quot;$session_url/artifacts?limit=100&amp;order=desc&quot; -o artifacts.json
+artifact_id=$(jq -er --arg turn &quot;$turn_id&quot; \
+  &#39;.data[] | select(.turn_id == $turn and .path == &quot;outputs/summary.json&quot;) | .id&#39; \
+  artifacts.json)
+curl --fail-with-body --silent --show-error \
+  &quot;$session_url/artifacts/$artifact_id/content&quot; -o summary.json
+jq -e &#39;.total == 38 and .days == 3&#39; summary.json
+</code></pre>
+<p>最后一条输出 <code>true</code> 且退出码为 <code>0</code>，表示本例的业务数值匹配。后续轮次重复提交任务、查询和下载即可，继续使用 <code>session_url</code>，但更换 <code>Idempotency-Key</code> 并保存新 <code>turn_id</code>。</p>
+<p>这些接口只采用部分 OpenAI Agents API 的资源和路由风格，未实现完整官方兼容。当前不提供 SSE、webhook 或运行中引导（steering）；同一会话的活动轮次未结束时追加消息返回 <code>409</code>。完整字段见<a href="https://github.com/Alibaba-Agent-Sandbox/awesome-examples/blob/main/shared/API.md">本例 HTTP API</a>。</p>
+<h2 id="9-常见问题与检查位置">9. 常见问题与检查位置</h2>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>先检查什么</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sandbox 模板没有变成就绪</td>
+<td>镜像地址、AMD64 架构、拉取权限、二代兼容性、worker 服务是否已启用</td>
+<td>在模板详情查看构建状态和错误；修复后等到就绪再配置函数</td>
+</tr>
+<tr>
+<td><code>/ui/config</code> 为 404</td>
+<td><code>AGENTS_API_UI_ENABLED</code> 是否为 <code>true</code>，是否已点击部署保存</td>
+<td>核对实际函数和访问地址，再重新请求</td>
+</tr>
+<tr>
+<td>函数启动失败或访问 502</td>
+<td>是否填了 Serving 镜像，监听端口是否为 8080，命令路径是否匹配镜像</td>
+<td>查看 FC 函数日志；先让 <code>/ui/config</code> 正常返回</td>
+</tr>
+<tr>
+<td>域名申请为 404</td>
+<td><code>AGENTS_API_DOMAIN_ENABLED</code> 是否为 <code>true</code></td>
+<td>保存配置后再显式调用</td>
+</tr>
+<tr>
+<td>域名申请失败</td>
+<td><code>EXAMPLE_NAME</code>、<code>SANDBOX_REGION</code>、函数角色及其 FC 权限</td>
+<td>核对当前函数身份和第 4 节权限；记录响应 Request ID</td>
+</tr>
+<tr>
+<td><code>domain_binding_conflict</code></td>
+<td>同名域名是否已有不同函数、版本或路径绑定</td>
+<td>在 FC 域名管理核对；接口不会覆盖已有不同绑定</td>
+</tr>
+<tr>
+<td><code>domain_binding_pending</code></td>
+<td>域名可能已签发，但绑定未完成</td>
+<td>按返回的 <code>domain_name</code> 在 FC 查询实际绑定后再处理</td>
+</tr>
+<tr>
+<td><code>domain_helper_cleanup_pending</code></td>
+<td>返回的 <code>helper_service</code>、<code>helper_function</code> 与待清理项</td>
+<td>在 FC 删除本次验证函数及其触发器；保留其他应用共用的验证服务</td>
+</tr>
+<tr>
+<td>页面能打开，但创建会话失败</td>
+<td>Team ID、Team Key、模板名称是否匹配，模板是否就绪，函数角色是否有 <code>sandbox:ListTemplates</code></td>
+<td>在 HTTP 抽屉查看创建响应；按返回信息核对 Sandbox 控制台</td>
+</tr>
+<tr>
+<td>Qoder 轮次失败</td>
+<td>PAT 是否有效、模型 ID 是否可用，是否误配了 Service Account Key，Sandbox 是否能出网</td>
+<td>核对 Qoder 账号配置；查看 Turn 的 <code>error</code>，不要把 PAT 放入提示词排查</td>
+</tr>
+<tr>
+<td>显示 <code>in_progress</code></td>
+<td>最近查询时间是否更新，HTTP 抽屉是否有失败请求，工具事件是否变化</td>
+<td>页面会重试临时读取失败；可点击刷新，或按 Session ID 和 Turn ID 直接查询</td>
+</tr>
+<tr>
+<td>轮次 <code>failed</code>，错误为 <code>agent_timeout</code></td>
+<td>单轮是否超过 180 秒</td>
+<td>缩小任务、减少文件和输出；浏览器继续等待不会延长服务端期限</td>
+</tr>
+<tr>
+<td>已完成但没有目标文件</td>
+<td>「保存产物」与提示词文件名是否一致，Agent 是否实际生成普通文件</td>
+<td>下载并核对产物列表；缺少指定产物可导致 <code>expected_artifact_missing</code></td>
+</tr>
+<tr>
+<td>会话查询为 404</td>
+<td>是否已释放、到期，是否使用了另一部署的 Session ID</td>
+<td>记录无法继续读取的事实；创建新会话，旧实例内容不自动恢复</td>
+</tr>
+<tr>
+<td>HTTP 抽屉看不到某些历史请求</td>
+<td>是否刷新了页面，是否超过最近 500 条</td>
+<td>记录仅保存在页面内存；业务列表较多时用 API 分页</td>
+</tr>
+</tbody></table></div>
+<p>体验限制：每会话最多 32 轮；单轮最长 180 秒；输入文件单个最多 1 MiB、最多 16 个；每轮最多指定 8 个输出文件，单文件最多 1 MiB、当轮合计最多 4 MiB。实例创建时寿命为 600 秒，持续查询会续期；关闭页面后不会立即释放实例。</p>
+<h2 id="10-保存结果和释放资源">10. 保存结果和释放资源</h2>
+<p>只结束当前体验、以后还要继续使用页面时：</p>
+<ol>
+<li>下载需要保留的回复和文件，记录必要的业务结果。</li>
+<li>网页切换到每个仍保留的会话，点击「释放」，在弹窗点击「确认执行」；新建对话不会自动释放旧会话。</li>
+<li>cURL 创建的会话执行下面的删除请求，检查返回 <code>deleted:true</code>。在 Sandbox 控制台按 <code>session.json</code> 中的 <code>environment.id</code> 核对实例已终止或不再存在。</li>
+</ol>
+<pre><code class="language-bash">curl --fail-with-body --silent --show-error -X DELETE &quot;$session_url&quot;
+</code></pre>
+<p>如果只是暂时关闭网页体验，在 FC 把 <code>AGENTS_API_UI_ENABLED</code> 和 <code>AGENTS_API_DOMAIN_ENABLED</code> 改为 <code>false</code> 并部署。前者关闭 UI，后者关闭新的域名申请，<strong>普通业务 API 及已有域名绑定仍然存在</strong>。</p>
+<p>完全停用本部署时，在确认会话结果已保存后，依次在控制台删除本例的域名绑定、FC 函数及触发器、你创建的 Sandbox 模板；自有镜像不再需要时再按仓库归属清理。不要删除共用 Team、已有 Team Key、其他应用使用的角色或共享镜像。删除超时或报错时先按实际资源 ID 查询，不能仅凭请求失败就认定资源已释放。</p>
+</main></body></html>

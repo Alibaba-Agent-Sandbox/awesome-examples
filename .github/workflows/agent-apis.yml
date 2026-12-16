@@ -30,6 +30,7 @@ jobs:
           python -m unittest discover -s tests -v
           python scripts/check_docs.py
           python scripts/build_ui_reference.py --check
+          node scripts/build_ui_guides.cjs --check
           npm run check:ui-vendor
           npm run test:ui
       - name: Verify six FC recipes and build shared payload with placeholder credentials
@@ -73,7 +74,23 @@ jobs:
                   time.sleep(1)
           for path in ("/ui", "/ui/app.js", "/ui/vendor/marked.js", "/ui/vendor/purify.js"):
               assert urllib.request.urlopen("http://127.0.0.1:8080"+path).status == 200
+          for name in ("TRY-IMAGES", "BEST-PRACTICES", "QUICKSTART"):
+              response=urllib.request.urlopen("http://127.0.0.1:8080/ui/guides/"+name+".pdf")
+              assert response.headers["Content-Type"] == "application/pdf"
+              assert response.read().startswith(b"%PDF-")
           '
+      - name: Export verified Serving image
+        run: |
+          docker image inspect agents-serving --format '{{.Id}}' > serving-image-id.txt
+          docker save agents-serving | gzip -1 > serving-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serving-image
+          path: |
+            serving-image.tar.gz
+            serving-image-id.txt
+          compression-level: 0
+          retention-days: 3
   images:
     runs-on: ubuntu-22.04
     strategy:

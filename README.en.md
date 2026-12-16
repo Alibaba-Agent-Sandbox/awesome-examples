@@ -20,3 +20,5 @@ Clone this repository, select an example and follow its guide. The shared client
 Deploy a template and Serving function, then enable the built-in documentation and online testing UI with `AGENTS_API_UI_ENABLED=true`. See [UI and temporary domains](shared/PLAYGROUND.en.md).
 
 With prepared Sandbox and Serving images, follow the [illustrated console guide (Chinese)](shared/TRY-IMAGES.md) for field-by-field configuration, permissions, domain issuance, two-turn tasks and downloads.
+
+Read [when to use Agents API](shared/BEST-PRACTICES.md) or the [steps-only quickstart](shared/QUICKSTART.md), both in Chinese. The built-in Guide includes the full article, three PDF downloads and an offline bundle with Markdown, HTML and images.

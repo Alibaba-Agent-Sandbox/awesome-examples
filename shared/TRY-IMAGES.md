@@ -38,7 +38,7 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-previ
 **Serving 镜像：**
 
 ```text
-registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-4f8cec5
+registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
 ```
 
 这两个地址当前位于私有仓库，拉取仍需仓库授权。Sandbox 创建页需要填写镜像提供者给出的拉取用户名和密码；FC 侧也必须具备该仓库的拉取权限。当前步骤适用于已有拉取授权的账号，仅填写地址不会获得私有仓库权限。
@@ -94,6 +94,10 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-servi
 ### 2.4 获取 Qoder PAT 和模型 ID
 
 打开 [Qoder Account → Integrations](https://qoder.com/account/integrations)，登录你自己的 Qoder 账号，创建 PAT，选择本次调用所需权限和有效期，并立即复制生成的完整值。关闭创建页面后不能再次查看该值。将它填入本例的 `QODER_PAT`，不要填 Qoder 登录密码或 Sandbox API Key。[Qoder PAT 说明](https://docs.qoder.com/cli/sdk/authentication)
+
+中文页面入口是 **「服务集成 → 个人访问令牌 → 创建个人访问令牌」**，如下图。图中的名称仅为示例；点击创建按钮后复制新生成的令牌值，不是复制列表里的名称。
+
+![Qoder 获取 PAT：服务集成页面右侧的「创建个人访问令牌」](images/experience/qoder-pat.webp)
 
 本文使用基础（Standard）模型：
 
@@ -536,7 +540,7 @@ day,units
 | 右上角「HTTP 请求」 | 拉出抽屉，点击某条请求，查看方法、URL 路径、时间、耗时、请求参数、响应内容和 Request ID；右上角 × 关闭 |
 | 「API 文档」 | 选择接口，查看必填字段、嵌套 JSON、成功与错误返回；修改参数后对当前部署实际调用，也可复制 cURL |
 | 「↓ OpenAPI」 | 下载当前部署的接口定义，供自己的应用集成 |
-| 「最佳实践」 | 查看数据分析、文件整理、代码生成与验证场景；示例仅准备草稿，点击发送才执行 |
+| 「最佳实践」 | 阅读适用场景、本地与服务化区别、harness 取舍和真实案例；下载完整指南、深入实践及纯步骤简版 PDF，或离线文档包；示例仅准备草稿，点击发送才执行 |
 | 会话下拉框 | 切换当前页面已创建或连接的会话，保留各自未发送草稿 |
 | 「连接会话」 | 输入完整 Session ID，重新读取仍有效的会话 |
 | 「新对话」 | 打开新草稿；发送时创建新的独立 Sandbox，不会释放旧会话 |

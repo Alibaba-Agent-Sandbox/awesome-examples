@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
-const {mkdirSync} = require('node:fs');
+const {mkdirSync, readFileSync} = require('node:fs');
 const {chromium} = require('playwright');
 
 (async () => {
@@ -69,6 +69,26 @@ const {chromium} = require('playwright');
     const beforeDraft = writes.length;
     await page.locator('#nav-guide').click();
     assert(await page.locator('#guide-title').isVisible());
+    for (const name of ['TRY-IMAGES', 'BEST-PRACTICES', 'QUICKSTART']) {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator(`a[download][href="/ui/guides/${name}.pdf"]`).click()]);
+      const bytes = readFileSync(await download.path());
+      assert(bytes.subarray(0, 5).equals(Buffer.from('%PDF-')));
+      assert.deepEqual(bytes, readFileSync(`shared/serving/ui/guides/${name}.pdf`));
+    }
+    const [bundle] = await Promise.all([page.waitForEvent('download'), page.locator('a[download][href$="agents-api-guides.zip"]').click()]);
+    assert.deepEqual(readFileSync(await bundle.path()), readFileSync('shared/serving/ui/guides/agents-api-guides.zip'));
+    const [reading] = await Promise.all([page.waitForEvent('popup'), page.locator('a[href="/ui/guides/TRY-IMAGES.html"]').first().click()]);
+    await reading.waitForLoadState();
+    await reading.locator('img[src$="qoder-pat.webp"]').scrollIntoViewIfNeeded();
+    assert(await reading.locator('img[src$="qoder-pat.webp"]').evaluate(img => img.complete && img.naturalWidth > 0));
+    assert.equal((await reading.request.get(base + '/ui/guides/guide.css')).status(), 200);
+    await reading.close();
+    assert.equal(writes.length, beforeDraft, 'reading/downloading guides must not create cloud resources');
+    await page.locator('.guide-toc a').nth(1).click();
+    const headingBox = await page.locator('.guide-article h2').nth(1).boundingBox();
+    const guideBox = await page.locator('.guide-scroll').boundingBox();
+    assert(headingBox.y >= guideBox.y && headingBox.y < guideBox.y + guideBox.height, 'guide contents navigate within the reading pane');
+    await page.locator('.guide-scroll').evaluate(el => el.scrollTop = 0);
     if (shots) await page.screenshot({path: shots + '/guide.png'});
     await page.locator('[data-example="brief"]').click();
     assert.equal(await page.locator('#session-select').inputValue(), '');
@@ -79,6 +99,7 @@ const {chromium} = require('playwright');
     await page.locator('#nav-guide').click();
     assert(await page.locator('[data-example="sales"]').isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.locator('.guide-scroll').evaluate(el => el.scrollTop = 0);
     if (shots) await page.screenshot({path: shots + '/mobile-guide.png'});
     await page.locator('#guide-reference').click();
     assert(await page.locator('#docs-title').isVisible());

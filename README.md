@@ -25,3 +25,5 @@ cd awesome-examples
 部署模板和 Serving 函数后，用 `AGENTS_API_UI_ENABLED=true` 打开内置文档与在线测试页面。见[在线体验与临时域名](shared/PLAYGROUND.md)。
 
 已有 Sandbox 和 Serving 两个镜像时，直接按[配图体验指南](shared/TRY-IMAGES.md)在控制台部署。文档逐项说明参数、权限、域名申请、两轮任务及结果下载。
+
+[什么时候适合 Agents API：深入实践](shared/BEST-PRACTICES.md) · [纯步骤部署简版](shared/QUICKSTART.md)。内置「最佳实践」可以阅读全文，下载三篇 PDF 或带配图的离线文档包。

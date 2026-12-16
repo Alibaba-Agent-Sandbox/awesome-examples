@@ -1,0 +1,111 @@
+/* Package authored guides for the same-origin UI and offline reading. */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const {spawnSync} = require('node:child_process');
+const {pathToFileURL} = require('node:url');
+const {marked} = require('../shared/serving/ui/vendor/marked.js');
+const root = path.resolve(__dirname, '..');
+const output = path.join(root, 'shared/serving/ui/guides');
+const check = process.argv.includes('--check');
+const guides = ['TRY-IMAGES', 'BEST-PRACTICES', 'QUICKSTART'];
+const escape = value => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const inputs = {}, files = new Map(), titles = new Map();
+function source(name) {
+  const bytes = fs.readFileSync(path.join(root, name));
+  inputs[name] = hash(bytes);
+  return bytes;
+}
+function render(markdown, prefix = '') {
+  const headings = [], renderer = new marked.Renderer();
+  renderer.heading = function(token) {
+    const id = token.text.toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, '').replaceAll(' ', '-');
+    if (token.depth === 2) headings.push({id, text: token.text});
+    return `<h${token.depth} id="${id}">${this.parser.parseInline(token.tokens)}</h${token.depth}>\n`;
+  };
+  let body = marked.parse(markdown, {gfm: true, renderer});
+  body = body.replace(/href="(TRY-IMAGES|BEST-PRACTICES|QUICKSTART)\.md/g, `href="${prefix}$1.html`)
+    .replace(/src="images\//g, `src="${prefix}images/`);
+  if (prefix) body = body.replace(/<a href=/g, '<a target="_blank" rel="noopener noreferrer" href=');
+  body = body.replace(/<table>/g, '<div class="guide-table"><table>').replace(/<\/table>/g, '</table></div>');
+  return {body, headings};
+}
+files.set('guide.css', source('scripts/guide.css'));
+source('scripts/build_ui_guides.cjs');
+for (const name of guides) {
+  const bytes = source(`shared/${name}.md`), markdown = bytes.toString('utf8');
+  files.set(`${name}.md`, bytes);
+  const title = markdown.split('\n')[0].replace(/^# /, '');
+  titles.set(name, title);
+  const {body, headings} = render(markdown);
+  const toc = name === 'QUICKSTART' ? '' : `<nav class="contents" aria-label="目录"><h2>目录</h2>${headings.map(h => `<a href="#${h.id}">${escape(h.text)}</a>`).join('\n')}</nav>`;
+  const content = body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '');
+  const start = content.indexOf('<h2'), intro = content.slice(0, start), chapters = content.slice(start);
+  const style = name === 'QUICKSTART' ? 'quickstart' : name === 'TRY-IMAGES' ? 'long-guide full-guide' : 'long-guide';
+  const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="stylesheet" href="guide.css"></head><body class="${style}"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>${escape(title)}</h1>${intro}</header>${toc}<main>${chapters}</main></body></html>\n`;
+  files.set(`${name}.html`, Buffer.from(html));
+  for (const match of markdown.matchAll(/!\[[^\]]*\]\((images\/[^)]+)\)/g)) files.set(match[1], source(`shared/${match[1]}`));
+}
+const article = render(files.get('BEST-PRACTICES.md').toString('utf8'), '/ui/guides/');
+const toc = `<nav class="guide-toc" aria-label="最佳实践目录">${article.headings.map(h => `<a href="#${h.id}">${escape(h.text)}</a>`).join('')}</nav>`;
+const block = `<!-- BEGIN GENERATED BEST PRACTICES -->\n${toc}<div class="guide-article">${article.body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '')}</div>\n<!-- END GENERATED BEST PRACTICES -->`;
+const indexPath = path.join(root, 'shared/serving/ui/index.html');
+const originalIndex = fs.readFileSync(indexPath, 'utf8');
+const index = originalIndex.replace(/<!-- BEGIN GENERATED BEST PRACTICES -->[\s\S]*?<!-- END GENERATED BEST PRACTICES -->/, block);
+if (!index.includes(block)) throw new Error('Missing guide insertion markers');
+const zip = spawnSync(process.env.PYTHON || 'python3', ['-c', `
+import base64,io,json,sys,zipfile
+out=io.BytesIO()
+with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as archive:
+ for name,data in json.load(sys.stdin):
+  item=zipfile.ZipInfo(name,date_time=(2026,12,16,0,0,0))
+  item.compress_type=zipfile.ZIP_DEFLATED
+  item.external_attr=0o100644<<16
+  archive.writestr(item,base64.b64decode(data))
+sys.stdout.buffer.write(out.getvalue())
+`], {input: JSON.stringify([...files].map(([name, bytes]) => [name, bytes.toString('base64')])), maxBuffer: 20 * 1024 * 1024});
+if (zip.status !== 0) throw new Error(zip.stderr.toString());
+files.set('agents-api-guides.zip', zip.stdout);
+async function main() {
+  if (check) {
+    if (index !== originalIndex) throw new Error('Embedded best practices are stale');
+    const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json')));
+    if (JSON.stringify(manifest.inputs) !== JSON.stringify(inputs)) throw new Error('Guide inputs changed: run node scripts/build_ui_guides.cjs');
+    for (const [name, bytes] of files) if (!fs.readFileSync(path.join(output, name)).equals(bytes)) throw new Error(`Stale guide asset: ${name}`);
+    const expected = [...files.keys(), ...guides.map(name => `${name}.pdf`)].sort();
+    if (JSON.stringify(Object.keys(manifest.files).sort()) !== JSON.stringify(expected)) throw new Error('Unexpected guide manifest entries');
+    for (const [name, digest] of Object.entries(manifest.files)) {
+      const bytes = fs.readFileSync(path.join(output, name));
+      if (hash(bytes) !== digest) throw new Error(`Guide hash mismatch: ${name}`);
+      if (name.endsWith('.pdf') && !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Error(`Invalid PDF: ${name}`);
+    }
+    console.log('Guide source, embedded article, offline assets, archive and PDF hashes PASS');
+    return;
+  }
+  fs.mkdirSync(output, {recursive: true});
+  for (const [name, bytes] of files) {
+    fs.mkdirSync(path.dirname(path.join(output, name)), {recursive: true});
+    fs.writeFileSync(path.join(output, name), bytes);
+  }
+  const {chromium} = require('playwright');
+  const browser = await chromium.launch({headless: true, args: ['--disable-dev-shm-usage'], ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {})});
+  try {
+    for (const [name, title] of titles) {
+      const page = await browser.newPage();
+      await page.route('https://**/*', route => route.abort());
+      await page.goto(pathToFileURL(path.join(output, `${name}.html`)).href);
+      await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode())); });
+      const bytes = await page.pdf({format: 'A4', printBackground: true, preferCSSPageSize: true,
+        displayHeaderFooter: true, tagged: true, outline: true, headerTemplate: '<span></span>',
+        footerTemplate: `<div style="font-family:sans-serif;font-size:8px;color:#63748a;width:100%;margin:0 17mm;display:flex;justify-content:space-between"><span>${escape(title)}</span><span class="pageNumber"></span></div>`});
+      files.set(`${name}.pdf`, bytes);
+      fs.writeFileSync(path.join(output, `${name}.pdf`), bytes);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+  fs.writeFileSync(indexPath, index);
+  fs.writeFileSync(path.join(output, 'manifest.json'), JSON.stringify({inputs, files: Object.fromEntries([...files].map(([name, bytes]) => [name, hash(bytes)]))}, null, 2) + '\n');
+  console.log(`Packaged ${guides.length} guides, ${files.size} assets and the embedded article`);
+}
+main().catch(error => {console.error(error); process.exitCode = 1;});

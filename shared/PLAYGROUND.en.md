@@ -19,7 +19,7 @@ Open `/ui` (or `/`) on Serving and start using it immediately. The page loads de
 - Send a task directly: the playground creates a Sandbox, uploads staged files and starts execution. Later messages reuse that session. The sample prepares a CSV and a task producing JSON, a report and a chart; press Send to start. You can inspect progress, cancel work, download artifacts and release sessions.
 - The reference shows each operation's parameters, nested input and response schemas, allows real requests, and copies ready-to-run cURL. The downloadable OpenAPI follows the repository contract.
 
-- Best practices (「最佳实践」) covers data analysis, document processing and code verification, with staged sample tasks/files and integration steps.
+- Best practices (「最佳实践」) includes the full Chinese article on suitability, local versus service usage, harness reuse and verifiable real cases, plus staged sample tasks. It offers the deployment guide, detailed article and steps-only guide as PDFs, and an offline Markdown/HTML/image bundle. All documents ship with Serving; reading or downloading them creates no Sandbox.
 
 New conversation (「新对话」) opens a blank draft; its billable Sandbox starts only when you send the first message. Files are staged in page memory until send and can be removed beforehand. Each file is limited to 1 MiB, with up to 16 input files per session. Once creation succeeds, an upload or submission failure retains the session and unsent content for inspection or a later explicit attempt.
 

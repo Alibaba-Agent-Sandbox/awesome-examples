@@ -260,6 +260,24 @@ dialog input { width: 100%; font-size: 12px; }
 .message-label { letter-spacing: .6px; font-size: 10px; font-weight: 550; margin-bottom: 8px; }
 .page-kicker { color: var(--muted); font-size: 12px; }
 .guide-scroll { overflow: auto; padding: 30px clamp(20px, 4vw, 60px); }
+.guide-downloads { margin: 26px 0; border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px 16px; }
+.guide-download { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.guide-download > div { flex: 1; min-width: 160px; }
+.guide-download strong { font-size: 14px; }
+.guide-download p { font-size: 12px; margin: 4px 0 0; }
+.guide-bundle { display: inline-block; margin-top: 14px; color: var(--accent); font-size: 12px; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 18px 0 26px; }
+.guide-toc a { font-size: 12px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.guide-article { font-size: 14px; line-height: 1.95; overflow-wrap: anywhere; }
+.guide-article h2 { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); font-size: 21px; scroll-margin-top: 20px; }
+.guide-article h3 { margin: 22px 0 12px; font-size: 16px; }
+.guide-article p { color: #51665d; margin-bottom: 16px; }
+.guide-article a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.guide-article img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin: 22px auto; }
+.guide-table { max-width: 100%; overflow-x: auto; margin: 18px 0; }
+.guide-table table { border-collapse: collapse; width: 100%; min-width: 600px; table-layout: fixed; font-size: 12px; line-height: 1.8; }
+.guide-table th, .guide-table td { border: 1px solid var(--line); padding: 12px 14px; text-align: left; vertical-align: top; }
+.guide-table th { background: var(--soft); }
 .guide-intro { max-width: 700px; }
 .eyebrow { color: var(--accent); font-size: 10px; font-weight: 650; letter-spacing: 2px; }
 .guide-intro h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.45; margin: 12px 0 16px; letter-spacing: -.6px; }
