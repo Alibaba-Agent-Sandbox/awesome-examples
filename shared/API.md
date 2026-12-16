@@ -15,7 +15,7 @@
 
 官方由 OpenAI 运行 Agent harness，可连接自托管执行环境；这与本例的运行方式不同。见[官方架构](https://developers.openai.com/api/docs/guides/agents-api/architecture)和[会话语义](https://developers.openai.com/api/docs/guides/agents-api/sessions)。
 
-Serving handler 的成功和错误响应均包含 `X-Request-ID`；FC 中使用当前调用的请求 ID，本机运行时生成独立 ID。FC 入口还可能返回 `X-Fc-Request-Id`。这些是请求标识，不是模型供应商的请求 ID。可在 UI 的「HTTP 请求」抽屉查看。
+Serving handler 的成功和错误响应均包含 `X-Request-ID`；FC 内置 Python handler 使用当前调用的请求 ID，HTTP 容器和本机服务生成独立 ID。FC 入口还可能返回 `X-Fc-Request-Id`。这些是请求标识，不是模型供应商的请求 ID。可在 UI 的「HTTP 请求」抽屉查看。
 
 ## 最短调用
 

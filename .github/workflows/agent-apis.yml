@@ -30,6 +30,7 @@ jobs:
           python -m unittest discover -s tests -v
           python scripts/check_docs.py
           python scripts/build_ui_reference.py --check
+          npm run check:ui-vendor
           npm run test:ui
       - name: Verify six FC recipes and build shared payload with placeholder credentials
         env:
@@ -49,6 +50,30 @@ jobs:
           for demo in *-agents-apis; do (cd "$demo" && s verify); done
           (cd codex-agents-apis && s build)
           test -d shared/serving/python/agent_sandbox_sdk
+  serving-image:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the HTTP Serving image
+        run: docker build -f shared/serving/Dockerfile -t agents-serving .
+      - name: Verify default entrypoint and packaged UI without cloud access
+        run: |
+          docker run --detach --name serving --network none \
+            -e AGENTS_API_UI_ENABLED=true -e AGENT_ID=qoder -e MODEL_NAME=fixture agents-serving
+          trap 'docker logs serving; docker rm -f serving' EXIT
+          docker exec serving python -c '
+          import json,time,urllib.request
+          for attempt in range(20):
+              try:
+                  result=urllib.request.urlopen("http://127.0.0.1:8080/ui/config", timeout=2)
+                  assert json.load(result) == {"agent":"qoder","model":"fixture"}
+                  break
+              except OSError:
+                  if attempt == 19: raise
+                  time.sleep(1)
+          for path in ("/ui", "/ui/app.js", "/ui/vendor/marked.js", "/ui/vendor/purify.js"):
+              assert urllib.request.urlopen("http://127.0.0.1:8080"+path).status == 200
+          '
   images:
     runs-on: ubuntu-22.04
     strategy:

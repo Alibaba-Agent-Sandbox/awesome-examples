@@ -41,6 +41,31 @@ async def model(agent, workspace, home, request, previous, remember, progress):
         (workspace / "outputs" / name).write_bytes(b"browser-result\x00\xff")
     (workspace / "result.md").write_text("fixture result")
     progress("tool", "fixture_write", "completed")
+    if request["text"] == "Markdown reply":
+        return """## 分析结果
+
+**总计：38**，请核对下面的表格。
+
+| 日期 | 数量 |
+| --- | --- |
+| 1 | 12 |
+| 2 | 26 |
+
+- 已执行计算
+- 已检查文件
+
+```python
+print(38)
+```
+
+> 这是测试结果。
+
+[文档](https://example.com/guide) [bad](javascript:alert(1))
+<img src=x onerror="window.injected=true">
+<svg onload="window.injected=true"></svg>
+![external](https://example.com/tracker.png)
+<iframe src="https://example.com"></iframe>
+""", {"input_tokens": 3}
     text = 'visible result after hidden task' if request["text"] == "complete while hidden" else 'local fixture result'
     return '<img src=x onerror="window.injected=true"> ' + text, {"input_tokens": 3}
 

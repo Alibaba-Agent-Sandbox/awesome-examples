@@ -23,3 +23,5 @@ cd awesome-examples
 [业务 HTTP API](shared/API.md) · [部署、定制和清理](shared/DEPLOY.md) · [完整 Python 客户端](shared/example.py) · [贡献与验证](CONTRIBUTING.md) · [反馈](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues)
 
 部署模板和 Serving 函数后，用 `AGENTS_API_UI_ENABLED=true` 打开内置文档与在线测试页面。见[在线体验与临时域名](shared/PLAYGROUND.md)。
+
+已有 Sandbox 和 Serving 两个镜像时，直接按[配图体验指南](shared/TRY-IMAGES.md)在控制台部署。文档逐项说明参数、权限、域名申请、两轮任务及结果下载。

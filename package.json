@@ -1,6 +1,13 @@
 {
   "name": "agent-api-examples-tests",
   "private": true,
-  "scripts": {"test:ui": "node tests/playground.cjs"},
-  "devDependencies": {"playwright": "1.57.0"}
+  "scripts": {
+    "test:ui": "node tests/playground.cjs && node tests/playground_live.cjs",
+    "check:ui-vendor": "node scripts/build_ui_vendor.cjs --check"
+  },
+  "devDependencies": {
+    "dompurify": "3.5.1",
+    "marked": "18.4.2",
+    "playwright": "1.57.0"
+  }
 }

@@ -1,0 +1,92 @@
+// Observe browser behavior against real local HTTP/worker/storage; no cloud or model access.
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const {mkdirSync} = require('node:fs');
+const {chromium} = require('playwright');
+
+(async () => {
+  const server = spawn(process.env.PYTHON || 'python3', ['tests/playground_server.py'], {stdio: ['ignore', 'pipe', 'inherit']});
+  const exited = once(server, 'exit');
+  const timeout = setTimeout(() => server.kill(), 120000);
+  let browser;
+  try {
+    const [line] = await once(server.stdout, 'data');
+    const base = `http://127.0.0.1:${JSON.parse(line.toString()).port}`;
+    browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {})});
+    const page = await browser.newPage({viewport: {width: 1440, height: 900}});
+    const errors = [], writes = [], outbound = [];
+    let turnReads = 0;
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('request', r => {
+      if (r.method() === 'POST') writes.push(r.url());
+      if (r.method() === 'GET' && r.url().includes('/turns?')) turnReads++;
+      if (!r.url().startsWith(base)) outbound.push(r.url());
+    });
+    await page.goto(base + '/ui');
+    await page.waitForFunction(() => document.querySelector('#connection-label').textContent === '已连接');
+    await page.locator('#prompt').fill('complete while hidden');
+    await page.locator('#send-task').click();
+    await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'IN_PROGRESS');
+    await page.route('**/turns?*', route => route.fulfill({status: 503,
+      contentType: 'application/json', body: JSON.stringify({error: {code: 'temporary_turn_read_failure'}})}), {times: 1});
+    await page.waitForFunction(() => document.querySelector('#messages').textContent.includes('visible result after hidden task'), null, {timeout: 15000});
+    assert.equal(writes.length, 2, 'read recovery must not resubmit a task or create a Sandbox');
+    assert.equal(await page.locator('#progress details').count(), 0);
+    assert(await page.locator('#progress code').first().isVisible(), 'event ID is inline');
+
+    await page.locator('#prompt').fill('wait for cancellation');
+    await page.locator('#send-task').click();
+    await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'IN_PROGRESS');
+    await page.clock.setSystemTime(new Date(Date.now() + 5 * 60 * 1000));
+    const before = turnReads;
+    await new Promise(resolve => setTimeout(resolve, 6500));
+    assert(turnReads >= before + 2, 'polling must continue after four minutes');
+    await page.locator('#cancel-turn').click();
+    await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'CANCELLED');
+
+    let failedArtifactRead = false;
+    await page.route('**/artifacts?*', async route => {
+      if (!failedArtifactRead && (await page.locator('#turn-label').innerText()) === 'COMPLETED') {
+        failedArtifactRead = true;
+        await route.fulfill({status: 503, contentType: 'application/json', body: '{"error":{"code":"temporary_artifact_failure"}}'});
+      } else await route.continue();
+    });
+    await page.locator('#prompt').fill('Markdown reply');
+    await page.locator('#send-task').click();
+    await page.waitForFunction(() => document.querySelector('#messages h2')?.textContent === '分析结果');
+    assert.equal(await page.locator('#messages table tbody tr').count(), 2);
+    assert((await page.locator('#messages pre code').innerText()).includes('print(38)'));
+    assert.equal(await page.locator('#messages a[href^="javascript:"], #messages img, #messages svg, #messages iframe').count(), 0);
+    assert.equal(await page.evaluate(() => window.injected), undefined);
+    assert.equal(await page.locator('#model-name, #origin-label').count(), 0);
+    assert.equal(await page.locator('.conversation > .panel-title').count(), 0, 'no duplicate conversation title');
+    assert((await page.locator('#messages .message').last().innerText()).includes('分析结果'), 'a previous cancelled turn must stay before the later reply');
+    await page.waitForFunction(() => document.querySelector('#progress-summary').textContent.includes('已取得完整结果'));
+    assert(failedArtifactRead, 'terminal result synchronization must recover from an auxiliary read failure');
+    const shots = process.env.UI_SCREENSHOTS;
+    if (shots) { mkdirSync(shots, {recursive: true}); await page.screenshot({path: shots + '/markdown.png'}); }
+    const beforeDraft = writes.length;
+    await page.locator('#nav-guide').click();
+    assert(await page.locator('#guide-title').isVisible());
+    if (shots) await page.screenshot({path: shots + '/guide.png'});
+    await page.locator('[data-example="brief"]').click();
+    assert.equal(await page.locator('#session-select').inputValue(), '');
+    assert((await page.locator('#prompt').inputValue()).includes('inputs/notes.txt'));
+    assert((await page.locator('#files').innerText()).includes('待发送'));
+    assert.equal(writes.length, beforeDraft, 'guide samples only prepare a draft');
+    await page.setViewportSize({width: 390, height: 844});
+    await page.locator('#nav-guide').click();
+    assert(await page.locator('[data-example="sales"]').isVisible());
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    if (shots) await page.screenshot({path: shots + '/mobile-guide.png'});
+    await page.locator('#guide-reference').click();
+    assert(await page.locator('#docs-title').isVisible());
+    assert.deepEqual(errors, []); assert.deepEqual(outbound, []);
+    console.log('Live conversation PASS: transient and terminal auxiliary-read recovery, polling past four minutes, inline events, Markdown and unsafe markup, guide drafts/responsive navigation, no repeated writes. Local fixture only.');
+  } finally {
+    clearTimeout(timeout);
+    if (browser) await browser.close();
+    server.kill(); await exited;
+  }
+})().catch(e => {console.error(e); process.exitCode = 1;});

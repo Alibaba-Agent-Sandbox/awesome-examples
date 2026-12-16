@@ -14,6 +14,7 @@ PATH="$PWD/codex-agents-apis/sandbox/node_modules/.bin:$PATH" python -m unittest
 python scripts/check_docs.py
 python scripts/build_ui_reference.py --check
 npm ci --ignore-scripts
+node scripts/build_ui_vendor.cjs --check
 npx playwright install chromium
 npm run test:ui
 ```
@@ -30,4 +31,6 @@ Pin native dependencies and update lockfiles together. Regenerate Python locks w
 
 Use a scoped issue and branch, Conventional Commits and a pull request explaining the problem, resulting behavior, validation and limitations. Require CI before merging. Add an English decision record under `.agents/notes/` and a dated verification summary under `.agents/evidence/verify/`; preserve earlier records. Keep full run logs outside the repository or in CI. Report failures and missing credentials separately from passes. See [engineering records](.agents/README.md).
 
-The Chromium UI check uses a deterministic local HTTP/worker fixture. It checks access without an application key, session/file/task controls, escaping, downloads, reference requests and mobile layout; it is not real inference. After changing `shared/openapi.yaml`, run `python scripts/build_ui_reference.py` and commit the generated `shared/serving/ui/openapi.json` alongside it. Domain tests exercise the fc3-domain challenge flow without cloud writes; separately verify real DNS, FC routing and proof-function cleanup before claiming a working domain.
+The Chromium UI checks use a deterministic local HTTP/worker fixture. They check access without an application key, session/file/task controls, sanitized Markdown, read-retry recovery, final result synchronization, guide drafts, downloads, reference requests and mobile layout; they are not real inference. After changing `shared/openapi.yaml`, run `python scripts/build_ui_reference.py` and commit the generated `shared/serving/ui/openapi.json` alongside it. The pinned Marked and DOMPurify browser bundles and licenses are copied by `node scripts/build_ui_vendor.cjs`; commit vendor files and lockfile together. The `--check` mode verifies exact bytes against the locked packages. No CDN is required. Domain tests exercise the fc3-domain challenge flow without cloud writes; separately verify real DNS, FC routing and proof-function cleanup before claiming a working domain.
+
+CI also builds `shared/serving/Dockerfile` and checks its default HTTP entrypoint and packaged UI assets without network access. This image serves port 8080 using `serve.py`; the native Python FC recipes continue to use `index.handler`. Container deployment uses the FC role's injected environment credentials and an explicit `ALIBABA_CLOUD_ACCOUNT_ID` for optional domain issuance. Building or running the image locally does not establish a complete FC container deployment.

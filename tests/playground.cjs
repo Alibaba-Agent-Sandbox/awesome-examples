@@ -128,7 +128,7 @@ const assert = require('node:assert/strict');
     assert(!(await page.locator('#files').innerText()).includes('keep.csv'));
     assert(!(await page.locator('#messages').innerText()).includes('fixture_failure'));
     assert.equal(await page.locator('#session-select option').count(), 3);
-    // The worker finishes while polling is paused; resuming must only perform reads.
+    // Background tabs continue querying; returning to the foreground only performs reads.
     await page.locator('#prompt').fill('complete while hidden');
     await page.locator('#send-task').click();
     await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'IN_PROGRESS');
@@ -143,7 +143,6 @@ const assert = require('node:assert/strict');
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     assert(finished, 'the worker completed without a UI refresh');
-    assert.equal(await page.locator('#turn-label').innerText(), 'IN_PROGRESS');
     const writesBeforeVisible = writes.length;
     await page.route('**/v1/agents/sessions/*/files?*', route => route.fulfill({status: 503,
       contentType: 'application/json', body: JSON.stringify({error: {code: 'fixture_refresh_files_failed'}})}), {times: 1});
@@ -152,7 +151,7 @@ const assert = require('node:assert/strict');
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'COMPLETED');
-    await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('fixture_refresh_files_failed'));
+    await page.waitForFunction(() => document.querySelector('#progress-summary').textContent.includes('已取得完整结果'));
     assert((await page.locator('.message.assistant').last().innerText()).includes('visible result after hidden task'));
     assert.equal(writes.length, writesBeforeVisible, 'visibility recovery must not repeat a write');
     assert((await page.locator('#progress-summary').innerText()).includes('Request ID: req_'));
@@ -203,7 +202,7 @@ const assert = require('node:assert/strict');
     assert(await page.locator('#files').isVisible());
     assert((await page.locator('#files').innerText()).includes('sales.csv'));
     await fitsViewport(false);
-    await page.locator('#inspector-toggle').click();
+    await page.locator('#inspector-back').click();
     await page.locator('#send-task').click();
     await page.waitForFunction(() => document.querySelector('#messages').textContent.includes('local fixture result'));
     await fitsViewport();
@@ -235,7 +234,7 @@ const assert = require('node:assert/strict');
     assert(await page.locator('#send-task').isDisabled());
     await page.locator('#refresh-session').click();
     await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'IN_PROGRESS');
-    await page.locator('#inspector-toggle').click();
+    await page.locator('#inspector-back').click();
     await page.locator('#cancel-turn').click();
     await page.waitForFunction(() => document.querySelector('#turn-label').textContent === 'CANCELLED');
     assert.deepEqual(errors, []); assert.deepEqual(outbound, []); assert.deepEqual(authenticated, []);

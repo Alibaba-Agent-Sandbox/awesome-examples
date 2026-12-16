@@ -11,6 +11,8 @@ ASSETS = {
     "/ui": ("index.html", "text/html; charset=utf-8"),
     "/ui/": ("index.html", "text/html; charset=utf-8"),
     "/ui/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/ui/vendor/marked.js": ("vendor/marked.js", "text/javascript; charset=utf-8"),
+    "/ui/vendor/purify.js": ("vendor/purify.js", "text/javascript; charset=utf-8"),
     "/ui/style.css": ("style.css", "text/css; charset=utf-8"),
     "/ui/openapi.json": ("openapi.json", "application/json"),
 }
