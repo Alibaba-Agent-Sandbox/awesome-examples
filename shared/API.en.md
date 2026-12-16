@@ -125,3 +125,7 @@ Errors have the form `{"error":{"code":"error_code","message":"description","typ
 Turn `error.message` may be `agent_timeout`, `native_turn_failed`, `incomplete_native_result`, `native_session_changed`, `worker_restarted`, `expected_artifact_missing`, `artifact_too_large`, `artifact_not_regular_file`, `artifacts_too_large` or `artifact_storage_limit`, among others. Native stderr and sensitive upstream responses are not returned. A worker restart marks unfinished turns failed without replaying them.
 
 A turn has 180 seconds; instances expire after 600 seconds without calls. Reads of an existing session also extend its lifetime. Polling is not resource cleanup. There is no global session list, recovery after expiry, human approval, full SDK compatibility, global quota or automatic write retry. Treat uncertain creation and model side effects according to their actual state. See [deployment and cleanup limits](DEPLOY.en.md#customization-and-cleanup).
+
+## Optional UI and domain route
+
+Enable `AGENTS_API_UI_ENABLED=true` to open `/ui`. `POST /v1/agents/preview-domain` accepts an empty JSON object and requires the application Bearer, `AGENTS_API_DOMAIN_ENABLED=true` and the Serving execution role permissions. It issues and binds a temporary domain for this deployment. It does not create a session. See [setup, response fields and limits](PLAYGROUND.en.md).

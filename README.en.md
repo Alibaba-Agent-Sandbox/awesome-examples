@@ -10,9 +10,11 @@ Deploy a native coding agent behind an HTTP API. Each example contains a pinned 
 | [Claude Code](claude-code-agents-apis/README.en.md) | Anthropic Messages |
 | [Qwen Code CLI](qwen-code-agents-apis/README.en.md) | Chat Completions |
 | [OpenCode](opencode-agents-apis/README.en.md) | Chat Completions |
-| [Qoder](qoder-agents-apis/README.en.md) | Qoder SAT |
+| [Qoder](qoder-agents-apis/README.en.md) | Qoder PAT / SAT |
 | [Google Antigravity](antigravity-agents-apis/README.en.md) | Gemini GenerateContent |
 
-Clone this repository, select an example and follow its guide. The shared client uploads CSV data, updates a report in two native turns, downloads JSON/Markdown/SVG, checks the result, and deletes the session. Each session owns one Sandbox. Long-lived model credentials remain in FC; Sandboxes receive temporary credentials. Qoder uses official SATs; the other examples use a model proxy.
+Clone this repository, select an example and follow its guide. The shared client uploads CSV data, updates a report in two native turns, downloads JSON/Markdown/SVG, checks the result, and deletes the session. Each session owns one Sandbox. Other Agents keep upstream keys in FC and use temporary proxy credentials. Qoder supports a personal PAT passed to the session Sandbox at runtime, or a Service Account with short-lived SATs.
 
 [HTTP API](shared/API.en.md) · [Deployment and cleanup](shared/DEPLOY.en.md) · [Complete client](shared/example.py) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues)
+
+Deploy a template and Serving function, then enable the built-in documentation and online testing UI with `AGENTS_API_UI_ENABLED=true`. See [UI and temporary domains](shared/PLAYGROUND.en.md).

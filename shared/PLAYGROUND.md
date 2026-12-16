@@ -1,0 +1,75 @@
+# 在线体验与临时域名
+
+[English](PLAYGROUND.en.md) · [部署指南](DEPLOY.md) · [完整 HTTP API](API.md)
+
+先部署一个 Sandbox 模板，再部署对应 Agent 的 Serving 函数。Serving 的环境变量保存真实模板 ID、Agent、模型和认证配置；其他 Agent 的模型长期凭据留在 Serving；Qoder PAT 模式会在运行时把个人凭据交给本会话 Sandbox。每个会话仍在独立 Sandbox 中运行，UI 与 API 共用这一个 Serving。
+
+## 打开 UI
+
+在部署终端设置以下环境变量，再按原配方 `s build`、`s deploy`：
+
+```bash
+export AGENTS_API_UI_ENABLED=true
+```
+
+访问 Serving 的 `/ui`（或 `/`）。文档与静态页面无需密钥；点击「连接 API」，输入部署者提供的 `AGENTS_API_KEY` 后才能操作会话。不要输入 Sandbox Team Key、模型 Key 或 Qoder PAT。应用密钥只保留在当前页面内存，刷新后需重新输入。
+
+页面提供两部分：
+
+- **在线体验**：新建或连接会话、上传文件、提交任务、查看工具进度、取消任务、下载产物和释放会话。示例卡片会准备 CSV，要求 Agent 生成 JSON、报告和图表。
+- **API 文档**：查看每个公开操作的参数、嵌套请求与返回结构，编辑 JSON 并实际发送请求，或复制使用环境变量占位的 cURL。下载的 OpenAPI 与仓库合同一致。
+
+一次页面保留一个活动会话。页面最多展示最近 100 条相应记录；更早记录可在 API 文档里用分页参数查询。执行中的轮次自动轮询，任务结束、页面隐藏、网络失败或等待满四分钟后停止；点击刷新可继续查询。轮询会续期实例，关闭页面不会释放它。请记下 Session ID，先下载结果，再释放会话。超时或错误不表示写操作没有生效，页面不会自动重发写入。
+
+普通入口不需要 UI。省略开关或设置 `AGENTS_API_UI_ENABLED=false` 后，页面、静态资源、文档和 UI 配置路由都返回 404，业务 API 保持可用。
+
+## 用 cURL 申请体验域名
+
+设置 `AGENTS_API_DOMAIN_ENABLED=true`，并为 Serving 配置具备下表权限的 FC 执行角色。函数的 `props.role` 填写管理员提供的角色 ARN。接口从 FC 的运行上下文取得临时 RAM 凭据，不接收客户端提交的 AK/SK、账号、地域或函数名。它只为当前 `EXAMPLE_NAME` 和 `SANDBOX_REGION` 申请域名。
+
+```bash
+curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
+  -H "Authorization: Bearer $AGENTS_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data '{}'
+```
+
+`AGENTS_API_URL` 是首次部署后的 FC HTTP 触发器地址。该请求按 `fc3-domain` 的流程获取验证挑战，创建临时验证函数，申请 `*.fc.devsapp.net` 域名，删除验证函数并绑定当前 Serving。返回对象包含 `domain_name`、可打开的 `url`、`protocol`、`https_configured` 和 `validity`。签发接口不返回精确到期时间，因此 `expires_at` 为 `null`。
+
+官方目前规定临时域名仅供测试，有效期为一天。域名过期后可再次调用同一路由申请；它不会自动续期或删除你的 Serving。已有域名绑定到其他函数或路径时，接口返回 `domain_binding_conflict`，不会覆盖。[有效期说明](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain 实现](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
+
+自动域名流程只配置 HTTP，不会签发 TLS 证书。请按返回的 `protocol` 判断；需要通过公网输入应用密钥和测试业务 API 时，应先为域名配置 HTTPS，或使用已有的 HTTPS 应用入口。不要把 `http://` 改写成 `https://` 就当作证书已配置。
+
+临时验证函数清理失败会返回 `domain_helper_cleanup_pending`，并列出待清理的函数。绑定失败返回 `domain_binding_pending` 和域名；先在控制台核对，再显式重试。验证服务 `serverless-devs-check` 可被其他 Serverless Devs 应用共用，不会被本接口删除。
+
+## 域名申请权限
+
+这些权限用于可选的域名申请，不替代原部署指南中的 Sandbox Team Key、模板、函数部署和模型认证。RAM 管理员将策略附加到 Serving 的实际执行角色，信任主体为 `fc.aliyuncs.com`，然后在 FC 中把该角色赋给本函数。不要给浏览器或 Sandbox 传入角色凭据。
+
+| 功能 | RAM Action | 资源范围 |
+| --- | --- | --- |
+| 检查当前 Serving，创建和删除验证函数 | `fc:GetFunction`、`fc:CreateFunction`、`fc:DeleteFunction` | 策略使用 `*`；代码目标固定为本 Serving 与挑战验证函数 |
+| 查询、按需创建验证服务 | `fc:GetService`、`fc:CreateService` | `*`；旧 FC 接口中的 `serverless-devs-check` 服务 |
+| 创建和删除验证函数 HTTP 触发器 | `fc:CreateTrigger`、`fc:DeleteTrigger` | `*`；本次验证函数 |
+| 查询并绑定体验域名 | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | `*`；当前部署对应域名 |
+
+```json
+{"Version":"1","Statement":[{"Effect":"Allow","Action":["fc:GetFunction","fc:CreateFunction","fc:DeleteFunction","fc:GetService","fc:CreateService","fc:CreateTrigger","fc:DeleteTrigger","fc:GetCustomDomain","fc:CreateCustomDomain"],"Resource":"*"}]}
+```
+
+这是一份按操作收窄的策略，仍具有表中列出的账号级资源范围。代码的固定目标不等于 RAM 已按单函数限制权限。已有角色缺少这些授权时，持有应用密钥也不能成功下发域名。
+
+## 本机运行与存储
+
+在准备好部署指南的服务端配置后，也可以在本机运行同一 Serving：
+
+```bash
+pip install -r shared/serving/requirements.txt
+AGENTS_API_UI_ENABLED=true python shared/serving/serve.py --port 8080
+```
+
+打开 `http://127.0.0.1:8080/ui`。本机 Serving 依然调用真实 Sandbox；模型代理地址必须是 Sandbox 可以访问的 HTTPS 地址，不能使用它访问不到的本机环回地址。需要本机申请域名时，另配置官方 RAM 默认凭据链和 `ALIBABA_CLOUD_ACCOUNT_ID`，目标 FC 函数必须已经存在。
+
+当前会话数据库是各 Sandbox 内的 SQLite，文件也保存在该实例内，适合体验测试。实例释放后会话和文件消失。存储扩展方向分为两种：体验模式用 OSS 对象保存会话数据和文件，避免部署数据库；生产模式用 RDS 保存结构化会话数据。OSS 不作为数据库描述。当前这两种后端尚未接入，本例也不要求额外创建数据库。
+
+停用体验时，可关闭两个环境开关；删除资源时先释放会话，再按真实域名在 FC 删除本例绑定，按部署指南删除 Serving 和自己创建的模板。关闭 UI、域名过期和删除 Sandbox 是三个不同操作。

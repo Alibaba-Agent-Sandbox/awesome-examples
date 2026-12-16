@@ -1,4 +1,4 @@
-"""Bounded model gateway. Long-lived credentials never leave this process."""
+"""Bounded model gateway, with an explicit native Qoder PAT configuration."""
 
 import base64
 import hashlib
@@ -49,6 +49,12 @@ def signature(payload):
 
 
 def credentials(session_id):
+    if agent_id() == "qoder" and os.environ.get("QODER_PAT"):
+        if os.environ.get("QODER_SERVICE_ACCOUNT_KEY"):
+            raise ProxyError(503, "ambiguous_qoder_auth_configuration")
+        # Personal-token mode is explicitly selected by the deployer. This is not a SAT.
+        return {"base_url": "", "model_key": os.environ["QODER_PAT"], "qoder_auth": "pat",
+                "credential_expires_at": None, "model": os.environ["MODEL_NAME"]}
     base = https_url(os.environ["MODEL_PROXY_URL"])
     if agent_id() != "qoder":
         https_url(os.environ["MODEL_BASE_URL"])

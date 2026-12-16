@@ -1,9 +1,12 @@
-// Qoder's documented host callback receives short-lived SATs, never the SA key.
-import { query, serviceAccount } from '@qoder-ai/qoder-agent-sdk';
+// PAT mode is explicitly configured by the deployer; SA mode only receives SATs.
+import { query, accessToken, serviceAccount, shutdownDaemon } from '@qoder-ai/qoder-agent-sdk';
 
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const request = JSON.parse(input);
+if (request.qoder_auth && !['pat', 'service_account'].includes(request.qoder_auth)) {
+  throw new Error('Unsupported Qoder authentication mode');
+}
 const session = query({
   prompt: request.text,
   options: {
@@ -11,7 +14,7 @@ const session = query({
     pathToQoderCLIExecutable: '/usr/local/bin/qodercli',
     model: request.model,
     ...(request.previous ? { resume: request.previous } : {}),
-    auth: serviceAccount({
+    auth: request.qoder_auth === 'pat' ? accessToken(request.model_key) : serviceAccount({
       fetchServiceAccountToken: async () => {
         const response = await fetch(request.base_url + '/qoder-token', {
           method: 'POST',
@@ -35,5 +38,10 @@ try {
     process.stdout.write(JSON.stringify(message) + '\n');
   }
 } finally {
-  await session.close();
+  try {
+    await session.close();
+  } finally {
+    // This bridge owns its process-wide runtime. Closing a query alone leaves it alive.
+    await shutdownDaemon();
+  }
 }

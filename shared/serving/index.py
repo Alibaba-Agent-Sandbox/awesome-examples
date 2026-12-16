@@ -15,6 +15,8 @@ import httpx
 from agent_sandbox_sdk import AgentSandbox, CloudApiError
 
 import model_proxy
+import playground
+import preview_domain
 
 
 ROOT = "/v1/agents/sessions"
@@ -236,10 +238,20 @@ def query_string(event):
     return list((event.get("queryParameters") or {}).items())
 
 
-def dispatch(event):
+def dispatch(event, context=None):
     method = event["requestContext"]["http"]["method"]
     path = event["rawPath"]
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    ui_request = path in ("/", "/ui") or path.startswith("/ui/")
+    if ui_request:
+        if not playground.enabled():
+            raise ApiError(404, "not_found")
+        if method != "GET":
+            raise ApiError(405, "method_not_allowed")
+        if path in playground.ASSETS:
+            return playground.asset(path)
+        if path != "/ui/config":
+            raise ApiError(404, "not_found")
     if path.startswith("/model/"):
         if method != "POST":
             raise ApiError(405, "method_not_allowed")
@@ -257,6 +269,16 @@ def dispatch(event):
         raise ApiError(503, "serving_auth_not_configured")
     if not hmac.compare_digest(headers.get("authorization", "").encode(), ("Bearer " + key).encode()):
         raise ApiError(401, "unauthorized")
+    if path == "/ui/config":
+        return reply(200, {"agent": model_proxy.agent_id(), "model": os.environ["MODEL_NAME"]})
+    if path == "/v1/agents/preview-domain":
+        if os.environ.get("AGENTS_API_DOMAIN_ENABLED", "").strip().lower() != "true":
+            raise ApiError(404, "not_found")
+        if method != "POST":
+            raise ApiError(405, "method_not_allowed")
+        if request_json(event) or query_string(event):
+            raise ApiError(400, "expected_empty_domain_request")
+        return reply(200, preview_domain.provision(context))
     query = query_string(event)
     if path == ROOT and method == "POST":
         if query:
@@ -315,8 +337,8 @@ def failure(status, code, **fields):
 
 def handler(event, context):
     try:
-        return dispatch(json.loads(event))
-    except (ApiError, model_proxy.ProxyError) as exc:
+        return dispatch(json.loads(event), context)
+    except (ApiError, model_proxy.ProxyError, preview_domain.DomainError) as exc:
         return failure(exc.status, exc.code, **getattr(exc, "fields", {}))
     except CloudApiError as exc:
         if exc.status_code == 404:
