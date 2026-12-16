@@ -11,6 +11,22 @@ from contract import validate_http
 
 
 class DomainTests(unittest.TestCase):
+    def test_container_uses_fc_account_and_role_credentials(self):
+        from alibabacloud_credentials.client import Client
+        role = SimpleNamespace(access_key_id="role-ak", access_key_secret="role-sk", security_token="role-sts")
+        with patch.dict(os.environ, {"FC_ACCOUNT_ID": "1234567890123456"}, clear=True), \
+                patch.object(Client, "get_credential", return_value=role):
+            self.assertEqual(preview_domain.credentials(None),
+                             ("1234567890123456", "role-ak", "role-sk", "role-sts"))
+            os.environ["ALIBABA_CLOUD_ACCOUNT_ID"] = "9999999999999999"
+            self.assertEqual(preview_domain.credentials(None)[0], "1234567890123456")
+            del os.environ["FC_ACCOUNT_ID"]
+            self.assertEqual(preview_domain.credentials(None)[0], "9999999999999999")
+            del os.environ["ALIBABA_CLOUD_ACCOUNT_ID"]
+            with self.assertRaises(preview_domain.DomainError) as caught:
+                preview_domain.credentials(None)
+            self.assertEqual(caught.exception.code, "domain_account_not_configured")
+
     def setUp(self):
         self.env = patch.dict(os.environ, {"SANDBOX_REGION": "cn-hangzhou",
             "EXAMPLE_NAME": "test-app", "AGENTS_API_DOMAIN_ENABLED": "true"})

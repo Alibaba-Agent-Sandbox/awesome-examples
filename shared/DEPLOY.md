@@ -78,6 +78,9 @@ read -rsp '模型 API Key: ' MODEL_API_KEY; echo
 export SANDBOX_API_KEY MODEL_API_KEY
 ```
 
+Serving 也支持 `SANDBOX_TEMPLATE_NAME`。使用名称时，删除 `SANDBOX_TEMPLATE_ID`，将完整模板名称填入 `SANDBOX_TEMPLATE_NAME`；两者必须且只能配置一项。函数执行角色需有目标 Team 的 `sandbox:ListTemplates` 读取权限（当前策略资源范围 `*`）。Serving 先查找该 Team 内唯一匹配的模板，再创建实例；名称不存在或匹配不唯一时不会创建。现有 Serverless Devs 配方仍传入模板 ID；选择名称方式时需同步替换配方中的环境变量键和值。
+
+
 `MODEL_BASE_URL` 是协议版本路径之前的 API 根地址，不带 `/v1` 或 `/v1beta`；例如 Qwen 兼容服务可用 `https://dashscope.aliyuncs.com/compatible-mode`。模型必须能完成工具回合，仅能返回普通文本不够。每个 Agent 的 README 列出所需协议。
 
 Qoder 设置 `QODER_PAT` 为自己的个人 PAT，或设置 `QODER_SERVICE_ACCOUNT_KEY` 使用组织短期 SAT；两者不能同时配置。无需 `MODEL_BASE_URL`、`MODEL_API_KEY`。`MODEL_NAME` 填账号可用的实际模型 ID。[Qoder 配置和凭据边界](../qoder-agents-apis/README.md#配置-qoder)。

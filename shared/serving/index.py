@@ -187,8 +187,13 @@ def forward(response, *, file=False):
 
 def create_session(meta, initial):
     model_proxy.credentials("preflight")
+    template_id = os.environ.get("SANDBOX_TEMPLATE_ID")
+    template_name = os.environ.get("SANDBOX_TEMPLATE_NAME")
+    if bool(template_id) == bool(template_name):
+        raise ApiError(503, "sandbox_template_not_configured")
+    template = {"template_name": template_name} if template_name else {"template_id": template_id}
     sb = cloud().create(
-        template_id=os.environ["SANDBOX_TEMPLATE_ID"], team_id=os.environ["SANDBOX_TEAM_ID"],
+        **template, team_id=os.environ["SANDBOX_TEAM_ID"],
         timeout=TTL, metadata={"application": os.environ["EXAMPLE_NAME"]},
         network={"allow_public_traffic": False},
     )

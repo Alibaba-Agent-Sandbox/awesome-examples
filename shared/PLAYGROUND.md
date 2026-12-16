@@ -41,6 +41,8 @@ API 文档注明本例与 OpenAI Agents API 的兼容范围；下载的 OpenAPI 
 
 ## 用 cURL 申请体验域名
 
+在 FC 自定义镜像中，账号 ID 自动读取平台提供的 `FC_ACCOUNT_ID`，无需在函数环境变量中手填 `ALIBABA_CLOUD_ACCOUNT_ID`。临时凭据来自函数执行角色。
+
 设置 `AGENTS_API_DOMAIN_ENABLED=true`，并为 Serving 配置具备下表权限的 FC 执行角色。函数的 `props.role` 填写管理员提供的角色 ARN。接口从 FC 的运行上下文取得临时 RAM 凭据，不接收客户端提交的 AK/SK、账号、地域或函数名。它只为当前 `EXAMPLE_NAME` 和 `SANDBOX_REGION` 申请域名。
 
 ```bash

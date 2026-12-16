@@ -39,6 +39,8 @@ Omit the variable or set `AGENTS_API_UI_ENABLED=false` to return 404 for all UI 
 
 ## Request a test domain with cURL
 
+In an FC custom container, the account ID is read from the platform-provided `FC_ACCOUNT_ID`; do not add `ALIBABA_CLOUD_ACCOUNT_ID` to the function environment. Temporary credentials come from the execution role.
+
 Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the permissions below through the function's `props.role`. The route uses temporary RAM credentials from the FC context. It accepts no caller-supplied cloud credentials, account, region or function. Its target is the deployment's `EXAMPLE_NAME` in `SANDBOX_REGION`.
 
 ```bash
