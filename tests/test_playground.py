@@ -2,6 +2,7 @@ import base64
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import unittest
 from unittest.mock import patch
@@ -25,8 +26,28 @@ class PlaygroundTests(unittest.TestCase):
                     self.assertEqual(self.call(path)["statusCode"], 404)
             cloud.assert_not_called()
 
-    def test_public_assets_are_packaged_but_configuration_requires_bearer(self):
-        env = {"AGENTS_API_UI_ENABLED": "true", "AGENTS_API_KEY": "application-secret" * 3,
+    def test_configuration_is_available_without_application_key(self):
+        with patch.dict(os.environ, {"AGENTS_API_UI_ENABLED": "true", "AGENT_ID": "qoder",
+                "MODEL_NAME": "fixture"}, clear=True), patch.object(index, "cloud") as cloud:
+            result = self.call("/ui/config")
+            self.assertEqual(result["statusCode"], 200)
+            self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "fixture"})
+            cloud.assert_not_called()
+
+    def test_request_ids_cover_success_and_errors_without_trusting_client_headers(self):
+        with patch.dict(os.environ, {"AGENTS_API_UI_ENABLED": "true", "AGENT_ID": "qoder",
+                "MODEL_NAME": "fixture"}, clear=True):
+            response = self.call("/ui/config")
+            error = self.call("/ui/missing")
+            self.assertRegex(response["headers"]["X-Request-ID"], r"^req_[0-9a-f]{32}$")
+            self.assertNotEqual(response["headers"]["X-Request-ID"], error["headers"]["X-Request-ID"])
+            event = json.dumps({"rawPath": "/ui/config", "headers": {"X-Request-ID": "client-value"},
+                                "requestContext": {"http": {"method": "GET"}}})
+            result = index.handler(event, SimpleNamespace(request_id="fc-context-request"))
+            self.assertEqual(result["headers"]["X-Request-ID"], "fc-context-request")
+
+    def test_public_assets_and_configuration_never_expose_credentials(self):
+        env = {"AGENTS_API_UI_ENABLED": "true",
                "AGENT_ID": "qoder", "MODEL_NAME": "performance", "QODER_SERVICE_ACCOUNT_KEY": "private-sa",
                "SANDBOX_API_KEY": "private-team", "QODER_PAT": "private-pat"}
         with patch.dict(os.environ, env, clear=True), patch.object(index, "cloud") as cloud:
@@ -35,14 +56,13 @@ class PlaygroundTests(unittest.TestCase):
                 self.assertEqual(result["statusCode"], 200)
                 body = base64.b64decode(result["body"])
                 self.assertIn("frame-ancestors 'none'", result["headers"]["Content-Security-Policy"])
-                for secret in (env["AGENTS_API_KEY"], "private-sa", "private-team", "private-pat"):
+                for secret in ("private-sa", "private-team", "private-pat"):
                     self.assertNotIn(secret.encode(), body)
-            self.assertEqual(self.call("/ui/config")["statusCode"], 401)
-            self.assertEqual(self.call("/ui/config", auth="wrong")["statusCode"], 401)
-            result = self.call("/ui/config", auth=env["AGENTS_API_KEY"])
-            self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "performance"})
+            for auth in (None, "unused-client-placeholder"):
+                result = self.call("/ui/config", auth=auth)
+                self.assertEqual(result["statusCode"], 200)
+                self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "performance"})
             for path in ("/ui/../index.py", "/ui/%2e%2e/index.py", "/ui/missing", "/ui/.env"):
                 self.assertEqual(self.call(path)["statusCode"], 404)
             self.assertEqual(self.call("/ui", "POST")["statusCode"], 405)
-            self.assertEqual(self.call(index.ROOT, "POST")["statusCode"], 401)
             cloud.assert_not_called()

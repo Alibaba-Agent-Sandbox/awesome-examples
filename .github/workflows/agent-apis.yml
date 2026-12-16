@@ -38,7 +38,6 @@ jobs:
           SANDBOX_TEAM_ID: fixture-team
           SANDBOX_TEMPLATE_ID: fixture-template
           SANDBOX_API_KEY: fixture
-          AGENTS_API_KEY: fixture
           AGENTS_API_URL: https://serving.example.invalid
           MODEL_BASE_URL: https://model.example.invalid
           MODEL_API_KEY: fixture

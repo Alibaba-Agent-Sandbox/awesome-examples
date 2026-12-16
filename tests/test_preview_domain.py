@@ -12,24 +12,23 @@ from contract import validate_http
 
 class DomainTests(unittest.TestCase):
     def setUp(self):
-        self.env = patch.dict(os.environ, {"AGENTS_API_KEY": "a" * 40, "SANDBOX_REGION": "cn-hangzhou",
+        self.env = patch.dict(os.environ, {"SANDBOX_REGION": "cn-hangzhou",
             "EXAMPLE_NAME": "test-app", "AGENTS_API_DOMAIN_ENABLED": "true"})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.call = test_playground.PlaygroundTests().call
 
-    def test_route_auth_toggle_and_fixed_target(self):
+    def test_anonymous_route_toggle_and_fixed_target(self):
         with patch.object(preview_domain, "provision", return_value={"url": "http://example/ui"}) as provision:
-            self.assertEqual(self.call("/v1/agents/preview-domain", "POST")["statusCode"], 401)
             with patch.dict(os.environ, {"AGENTS_API_DOMAIN_ENABLED": "false"}):
-                self.assertEqual(self.call("/v1/agents/preview-domain", "POST", "a" * 40)["statusCode"], 404)
+                self.assertEqual(self.call("/v1/agents/preview-domain", "POST")["statusCode"], 404)
             provision.assert_not_called()
-            self.assertEqual(self.call("/v1/agents/preview-domain", "GET", "a" * 40)["statusCode"], 405)
-            event = {"rawPath": "/v1/agents/preview-domain", "headers": {"authorization": "Bearer " + "a" * 40},
+            self.assertEqual(self.call("/v1/agents/preview-domain", "GET")["statusCode"], 405)
+            event = {"rawPath": "/v1/agents/preview-domain", "headers": {},
                      "requestContext": {"http": {"method": "POST"}}, "body": '{"function":"foreign"}'}
             self.assertEqual(index.handler(json.dumps(event), None)["statusCode"], 400)
             provision.assert_not_called()
-            self.assertEqual(self.call("/v1/agents/preview-domain", "POST", "a" * 40)["statusCode"], 200)
+            self.assertEqual(self.call("/v1/agents/preview-domain", "POST")["statusCode"], 200)
             provision.assert_called_once_with(None)
 
     def test_no_credentials_go_to_issuer_and_cleanup_is_observable(self):
@@ -87,7 +86,7 @@ class DomainTests(unittest.TestCase):
         error = preview_domain.DomainError("domain_helper_cleanup_pending", domain_name="test.example",
             helper_service="serverless-devs-check", helper_function="domain-proof", pending=["function"])
         with patch.object(preview_domain, "provision", side_effect=error):
-            response = self.call("/v1/agents/preview-domain", "POST", "a" * 40)
+            response = self.call("/v1/agents/preview-domain", "POST")
         self.assertEqual(response["statusCode"], 502)
         value = json.loads(response["body"])
         self.assertEqual(value["pending"], ["function"])

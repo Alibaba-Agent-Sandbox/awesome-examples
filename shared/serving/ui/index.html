@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/ui"><span class="brand-icon">a<span>↗</span></span><span>Agent Sandbox <small> / Agents API</small></span></a>
-    <div class="top-actions"><span class="connection"><i id="connection-dot"></i><span id="connection-label">未连接</span></span><button id="auth-open" class="button small">连接 API</button></div>
+    <div class="top-actions"><span class="connection"><i id="connection-dot"></i><span id="connection-label">正在连接…</span></span><button id="http-open" class="button small" aria-haspopup="dialog">HTTP 请求 <span id="request-count" class="count">0</span></button></div>
   </header>
   <div class="layout">
     <aside class="sidebar">
@@ -19,7 +19,7 @@
         <button class="nav-item selected" id="nav-playground" aria-current="page"><span>◈</span> 在线体验 <small>Playground</small></button>
         <button class="nav-item" id="nav-docs"><span>☷</span> API 文档 <small>Reference</small></button>
       </nav>
-      <div class="sidebar-card"><strong id="agent-name">等待连接</strong><span id="model-name">连接后显示 Agent 与模型</span><code id="origin-label"></code></div>
+      <div class="sidebar-card"><strong id="agent-name">正在加载…</strong><span id="model-name"></span><code id="origin-label"></code></div>
     </aside>
     <main>
       <div id="notice" class="notice" role="status" hidden></div>
@@ -37,21 +37,20 @@
           </section>
           <aside class="inspector" id="inspector" aria-label="文件与执行进度">
             <section class="panel"><div class="panel-title"><strong>输入文件</strong><label class="text-button upload-label" for="upload">＋ 上传<input type="file" id="upload" hidden></label></div><div id="files" class="file-list"><p class="empty">上传任务需要的文件<br><small>每个文件不超过 1 MiB</small></p></div></section>
-            <section class="panel"><div class="panel-title"><strong>执行进度</strong><button id="refresh-session" class="text-button" disabled>刷新</button></div><div id="progress" class="progress-list"><p class="empty">任务开始后显示工具执行进度</p></div></section>
+            <section class="panel"><div class="panel-title"><strong>执行进度</strong><button id="refresh-session" class="text-button" disabled>刷新</button></div><div class="progress-scroll"><div id="progress-summary" class="progress-summary"></div><div id="progress" class="progress-list"><p class="empty">任务开始后显示工具执行进度</p></div></div></section>
             <section class="panel"><div class="panel-title"><strong>输出产物</strong><span id="artifact-count" class="count">0</span></div><div id="artifacts" class="file-list"><p class="empty">生成的文件会出现在这里<br><small>点击下载，保留任务成果</small></p></div></section>
           </aside>
         </div>
-        <details class="response-panel"><summary>HTTP 响应 <span id="http-status">等待请求</span></summary><pre id="http-response">响应将在这里显示。</pre></details>
       </section>
       <section id="docs-view" hidden aria-labelledby="docs-title">
         <div class="page-heading"><h1 id="docs-title">API 文档</h1><a href="/ui/openapi.json" download="agents-openapi.json" class="button small">↓ OpenAPI</a></div>
-        <p class="docs-callout">使用应用 Bearer 认证，向当前部署发送真实请求。进度通过轮询查询。</p>
+        <details class="compatibility"><summary>本示例仅部分兼容 OpenAI Agents API</summary><p>沿用部分 Session、Turn、Item 和 Artifact 路由。Agent 在 Sandbox 内运行，使用 <code>agent_sandbox</code> 环境；本页 OpenAPI 描述的是当前部署的实际接口。</p><p>当前使用轮询，未实现官方 SSE、webhook 和运行中输入引导（steering）。活动轮追加消息返回 409；文件上传和轮次进度是本例扩展。官方 SDK 仅部分资源可按类型读取，Session 与提交回执需读取原始 JSON。</p><a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">查看官方架构 ↗</a></details>
         <div class="reference-layout"><nav id="operations" aria-label="API 操作" class="operations panel"></nav><article class="reference panel"><div id="operation-description"></div><form id="api-form"><div id="api-parameters"></div><label for="api-body" id="api-body-label">请求 JSON</label><textarea id="api-body" rows="8" spellcheck="false"></textarea><div class="api-actions"><button type="button" class="button" id="copy-curl">复制 cURL</button><button type="submit" class="button primary" id="api-send" disabled>发送请求 ↗</button></div></form><div class="reference-response"><strong>响应 <span id="api-status"></span></strong><pre id="api-response">尚未发送请求</pre></div></article></div>
       </section>
     </main>
   </div>
+  <dialog id="http-drawer" class="request-drawer" aria-labelledby="requests-title"><header class="drawer-header"><div><h2 id="requests-title">HTTP 请求</h2><p>当前页面最近 500 条请求，刷新页面后清空。</p></div><button class="button small" data-close="http-drawer" aria-label="关闭 HTTP 请求">关闭 ×</button></header><div class="drawer-body"><nav id="request-list" class="request-list" aria-label="已发送的 API 请求"></nav><article id="request-detail" class="request-detail"><p class="empty">选择请求，查看参数和响应。</p></article></div></dialog>
   <template id="empty-conversation"><div class="welcome"><h2>开始一个新任务</h2><p>直接发送消息，或先准备输入文件。</p><button type="button" id="sample-task" class="sample-card"><span><strong>试试：分析销售数据</strong><small>CSV → JSON、报告与图表</small></span><span>↗</span></button></div></template>
-  <dialog id="auth-dialog"><form id="auth-form"><div class="eyebrow accent">CONNECT YOUR API</div><h2>连接当前部署</h2><p>输入部署者提供的 Agents API 应用密钥。<br>密钥仅保留在当前页面内存，刷新页面后需重新输入。</p><label for="api-key">AGENTS_API_KEY</label><input id="api-key" type="password" autocomplete="off" required placeholder="应用密钥，不是模型或 Sandbox Key"><p id="auth-error" class="field-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button" data-close="auth-dialog">取消</button><button class="button primary" type="submit">连接</button></div></form></dialog>
   <dialog id="resume-dialog"><form id="resume-form"><h2>连接已有会话</h2><p>填入当前部署的 Session ID，继续查看或执行任务。</p><label for="resume-id">Session ID</label><input id="resume-id" required autocomplete="off"><div class="dialog-actions"><button type="button" class="button" data-close="resume-dialog">取消</button><button class="button primary" type="submit">连接会话</button></div></form></dialog>
   <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title">确认操作</h2><p id="confirm-message"></p><div class="dialog-actions"><button class="button" value="cancel">取消</button><button class="button danger" value="confirm">确认执行</button></div></form></dialog>
 </body>

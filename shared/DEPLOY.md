@@ -76,7 +76,6 @@ export AGENTS_API_URL='https://configure-after-deploy.invalid'
 read -rsp 'Sandbox Team API Key: ' SANDBOX_API_KEY; echo
 read -rsp '模型 API Key: ' MODEL_API_KEY; echo
 export SANDBOX_API_KEY MODEL_API_KEY
-export AGENTS_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 ```
 
 `MODEL_BASE_URL` 是协议版本路径之前的 API 根地址，不带 `/v1` 或 `/v1beta`；例如 Qwen 兼容服务可用 `https://dashscope.aliyuncs.com/compatible-mode`。模型必须能完成工具回合，仅能返回普通文本不够。每个 Agent 的 README 列出所需协议。
@@ -86,8 +85,7 @@ Qoder 设置 `QODER_PAT` 为自己的个人 PAT，或设置 `QODER_SERVICE_ACCOU
 | 配置 | 来源、用途 |
 | --- | --- |
 | `SANDBOX_REGION/TEAM_ID/TEMPLATE_ID` | 控制台中的真实目标；地域与模板相同 |
-| `SANDBOX_API_KEY` | Team 管理员提供；只留在 FC，管理该 Team 的实例 |
-| `AGENTS_API_KEY` | 上述命令由部署者生成；应用 Bearer，也用于签发临时模型凭据；更新部署时复用 |
+| `SANDBOX_API_KEY` | Team 管理员提供；只留在 FC，管理该 Team 的实例并签发临时模型凭据 |
 | `MODEL_API_KEY` | 模型供应商签发；只留在 FC，不能写入镜像、模板或 Sandbox 环境 |
 | `QODER_PAT` | 仅 Qoder；Account → Integrations 创建，运行时交给本会话 Sandbox 的原生 SDK |
 | `QODER_SERVICE_ACCOUNT_KEY` | 仅 Qoder；组织管理员提供，只留在 FC 交换 SAT |
@@ -98,7 +96,7 @@ FC 环境变量对有函数配置读取权限的身份可见。保护 Serverless
 
 ```bash
 SANDBOX_API_KEY=build-only MODEL_API_KEY=build-only \
-  QODER_PAT= QODER_SERVICE_ACCOUNT_KEY=build-only AGENTS_API_KEY=build-only s build
+  QODER_PAT= QODER_SERVICE_ACCOUNT_KEY=build-only s build
 s deploy
 ```
 
@@ -109,7 +107,9 @@ export AGENTS_API_URL='https://实际函数的公网地址'
 s deploy
 ```
 
-这一步使沙箱内的模型请求能回到可信 Serving。使用模型代理或 SAT 的部署不能用占位地址创建会话；Qoder PAT 模式不需要模型代理回调。FC HTTP 触发器允许匿名到达函数，但函数要求应用 Bearer 或短期模型令牌；Sandbox 8080 入口由实例 traffic token 保护。不要向业务调用方分发 Team Key 或模型 Key。
+这一步使沙箱内的模型请求能回到可信 Serving。使用模型代理或 SAT 的部署不能用占位地址创建会话；Qoder PAT 模式不需要模型代理回调。业务 API 和 UI 可直接访问，无需应用密钥；内部模型代理仍要求短期模型令牌，Sandbox 8080 入口由实例 traffic token 保护。不要向业务调用方分发 Team Key 或模型 Key。
+
+业务入口允许访问者创建计费会话，持有 Session ID 可操作对应会话。按你的体验范围配置入口访问权限。升级此版本后可删除原有的 `AGENTS_API_KEY` 环境变量；正在执行的代理模型任务应先完成，再更新 Serving。
 
 ## 4. 调用与定制
 

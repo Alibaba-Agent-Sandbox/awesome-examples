@@ -9,7 +9,7 @@ from openai import OpenAI
 
 def main():
     with OpenAI(base_url=os.environ["AGENTS_API_URL"].rstrip("/") + "/v1",
-                api_key=os.environ["AGENTS_API_KEY"],
+                api_key="unused",  # Required by this client; Serving does not require a key.
                 max_retries=0, _strict_response_validation=True) as client:
         sessions = client.beta.agents.sessions
         # The deployment has its own environment type. Read this response as JSON.

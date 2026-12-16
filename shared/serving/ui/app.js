@@ -2,8 +2,10 @@
 
 const $ = id => document.getElementById(id);
 const ROOT = '/v1/agents/sessions';
-const state = {key: '', session: '', running: false, busy: false, poll: 0, generation: 0,
-  agent: '', turns: [], spec: null, operation: null, sessions: new Map(), drafts: new Map(), pending: new Map(), inputs: []};
+const state = {session: '', running: false, busy: false, poll: 0, generation: 0,
+  agent: '', turns: [], items: [], latest: null, unavailable: false, lastChecked: 0, pollMessage: '', observation: null,
+  history: [], historyTotal: 0, selectedRequest: null, submissions: new Map(),
+  spec: null, operation: null, sessions: new Map(), drafts: new Map(), pending: new Map(), inputs: []};
 const pretty = value => JSON.stringify(value, null, 2);
 const names = {codex: 'Codex', 'claude-code': 'Claude Code', 'qwen-code': 'Qwen Code',
   opencode: 'OpenCode', qoder: 'Qoder', antigravity: 'Antigravity'};
@@ -20,19 +22,18 @@ function notice(text, error = false) {
   $('notice').hidden = !text;
 }
 function controls() {
-  $('create-session').disabled = !state.key || state.busy;
-  $('resume-open').disabled = !state.key || state.busy;
-  $('session-select').disabled = !state.key || state.busy;
+  $('create-session').disabled = state.busy;
+  $('resume-open').disabled = state.busy;
+  $('session-select').disabled = state.busy;
   $('session-select').value = state.session;
-  $('send-task').disabled = !state.key || state.running || state.busy;
+  $('send-task').disabled = state.running || state.busy || state.unavailable;
   $('delete-session').hidden = !state.session;
   $('delete-session').disabled = state.busy;
   $('refresh-session').disabled = !state.session || state.busy;
-  $('upload').disabled = !state.key || state.running || state.busy;
+  $('upload').disabled = state.running || state.busy;
   $('cancel-turn').hidden = !state.running;
   $('cancel-turn').disabled = state.busy;
-  $('api-send').disabled = !state.key || state.busy;
-  $('auth-open').disabled = !!state.sessions.size || state.busy;
+  $('api-send').disabled = state.busy;
   $('composer-hint').textContent = state.session ? 'Ctrl / ⌘ + Enter 发送' : '首条消息将创建计费 Sandbox';
   document.querySelectorAll('.file-remove').forEach(b => { b.disabled = state.busy || state.running; });
   if ($('sample-task')) $('sample-task').disabled = state.busy || state.running;
@@ -44,14 +45,71 @@ async function action(fn) {
   catch (error) { notice(error.message, true); }
   finally { state.busy = false; controls(); }
 }
+const localTime = value => new Date(value).toLocaleTimeString('zh-CN', {hour12: false});
+function captured(value) {
+  const text = typeof value === 'string' ? value : pretty(value);
+  return text === undefined ? '无' : text.slice(0, 32000) + (text.length > 32000 ? '\n…内容超过 32000 字符，已截断。' : '');
+}
+function requestRows() {
+  $('request-count').textContent = String(state.historyTotal);
+  if (!$('http-drawer').open) return;
+  const list = $('request-list'); list.replaceChildren();
+  if (!state.history.length) list.append(node('p', '还没有 API 请求', 'empty'));
+  for (const record of [...state.history].reverse()) {
+    const row = node('button', undefined, 'request-row' + (state.selectedRequest === record ? ' selected' : ''));
+    row.append(node('small', `${localTime(record.at)} · ${record.status ?? '请求中'} · ${record.duration == null ? '等待响应' : record.duration + ' ms'}`));
+    row.append(node('strong', record.method + ' ' + record.path)); row.title = record.path;
+    row.onclick = () => { state.selectedRequest = record; requestRows(); requestDetail(); };
+    list.append(row);
+  }
+}
+function requestDetail() {
+  const record = state.selectedRequest; if (!record) return;
+  const detail = $('request-detail'); detail.replaceChildren();
+  detail.append(node('h3', record.method + ' ' + record.path));
+  detail.append(node('p', `${new Date(record.at).toLocaleString('zh-CN', {hour12: false})} · ${record.status ?? '请求中'} · ${record.duration == null ? '等待响应' : record.duration + ' ms'}`));
+  for (const [label, value] of [['Request ID', record.requestId], ['FC Request ID', record.fcRequestId]]) {
+    detail.append(node('strong', label), node('code', value || '未返回'));
+  }
+  for (const [label, value] of [['查询参数', record.query], ['请求头', record.requestHeaders],
+    ['请求参数', record.body], ['响应头', record.responseHeaders], ['响应参数', record.response]]) {
+    const section = node('details'); section.open = true;
+    section.append(node('summary', label), node('pre', typeof value === 'string' ? value : captured(value)));
+    detail.append(section);
+  }
+}
+function openRequest(record) {
+  state.selectedRequest = record || state.selectedRequest || state.history.at(-1);
+  if (!$('http-drawer').open) $('http-drawer').showModal();
+  requestRows(); requestDetail();
+}
+function finishRequest(record, response, value) {
+  record.duration = Math.round(performance.now() - record.started);
+  record.status = response ? response.status : '网络错误';
+  record.responseHeaders = {};
+  for (const name of ['content-type', 'x-request-id', 'x-fc-request-id']) {
+    const value = response?.headers.get(name); if (value) record.responseHeaders[name] = value;
+  }
+  record.requestId = response?.headers.get('x-request-id');
+  record.fcRequestId = response?.headers.get('x-fc-request-id');
+  record.response = captured(value instanceof Blob ? {content_type: value.type, size_bytes: value.size} : value);
+  if (record.method === 'POST' && record.path.endsWith('/events') && value?.object === 'agent.session.turn') {
+    state.submissions.set(value.id, record);
+  }
+  requestRows(); if ($('http-drawer').open && state.selectedRequest === record) requestDetail();
+}
 async function request(method, path, body, options = {}) {
   if (!(path === '/ui/config' || path === '/v1/agents/preview-domain' || path === ROOT || path.startsWith(ROOT + '/'))) {
     throw new Error('只能调用当前部署的 Agents API。');
   }
-  const headers = {...options.headers, Authorization: 'Bearer ' + state.key};
+  const headers = {...options.headers};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.idempotency) headers['Idempotency-Key'] = options.idempotency;
-  const started = performance.now();
+  const record = {method, path, at: Date.now(), started: performance.now(), requestHeaders: {...headers},
+    query: [...new URL(path, location.origin).searchParams], body: captured(body)};
+  state.history.push(record); state.historyTotal++;
+  if (state.history.length > 500) state.history.shift();
+  requestRows();
   let response, value;
   try {
     response = await fetch(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body),
@@ -62,22 +120,23 @@ async function request(method, path, body, options = {}) {
       try { value = JSON.parse(raw); } catch { value = raw; }
     }
   } catch {
-    throw new Error('请求未取得响应。写入可能已生效，请先核对会话状态；不要直接重复创建。');
+    const error = method === 'GET' ? '状态查询未取得响应，请重新查询。' : '请求未取得响应。写入可能已生效，请先核对会话状态；不要直接重复创建。';
+    finishRequest(record, response, {error}); throw new Error(error);
   }
-  const status = `${response.status} · ${Math.round(performance.now() - started)} ms`;
-  $('http-status').textContent = status;
-  $('http-response').textContent = `${method} ${path}\n\n` + (value instanceof Blob ? `文件 · ${value.size} bytes` : pretty(value));
+  finishRequest(record, response, value);
+  const status = `${response.status} · ${record.duration} ms`;
   if (options.reference) {
     $('api-status').textContent = status;
     $('api-response').textContent = value instanceof Blob ? `已下载 ${value.size} bytes` : pretty(value);
   }
   if (!response.ok) {
     if (value?.error?.code === 'sandbox_cleanup_pending' && value.id && !state.session) setSession(value.id, '清理待完成');
-    throw new Error(`HTTP ${response.status} · ${value?.error?.code || '请求失败'}`);
+    const error = new Error(`HTTP ${response.status} · ${value?.error?.code || '请求失败'}`);
+    error.status = response.status; throw error;
   }
   return value;
 }
-function stopPolling() { clearTimeout(state.poll); state.poll = 0; state.generation++; }
+function stopPolling(message = '') { clearTimeout(state.poll); state.poll = 0; state.generation++; state.pollMessage = message; }
 function sessionOptions() {
   const fresh = node('option', '新对话'); fresh.value = '';
   $('session-select').replaceChildren(fresh);
@@ -90,7 +149,8 @@ function sessionOptions() {
 function setSession(id, status = '会话已连接', inheritDraft = false) {
   state.drafts.set(state.session, {text: $('prompt').value, outputs: $('output-paths').value, files: state.pending});
   if (inheritDraft) { state.drafts.set(id, state.drafts.get(state.session)); state.drafts.delete(state.session); }
-  stopPolling(); state.session = id; state.turns = []; state.running = false; state.inputs = [];
+  stopPolling(); state.session = id; state.turns = []; state.items = []; state.latest = null;
+  state.lastChecked = 0; state.observation = null; state.unavailable = false; state.running = false; state.inputs = [];
   if (id && !state.sessions.has(id)) state.sessions.set(id, `会话 ${state.sessions.size + 1}`);
   const draft = state.drafts.get(id);
   state.pending = draft?.files || new Map();
@@ -102,6 +162,7 @@ function setSession(id, status = '会话已连接', inheritDraft = false) {
   $('messages').replaceChildren($('empty-conversation').content.cloneNode(true));
   $('turn-label').textContent = '等待发送';
   $('progress').replaceChildren(node('p', '任务开始后显示工具执行进度', 'empty'));
+  $('progress-summary').replaceChildren();
   fileRows($('artifacts'), [], true); $('artifact-count').textContent = '0';
   renderInputs(); sessionOptions();
   controls();
@@ -163,10 +224,18 @@ function renderTurns(items, turns) {
     message.append(node('pre', (item.content || []).map(p => p.text || '').join('\n')));
     messages.append(message);
   }
+  // Turn outcomes remain visible even if fetching the saved item list fails.
+  for (const turn of turns.filter(t => t.status === 'completed' && t.output_text &&
+      !items.some(item => item.turn_id === t.id && item.role === 'assistant'))) {
+    const el = node('div', undefined, 'message assistant');
+    el.append(node('div', names[state.agent] || state.agent, 'message-label'), node('pre', turn.output_text));
+    messages.append(el);
+  }
   for (const turn of turns.filter(t => t.status !== 'completed')) {
     const el = node('div', undefined, 'message assistant');
-    el.append(node('div', 'TURN · ' + turn.status, 'message-label'));
-    el.append(node('pre', turn.error?.message || (turn.status === 'in_progress' ? '正在执行任务…' : '任务已停止'), turn.status === 'failed' ? 'failed' : ''));
+    const unavailable = state.unavailable && turn.status === 'in_progress';
+    el.append(node('div', unavailable ? '状态不可用' : {in_progress: '执行中', failed: '执行失败', cancelled: '已取消'}[turn.status] || turn.status, 'message-label'));
+    el.append(node('pre', unavailable ? '会话已不可用，无法取得最终结果。可新建对话。' : turn.error?.message || (turn.status === 'in_progress' ? '任务已提交，最新状态与工具事件见执行进度。' : '任务已停止'), turn.status === 'failed' || unavailable ? 'failed' : ''));
     messages.append(el);
   }
   messages.scrollTop = messages.scrollHeight;
@@ -175,22 +244,53 @@ async function page(path) {
   // Recent records keep the playground bounded; the reference supports explicit pagination.
   return (await request('GET', path + '?limit=100&order=desc')).data;
 }
+function progressSummary() {
+  const container = $('progress-summary'), turn = state.latest;
+  container.replaceChildren(); if (!turn) return;
+  const start = (turn.started_at || turn.created_at) * 1000;
+  const end = turn.completed_at ? turn.completed_at * 1000 : state.unavailable ? state.lastChecked : Date.now();
+  container.append(node('p', `开始 ${localTime(start)} · ${turn.completed_at ? '耗时' : '已等待'} ${Math.max(0, Math.floor((end - start) / 1000))} 秒`, 'turn-duration'));
+  if (turn.completed_at) container.append(node('p', `结束 ${localTime(end)} · ${turn.status}`));
+  container.append(node('code', 'Turn ID: ' + turn.id));
+  container.append(node('p', `最近查询 ${state.lastChecked ? localTime(state.lastChecked) : '尚未完成'} · ${state.pollMessage || (state.running ? '查询中' : '已取得结果')}`));
+  for (const [label, record] of [['提交', state.submissions.get(turn.id)], ['状态查询', state.observation]]) {
+    if (!record) continue;
+    const link = node('button', `${label} Request ID: ${record.requestId || record.fcRequestId || '未返回'}`, 'text-button');
+    link.onclick = () => openRequest(record); container.append(link);
+  }
+}
 async function refresh() {
   const id = state.session, generation = state.generation;
   if (!id) return;
   const path = `${ROOT}/${encodeURIComponent(id)}`;
-  const info = await request('GET', path);
+  let info;
+  try { info = await request('GET', path); }
+  catch (error) {
+    if (error.status === 404 && id === state.session && generation === state.generation) {
+      state.unavailable = true; state.running = false; state.pollMessage = '会话查询返回 404';
+      state.observation = [...state.history].reverse().find(r => r.path === path);
+      $('session-state').textContent = '会话不可用'; $('turn-label').textContent = '状态不可用';
+      renderTurns(state.items, [...state.turns].reverse()); progressSummary(); controls();
+    }
+    throw error;
+  }
   const turns = await page(path + '/turns');
+  if (id !== state.session || generation !== state.generation) return;
+  const latest = turns[0];
+  if (latest?.id !== state.latest?.id) $('progress').replaceChildren();
+  state.latest = latest; state.lastChecked = Date.now(); state.unavailable = false;
+  state.observation = [...state.history].reverse().find(r => r.path === path + '/turns?limit=100&order=desc');
+  state.turns = turns; state.running = turns.some(t => t.status === 'in_progress');
+  $('session-state').textContent = info.status === 'in_progress' || state.running ? '任务执行中' : '会话已连接';
+  $('turn-label').textContent = latest ? latest.status.toUpperCase() : '等待发送';
+  renderTurns(state.items, [...turns].reverse()); progressSummary(); controls();
   const items = await page(path + '/items');
+  if (id !== state.session || generation !== state.generation) return;
+  state.items = items.reverse(); renderTurns(state.items, [...turns].reverse());
   const inputs = await page(path + '/files');
   const artifacts = await page(path + '/artifacts');
-  const latest = turns[0];
   const events = latest ? await page(path + '/turns/' + encodeURIComponent(latest.id) + '/events') : [];
   if (id !== state.session || generation !== state.generation) return;
-  state.turns = turns; state.running = turns.some(t => t.status === 'in_progress');
-  $('session-state').textContent = info.status === 'running' || state.running ? '任务执行中' : '会话已连接';
-  $('turn-label').textContent = latest ? latest.status.toUpperCase() : '等待发送';
-  renderTurns(items.reverse(), [...turns].reverse());
   state.inputs = inputs; renderInputs(); fileRows($('artifacts'), artifacts, true);
   $('artifact-count').textContent = String(artifacts.length);
   $('progress').replaceChildren();
@@ -198,12 +298,16 @@ async function refresh() {
   for (const event of events.reverse()) {
     // Some native agents emit tool starts without a matching completion event.
     const label = event.status === 'running' && !state.running ? '已调用' : event.status;
-    const item = node('div', event.name, 'progress-item'); item.append(node('span', label)); $('progress').append(item);
+    const item = node('div', event.name, 'progress-item');
+    item.append(node('span', `${localTime(event.created_at * 1000)} · ${event.type} · ${label}`));
+    const details = node('details'); details.append(node('summary', '事件信息'), node('code', 'Event ID: ' + event.id));
+    item.append(details); $('progress').append(item);
   }
   controls();
 }
 function poll() {
   stopPolling();
+  state.pollMessage = '自动查询中'; progressSummary();
   const generation = state.generation, end = Date.now() + 240000;
   async function tick() {
     if (generation !== state.generation || !state.session || document.hidden) return;
@@ -212,8 +316,15 @@ function poll() {
       await refresh();
       if (generation !== state.generation) return;
       if (state.running && Date.now() < end) state.poll = setTimeout(tick, 2000);
-      else if (state.running) notice('自动刷新已暂停。任务状态请点击「刷新」核对；停止等待不代表任务已经停止。');
-    } catch (e) { notice(e.message + ' 自动刷新已暂停，可手动刷新或释放会话。', true); }
+      else {
+        state.pollMessage = state.running ? '自动查询已暂停，请刷新' : '已取得最终状态';
+        if (state.running) notice('自动刷新已暂停。任务状态请点击「刷新」核对；停止等待不代表任务已经停止。');
+        progressSummary();
+      }
+    } catch (e) {
+      state.pollMessage = '查询失败，请刷新'; progressSummary();
+      notice(e.message + ' 自动查询已暂停，已收到的状态仍保留。可点击刷新重查。', true);
+    }
   }
   state.poll = setTimeout(tick, 1200);
 }
@@ -232,19 +343,15 @@ async function upload(file) {
 }
 
 $('origin-label').textContent = location.host;
-$('auth-open').onclick = () => $('auth-dialog').showModal();
+$('http-open').onclick = () => openRequest();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).close());
-$('auth-dialog').addEventListener('close', () => { $('api-key').value = ''; });
-$('auth-form').onsubmit = async e => {
-  e.preventDefault(); $('auth-error').textContent = '';
-  const previous = state.key; state.key = $('api-key').value.trim(); $('api-key').value = '';
+async function loadConfig() {
   try {
     const config = await request('GET', '/ui/config'); state.agent = config.agent;
     $('agent-name').textContent = names[config.agent] || config.agent; $('model-name').textContent = config.model;
     $('connection-label').textContent = '已连接'; $('connection-dot').classList.add('online');
-    $('auth-open').textContent = '更换密钥'; $('auth-dialog').close(); controls(); notice(''); $('prompt').focus();
-  } catch (error) { state.key = previous; $('auth-error').textContent = error.message; controls(); }
-};
+  } catch (error) { $('connection-label').textContent = '连接失败'; notice(error.message, true); }
+}
 $('create-session').onclick = () => action(async () => {
   if (state.session) setSession('');
   showInspector(false); $('prompt').focus();
@@ -275,7 +382,7 @@ $('messages').onclick = e => { if (e.target.closest('#sample-task')) action(asyn
   $('prompt').focus();
 }); };
 $('prompt-form').onsubmit = e => { e.preventDefault(); action(async () => {
-  if (!state.key || state.running) return;
+  if (state.running || state.unavailable) return;
   const text = $('prompt').value.trim(); if (!text) throw new Error('请输入任务。');
   if (new TextEncoder().encode(text).length > 16000) throw new Error('任务内容不能超过 16000 个 UTF-8 字节。');
   const outputs = $('output-paths').value.split(',').map(s => s.trim()).filter(Boolean);
@@ -294,7 +401,8 @@ $('prompt-form').onsubmit = e => { e.preventDefault(); action(async () => {
   }
   for (const file of [...state.pending.values()]) await upload(file);
   await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/events`, {events: [event]}, {idempotency: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')});
-  $('prompt').value = ''; state.running = true; await refresh(); poll();
+  $('prompt').value = ''; state.running = true;
+  try { await refresh(); } finally { if (state.running) poll(); }
 }); };
 function showInspector(open) {
   $('playground-view').classList.toggle('inspect-open', open);
@@ -313,8 +421,12 @@ for (const name of ['playground', 'docs']) $('nav-' + name).onclick = () => {
     if (other === name) $('nav-' + other).setAttribute('aria-current', 'page'); else $('nav-' + other).removeAttribute('aria-current');
   }
 };
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopPolling(); });
-window.addEventListener('pagehide', stopPolling);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopPolling('页面在后台，查询已暂停'); progressSummary(); }
+  else if (state.session && state.running) poll();
+});
+window.addEventListener('pagehide', () => stopPolling('页面已离开'));
+window.addEventListener('pageshow', () => { if (state.session && state.running && !document.hidden) poll(); });
 window.addEventListener('beforeunload', e => { if (state.sessions.size) { e.preventDefault(); e.returnValue = ''; } });
 
 // Render the bundled contract with text nodes only: agent output and schemas never become HTML.
@@ -388,11 +500,11 @@ $('api-form').onsubmit = e => { e.preventDefault(); action(async () => {
 }); };
 $('copy-curl').onclick = () => action(async () => {
   const r = referenceRequest(), quote = text => "'" + text.replaceAll("'", "'\\''") + "'";
-  let curl = `curl -X ${r.method} ${quote(location.origin + r.path)} \\\n  -H "Authorization: Bearer \${AGENTS_API_KEY}"`;
+  let curl = `curl -X ${r.method} ${quote(location.origin + r.path)}`;
   if (r.idempotency) curl += ` \\\n  -H ${quote('Idempotency-Key: ' + r.idempotency)}`;
   for (const [name, value] of Object.entries(r.headers)) curl += ' -H ' + quote(name + ': ' + value);
   if (r.body !== undefined) curl += ` \\\n  -H 'Content-Type: application/json' \\\n  --data ${quote(JSON.stringify(r.body))}`;
-  try { await navigator.clipboard.writeText(curl); notice('已复制 cURL。密钥使用环境变量占位。'); }
+  try { await navigator.clipboard.writeText(curl); notice('已复制 cURL。'); }
   catch { $('api-response').textContent = curl; notice('浏览器未允许复制，请从响应区复制 cURL。'); }
 });
 async function loadReference() {
@@ -407,4 +519,11 @@ async function loadReference() {
   }
   first?.click();
 }
-setSession(''); loadReference().catch(e => notice(e.message, true));
+setSession(''); loadConfig(); loadReference().catch(e => notice(e.message, true));
+setInterval(() => {
+  const time = document.querySelector('.turn-duration');
+  if (time && state.running && state.latest && !document.hidden) {
+    const start = (state.latest.started_at || state.latest.created_at) * 1000;
+    time.textContent = `开始 ${localTime(start)} · 已等待 ${Math.max(0, Math.floor((Date.now() - start) / 1000))} 秒`;
+  }
+}, 1000);

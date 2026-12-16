@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import time
+import uuid
 from urllib.parse import parse_qsl, urlencode
 
 import httpx
@@ -264,11 +265,6 @@ def dispatch(event, context=None):
             raise ApiError(400, "invalid_model_request") from None
         status, content_type, raw = model_proxy.handle(path, headers, raw, event.get("rawQueryString", ""))
         return reply(status, raw, file=True, content_type=content_type)
-    key = os.environ["AGENTS_API_KEY"]
-    if len(key) < 32:
-        raise ApiError(503, "serving_auth_not_configured")
-    if not hmac.compare_digest(headers.get("authorization", "").encode(), ("Bearer " + key).encode()):
-        raise ApiError(401, "unauthorized")
     if path == "/ui/config":
         return reply(200, {"agent": model_proxy.agent_id(), "model": os.environ["MODEL_NAME"]})
     if path == "/v1/agents/preview-domain":
@@ -335,7 +331,7 @@ def failure(status, code, **fields):
                                     "type": kind, "param": None}, **fields})
 
 
-def handler(event, context):
+def _handle(event, context):
     try:
         return dispatch(json.loads(event), context)
     except (ApiError, model_proxy.ProxyError, preview_domain.DomainError) as exc:
@@ -348,3 +344,9 @@ def handler(event, context):
     except Exception as exc:
         logging.error("Serving request failed (%s)", type(exc).__name__)
         return failure(502, "serving_request_failed")
+
+
+def handler(event, context):
+    result = _handle(event, context)
+    result["headers"]["X-Request-ID"] = getattr(context, "request_id", None) or "req_" + uuid.uuid4().hex
+    return result

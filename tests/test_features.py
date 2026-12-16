@@ -7,6 +7,7 @@ import unittest
 import test_sessions
 from test_sessions import message
 import model_proxy
+import index
 import worker
 
 
@@ -97,9 +98,10 @@ class FileFlowTests(unittest.TestCase):
 
 class ProxyTests(unittest.TestCase):
     def setUp(self):
-        self.env = patch.dict(os.environ, {"AGENTS_API_KEY": "a" * 40, "AGENT_ID": "codex",
+        self.env = patch.dict(os.environ, {"SANDBOX_API_KEY": "tenant-key", "AGENT_ID": "codex",
+            "SANDBOX_REGION": "cn-hangzhou", "SANDBOX_TEAM_ID": "team", "EXAMPLE_NAME": "test-app",
             "MODEL_PROXY_URL": "https://serving.example", "MODEL_BASE_URL": "https://models.example",
-            "MODEL_NAME": "fixture", "MODEL_API_KEY": "long-lived-fixture"})
+            "MODEL_NAME": "fixture", "MODEL_API_KEY": "long-lived-fixture"}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -117,6 +119,29 @@ class ProxyTests(unittest.TestCase):
         with patch.object(model_proxy.time, "time", return_value=1240):
             with self.assertRaises(model_proxy.ProxyError):
                 model_proxy.verify(issued["model_key"])
+
+    def test_temporary_credential_stays_bound_to_its_deployment(self):
+        issued = model_proxy.credentials("session-a")
+        self.assertNotIn("tenant-key", json.dumps(issued))
+        for name, value in {"EXAMPLE_NAME": "other-app", "SANDBOX_TEAM_ID": "other-team",
+                "SANDBOX_REGION": "ap-southeast-1", "MODEL_PROXY_URL": "https://other.example",
+                "SANDBOX_API_KEY": "other-team-key"}.items():
+            with self.subTest(field=name), patch.dict(os.environ, {name: value}):
+                with self.assertRaises(model_proxy.ProxyError) as caught:
+                    model_proxy.verify(issued["model_key"])
+                self.assertEqual(caught.exception.status, 401)
+        self.assertEqual(model_proxy.verify(issued["model_key"])["sid"], "session-a")
+
+    def test_public_business_routes_do_not_unlock_model_proxy(self):
+        for headers in ({}, {"authorization": "Bearer arbitrary-client-value"},
+                {"authorization": "Bearer " + index.public_id("test-sandbox")}):
+            with self.subTest(headers_present=bool(headers)), patch.object(model_proxy.httpx, "stream") as upstream:
+                event = {"rawPath": "/model/v1/responses", "headers": headers,
+                         "requestContext": {"http": {"method": "POST"}}, "body": '{"model":"fixture"}'}
+                result = index.handler(json.dumps(event), None)
+                self.assertEqual(result["statusCode"], 401)
+                self.assertEqual(json.loads(result["body"])["error"]["code"], "invalid_or_expired_model_credential")
+                upstream.assert_not_called()
 
     def test_qoder_personal_token_is_explicit_and_does_not_use_sa_exchange(self):
         with patch.dict(os.environ, {"AGENT_ID": "qoder", "QODER_PAT": "personal-fixture",

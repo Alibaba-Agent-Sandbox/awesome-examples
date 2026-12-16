@@ -12,18 +12,24 @@
 export AGENTS_API_UI_ENABLED=true
 ```
 
-访问 Serving 的 `/ui`（或 `/`）。文档与静态页面无需密钥；点击「连接 API」，输入部署者提供的 `AGENTS_API_KEY` 后才能操作会话。不要输入 Sandbox Team Key、模型 Key 或 Qoder PAT。应用密钥只保留在当前页面内存，刷新后需重新输入。
+访问 Serving 的 `/ui`（或 `/`）即可直接使用。页面自动读取当前 Agent 与模型，输入任务后发送即可启动 Sandbox，无需登录或填写应用密钥。Sandbox Team Key、模型 Key 和 Qoder PAT 由部署者在 Serving 环境变量中配置。
 
 页面提供两部分：
 
 - **在线体验**：直接输入任务并发送，页面会自动创建 Sandbox、上传暂存文件并开始执行；后续消息复用当前会话。示例卡片会准备 CSV 和任务，点击发送即可生成 JSON、报告和图表。执行中可查看工具进度或取消任务，完成后可下载产物和释放会话。
-- **API 文档**：查看每个公开操作的参数、嵌套请求与返回结构，编辑 JSON 并实际发送请求，或复制使用环境变量占位的 cURL。下载的 OpenAPI 与仓库合同一致。
+- **API 文档**：查看每个公开操作的参数、嵌套请求与返回结构，编辑 JSON 并实际发送请求，或复制可直接调用的 cURL。下载的 OpenAPI 与仓库合同一致。
 
 「新对话」打开空白对话，发送首条消息时才创建计费 Sandbox。文件在发送前暂存于页面，可移除；每个文件最多 1 MiB，每个会话最多 16 个输入文件。创建成功后，即使上传或提交失败，页面也会保留该会话和未发送内容，便于核对或继续操作。
 
 上方会话下拉框可切换本页已创建或连接的会话，并保留各自的未发送草稿；「连接会话」可按 Session ID 找回已有会话。会话入口和草稿仅保存在页面内存，刷新后需要重新连接。新对话和切换不会释放旧实例，请记下 Session ID，下载结果后逐个点击「释放」。
 
-页面占满浏览器高度，对话、文件和文档内容分别滚动；手机通过「文件与进度／返回对话」切换。页面最多展示最近 100 条相应记录；更早记录可在 API 文档里用分页参数查询。当前会话执行中的轮次自动轮询，任务结束、切换会话、页面隐藏、网络失败或等待满四分钟后停止；点击刷新可继续查询。轮询会续期实例，关闭页面不会释放它。超时或错误不表示写操作没有生效，页面不会自动重发写入。
+页面占满浏览器高度，对话、文件和文档内容分别滚动；手机通过「文件与进度／返回对话」切换。页面最多展示最近 100 条相应记录；更早记录可在 API 文档里用分页参数查询。当前会话执行中的轮次自动轮询，任务结束、切换会话、页面隐藏、网络失败或等待满四分钟后停止；返回前台会继续查询当前执行中的会话，点击刷新也可重新查询。轮询会续期实例，关闭页面不会释放它。超时或错误不表示写操作没有生效，页面不会自动重发写入。
+
+右上角「HTTP 请求」打开请求抽屉，列出本页最近 500 条 API 请求。点击一条可查看时间、耗时、方法、路径、查询参数、请求头、请求 JSON、响应状态和返回内容，以及实际返回的 Request ID 和 FC Request ID。二进制响应显示类型与大小；单份文本超过 32000 字符会标明截断，记录只保存在页面内存。
+
+执行进度显示任务开始与结束时间、等待或执行时长、最近查询时间、Turn ID、工具事件时间和 Event ID。提交与状态查询的 Request ID 可点击查看完整请求。查询失败会保留已取得的结果并显示暂停原因；会话返回 404 时显示「会话不可用」，不会把旧的执行状态当作仍在运行。
+
+API 文档注明本例与 OpenAI Agents API 的兼容范围；下载的 OpenAPI 对应本例服务。
 
 普通入口不需要 UI。省略开关或设置 `AGENTS_API_UI_ENABLED=false` 后，页面、静态资源、文档和 UI 配置路由都返回 404，业务 API 保持可用。
 
@@ -33,7 +39,6 @@ export AGENTS_API_UI_ENABLED=true
 
 ```bash
 curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
-  -H "Authorization: Bearer $AGENTS_API_KEY" \
   -H 'Content-Type: application/json' \
   --data '{}'
 ```
@@ -42,7 +47,7 @@ curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
 
 官方目前规定临时域名仅供测试，有效期为一天。域名过期后可再次调用同一路由申请；它不会自动续期或删除你的 Serving。已有域名绑定到其他函数或路径时，接口返回 `domain_binding_conflict`，不会覆盖。[有效期说明](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain 实现](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
 
-自动域名流程只配置 HTTP，不会签发 TLS 证书。请按返回的 `protocol` 判断；需要通过公网输入应用密钥和测试业务 API 时，应先为域名配置 HTTPS，或使用已有的 HTTPS 应用入口。不要把 `http://` 改写成 `https://` 就当作证书已配置。
+自动域名流程只配置 HTTP，不会签发 TLS 证书。请按返回的 `protocol` 访问；如需 HTTPS，先为域名配置证书，或使用已有的 HTTPS 应用入口。
 
 临时验证函数清理失败会返回 `domain_helper_cleanup_pending`，并列出待清理的函数。绑定失败返回 `domain_binding_pending` 和域名；先在控制台核对，再显式重试。验证服务 `serverless-devs-check` 可被其他 Serverless Devs 应用共用，不会被本接口删除。
 
@@ -61,7 +66,7 @@ curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
 {"Version":"1","Statement":[{"Effect":"Allow","Action":["fc:GetFunction","fc:CreateFunction","fc:DeleteFunction","fc:GetService","fc:CreateService","fc:CreateTrigger","fc:DeleteTrigger","fc:GetCustomDomain","fc:CreateCustomDomain"],"Resource":"*"}]}
 ```
 
-这是一份按操作收窄的策略，仍具有表中列出的账号级资源范围。代码的固定目标不等于 RAM 已按单函数限制权限。已有角色缺少这些授权时，持有应用密钥也不能成功下发域名。
+这是一份按操作收窄的策略，仍具有表中列出的账号级资源范围。代码的固定目标不等于 RAM 已按单函数限制权限。已有角色缺少这些授权时，域名申请会失败。
 
 ## 本机运行与存储
 

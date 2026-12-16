@@ -1,4 +1,4 @@
-"""Exercise the deployed HTTP API. Requires AGENTS_API_URL and AGENTS_API_KEY.
+"""Exercise the deployed HTTP API. Requires AGENTS_API_URL.
 
 Creates a billable Sandbox session, invokes the configured model, and deletes the session.
 Prints one JSON record per HTTP exchange. Session/resource IDs are replaced with stable labels.
@@ -29,7 +29,6 @@ def message(text):
 class Probe:
     def __init__(self):
         self.base = os.environ["AGENTS_API_URL"].rstrip("/")
-        self.key = os.environ["AGENTS_API_KEY"]
         self.labels = {}
 
     def label(self, value):
@@ -46,10 +45,8 @@ class Probe:
             self.labels.setdefault(value, value.split("_", 1)[0].upper() + "_" + str(1 + sum(
                 i.startswith(value.split("_", 1)[0] + "_") for i in self.labels)))
 
-    def call(self, step, method, path, expected, body=None, *, key=None, anonymous=False, binary=False):
+    def call(self, step, method, path, expected, body=None, *, key=None, binary=False):
         headers = {"OpenAI-Beta": "agents=v1"}
-        if not anonymous:
-            headers["Authorization"] = "Bearer " + self.key
         if key:
             headers["Idempotency-Key"] = key
         payload = None
@@ -94,7 +91,6 @@ class Probe:
         raise TimeoutError("Turn did not reach " + target)
 
     def run(self):
-        self.call("authentication", "POST", ROOT, 401, {}, anonymous=True)
         self.call("unsupported stream", "POST", ROOT, 400, {"stream": True})
         created = self.call("create with initial input", "POST", ROOT, 201,
                             {"agent_id": "codex", "metadata": {"run": "e2e"}, "input": FIRST})

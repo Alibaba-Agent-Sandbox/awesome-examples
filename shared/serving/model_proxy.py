@@ -44,8 +44,12 @@ def encode(value):
 
 
 def signature(payload):
-    return encode(hmac.new(os.environ["AGENTS_API_KEY"].encode(),
-                          ("model/v1\0" + payload).encode(), hashlib.sha256).digest())
+    # Reuse server-only configuration, with a separate domain from Session handles.
+    scope = "\0".join(("model/v2", agent_id(), os.environ["SANDBOX_REGION"],
+                       os.environ["SANDBOX_TEAM_ID"], os.environ["EXAMPLE_NAME"],
+                       os.environ["MODEL_PROXY_URL"], payload))
+    return encode(hmac.new(os.environ["SANDBOX_API_KEY"].encode(),
+                          scope.encode(), hashlib.sha256).digest())
 
 
 def credentials(session_id):

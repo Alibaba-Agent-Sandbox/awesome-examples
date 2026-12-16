@@ -14,7 +14,7 @@
 
 1. 按[部署指南](../shared/DEPLOY.md)构建本目录的 [Dockerfile](sandbox/Dockerfile)，在控制台创建二代 Sandbox 模板。
 2. 填写本 Agent 的模型配置，使用本目录的 [s.yaml](s.yaml) 部署 FC。
-3. 在仓库根目录设置 `AGENTS_API_URL`、`AGENTS_API_KEY` 后运行：
+3. 在仓库根目录设置 `AGENTS_API_URL` 后运行：
 
 ```bash
 python3 shared/example.py
@@ -22,7 +22,7 @@ python3 shared/example.py
 
 [完整客户端](../shared/example.py)会分别校验两天合计 31、三天合计 38，检查 JSON 字段、报告内容和 SVG，再释放会话。模型输出不确定；断言失败表示业务结果未通过，不能以轮次 `completed` 代替结果校验。
 
-会话一次只运行一个轮次，单轮 180 秒，单会话最多 32 轮。文件与历史随 Sandbox 释放；调用方应先下载结果。当前使用轮询进度，不提供 SSE、steering 或人工审批流。入口由同一应用密钥保护，适合一个信任范围内的后端；不提供多租户权限隔离或账户级预算限流。[用法与限制](../shared/API.md) · [配置定制及清理](../shared/DEPLOY.md#定制和清理)
+会话一次只运行一个轮次，单轮 180 秒，单会话最多 32 轮。文件与历史随 Sandbox 释放；调用方应先下载结果。当前使用轮询进度，不提供 SSE、steering 或人工审批流。业务入口可直接调用，适合一个信任范围内的体验；不提供多租户权限隔离或账户级预算限流。[用法与限制](../shared/API.md) · [配置定制及清理](../shared/DEPLOY.md#定制和清理)
 
 [原生产品文档](https://docs.qoder.com/cli/sdk/authentication) · [公共会话服务源码](../shared/serving/index.py) · [原生适配](../shared/sandbox/runners.py)
 
@@ -44,4 +44,4 @@ PAT 从 Serving 经受保护的 HTTPS worker 接口进入本会话 Sandbox，再
 
 如需长期凭据始终留在 Serving，清空 `QODER_PAT`，改为配置组织管理员提供的 `QODER_SERVICE_ACCOUNT_KEY`。Serving 用官方交换接口获取最长 240 秒的 SAT，原生 Qoder 通过宿主回调取得 SAT。两种凭据只能配置一种，不能同时填写。模型 ID 从该账号的模型列表取得，不假定所有账号支持相同别名。
 
-浏览器只输入 `AGENTS_API_KEY`，不输入 PAT。[在线 UI、临时域名与本机启动](../shared/PLAYGROUND.md)。
+打开浏览器即可使用；PAT 由部署者通过 Serving 环境变量配置。[在线 UI、临时域名与本机启动](../shared/PLAYGROUND.md)。
