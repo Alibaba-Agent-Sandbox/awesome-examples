@@ -15,48 +15,42 @@
   </header>
   <div class="layout">
     <aside class="sidebar">
-      <div class="sidebar-label">WORKSPACE</div>
       <nav aria-label="主导航">
         <button class="nav-item selected" id="nav-playground" aria-current="page"><span>◈</span> 在线体验 <small>Playground</small></button>
         <button class="nav-item" id="nav-docs"><span>☷</span> API 文档 <small>Reference</small></button>
       </nav>
-      <div class="sidebar-card"><span class="eyebrow">YOUR DEPLOYMENT</span><strong id="agent-name">等待连接</strong><span id="model-name">连接后显示 Agent 与模型</span><code id="origin-label"></code></div>
-      <div class="sidebar-bottom"><span class="tiny-dot"></span> 在独立 Sandbox 中运行<br><span>Native agents. One API.</span></div>
+      <div class="sidebar-card"><strong id="agent-name">等待连接</strong><span id="model-name">连接后显示 Agent 与模型</span><code id="origin-label"></code></div>
     </aside>
     <main>
       <div id="notice" class="notice" role="status" hidden></div>
-      <section id="playground-view" aria-labelledby="playground-title">
-        <div class="page-heading"><div><div class="eyebrow accent">BUILD WITH AGENTS</div><h1 id="playground-title">让想法，开始执行<span class="accent">。</span></h1><p>发送任务，观察 Agent 的执行过程，带走结果。</p></div><span class="badge">API PLAYGROUND</span></div>
-        <div class="session-bar"><div><span class="status-dot" id="session-dot"></span><strong id="session-state">尚未创建会话</strong><code id="session-id">每个会话拥有独立工作区</code></div><div class="session-buttons"><button id="resume-open" class="button small">连接已有会话</button><button id="create-session" class="button primary small" disabled>＋ 新建会话</button><button id="delete-session" class="button danger small" hidden>释放会话</button></div></div>
-        <p class="session-note">新建会话会创建计费 Sandbox。关闭页面不会释放实例，请在下载结果后点击「释放会话」。</p>
+      <section id="playground-view" aria-label="在线体验">
+        <div class="session-bar"><div class="session-info"><label class="sr-only" for="session-select">切换当前页面的会话</label><select id="session-select"><option value="">新对话</option></select><div class="session-status"><span class="status-dot" id="session-dot"></span><span id="session-state">发送后自动启动</span></div><code id="session-id">发送首条消息时自动启动 Sandbox</code></div><div class="session-buttons"><button id="create-session" class="button primary small" disabled>＋ 新对话</button><button id="resume-open" class="button small">连接会话</button><button id="delete-session" class="button danger small" hidden>释放</button><button id="inspector-toggle" class="button small" aria-expanded="false" aria-controls="inspector">文件与进度</button></div></div>
         <div class="workbench">
           <section class="conversation panel" aria-label="任务对话">
-            <div class="panel-title"><strong>任务与对话</strong><span id="turn-label">READY WHEN YOU ARE</span></div>
-            <div id="messages" class="messages" aria-live="polite">
-              <div class="welcome" id="welcome"><div class="welcome-mark">✳</div><h2>从一个小任务开始</h2><p>上传数据、生成报告，或继续修改上一轮的结果。<br>Agent 会使用同一个会话完成后续任务。</p><button id="sample-task" class="sample-card"><span class="sample-icon">▥</span><span><strong>分析一份销售数据</strong><small>准备 CSV 示例，生成 JSON、报告与图表</small></span><span>↗</span></button></div>
-            </div>
+            <div class="panel-title"><strong>对话</strong><span id="turn-label">等待发送</span></div>
+            <div id="messages" class="messages" aria-live="polite"></div>
             <form id="prompt-form" class="composer">
-              <label class="sr-only" for="prompt">输入任务</label><textarea id="prompt" rows="3" maxlength="16000" placeholder="希望 Agent 帮你完成什么？"></textarea>
+              <label class="sr-only" for="prompt">输入任务</label><textarea id="prompt" rows="3" maxlength="16000" placeholder="输入任务，发送后自动开始…"></textarea>
               <div class="output-setting"><label for="output-paths">保存产物</label><input id="output-paths" placeholder="report.md, summary.json（可选）"><span title="要求 Agent 将文件写到 outputs/ 目录">outputs/</span></div>
-              <div class="composer-actions"><span>Ctrl / ⌘ + Enter 发送</span><div><button type="button" id="cancel-turn" class="button small" hidden>停止任务</button><button type="submit" id="send-task" class="button primary" disabled>发送任务 <span>↗</span></button></div></div>
+              <div class="composer-actions"><span id="composer-hint">首条消息将创建计费 Sandbox</span><div><button type="button" id="cancel-turn" class="button small" hidden>停止任务</button><button type="submit" id="send-task" class="button primary" disabled>发送 <span>↗</span></button></div></div>
             </form>
           </section>
-          <aside class="inspector">
+          <aside class="inspector" id="inspector" aria-label="文件与执行进度">
             <section class="panel"><div class="panel-title"><strong>输入文件</strong><label class="text-button upload-label" for="upload">＋ 上传<input type="file" id="upload" hidden></label></div><div id="files" class="file-list"><p class="empty">上传任务需要的文件<br><small>每个文件不超过 1 MiB</small></p></div></section>
             <section class="panel"><div class="panel-title"><strong>执行进度</strong><button id="refresh-session" class="text-button" disabled>刷新</button></div><div id="progress" class="progress-list"><p class="empty">任务开始后显示工具执行进度</p></div></section>
             <section class="panel"><div class="panel-title"><strong>输出产物</strong><span id="artifact-count" class="count">0</span></div><div id="artifacts" class="file-list"><p class="empty">生成的文件会出现在这里<br><small>点击下载，保留任务成果</small></p></div></section>
           </aside>
         </div>
-        <details class="response-panel"><summary>最近一次 HTTP 请求 <span id="http-status">等待请求</span></summary><pre id="http-response">响应将在这里显示。</pre></details>
+        <details class="response-panel"><summary>HTTP 响应 <span id="http-status">等待请求</span></summary><pre id="http-response">响应将在这里显示。</pre></details>
       </section>
       <section id="docs-view" hidden aria-labelledby="docs-title">
-        <div class="page-heading"><div><div class="eyebrow accent">DESIGNED FOR DEVELOPERS</div><h1 id="docs-title">从体验，到接入<span class="accent">。</span></h1><p>查看参数与响应结构，直接向当前部署发送请求。</p></div><a href="/ui/openapi.json" download="agents-openapi.json" class="button small">↓ OpenAPI</a></div>
-        <div class="docs-callout"><strong>使用应用 Bearer 认证</strong><p>先连接 API，再填写参数进行测试。此部署固定一种 Agent 与模型。会话通过轮询提供进度；不支持 SSE 或活动轮次引导。写请求会实际创建、修改或删除资源。</p><code>Authorization: Bearer ${AGENTS_API_KEY}</code></div>
+        <div class="page-heading"><h1 id="docs-title">API 文档</h1><a href="/ui/openapi.json" download="agents-openapi.json" class="button small">↓ OpenAPI</a></div>
+        <p class="docs-callout">使用应用 Bearer 认证，向当前部署发送真实请求。进度通过轮询查询。</p>
         <div class="reference-layout"><nav id="operations" aria-label="API 操作" class="operations panel"></nav><article class="reference panel"><div id="operation-description"></div><form id="api-form"><div id="api-parameters"></div><label for="api-body" id="api-body-label">请求 JSON</label><textarea id="api-body" rows="8" spellcheck="false"></textarea><div class="api-actions"><button type="button" class="button" id="copy-curl">复制 cURL</button><button type="submit" class="button primary" id="api-send" disabled>发送请求 ↗</button></div></form><div class="reference-response"><strong>响应 <span id="api-status"></span></strong><pre id="api-response">尚未发送请求</pre></div></article></div>
       </section>
-      <footer>Agent Sandbox <span>·</span> Agents API <span>·</span> 任务由当前部署的原生 Agent 执行</footer>
     </main>
   </div>
+  <template id="empty-conversation"><div class="welcome"><h2>开始一个新任务</h2><p>直接发送消息，或先准备输入文件。</p><button type="button" id="sample-task" class="sample-card"><span><strong>试试：分析销售数据</strong><small>CSV → JSON、报告与图表</small></span><span>↗</span></button></div></template>
   <dialog id="auth-dialog"><form id="auth-form"><div class="eyebrow accent">CONNECT YOUR API</div><h2>连接当前部署</h2><p>输入部署者提供的 Agents API 应用密钥。<br>密钥仅保留在当前页面内存，刷新页面后需重新输入。</p><label for="api-key">AGENTS_API_KEY</label><input id="api-key" type="password" autocomplete="off" required placeholder="应用密钥，不是模型或 Sandbox Key"><p id="auth-error" class="field-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button" data-close="auth-dialog">取消</button><button class="button primary" type="submit">连接</button></div></form></dialog>
   <dialog id="resume-dialog"><form id="resume-form"><h2>连接已有会话</h2><p>填入当前部署的 Session ID，继续查看或执行任务。</p><label for="resume-id">Session ID</label><input id="resume-id" required autocomplete="off"><div class="dialog-actions"><button type="button" class="button" data-close="resume-dialog">取消</button><button class="button primary" type="submit">连接会话</button></div></form></dialog>
   <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title">确认操作</h2><p id="confirm-message"></p><div class="dialog-actions"><button class="button" value="cancel">取消</button><button class="button danger" value="confirm">确认执行</button></div></form></dialog>

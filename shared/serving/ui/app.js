@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const ROOT = '/v1/agents/sessions';
 const state = {key: '', session: '', running: false, busy: false, poll: 0, generation: 0,
-  agent: '', turns: [], spec: null, operation: null};
+  agent: '', turns: [], spec: null, operation: null, sessions: new Map(), drafts: new Map(), pending: new Map(), inputs: []};
 const pretty = value => JSON.stringify(value, null, 2);
 const names = {codex: 'Codex', 'claude-code': 'Claude Code', 'qwen-code': 'Qwen Code',
   opencode: 'OpenCode', qoder: 'Qoder', antigravity: 'Antigravity'};
@@ -20,17 +20,21 @@ function notice(text, error = false) {
   $('notice').hidden = !text;
 }
 function controls() {
-  $('create-session').disabled = !state.key || !!state.session || state.busy;
-  $('resume-open').disabled = !state.key || !!state.session || state.busy;
-  $('send-task').disabled = !state.key || !state.session || state.running || state.busy;
+  $('create-session').disabled = !state.key || state.busy;
+  $('resume-open').disabled = !state.key || state.busy;
+  $('session-select').disabled = !state.key || state.busy;
+  $('session-select').value = state.session;
+  $('send-task').disabled = !state.key || state.running || state.busy;
   $('delete-session').hidden = !state.session;
   $('delete-session').disabled = state.busy;
   $('refresh-session').disabled = !state.session || state.busy;
-  $('upload').disabled = !state.key || !state.session || state.running || state.busy;
+  $('upload').disabled = !state.key || state.running || state.busy;
   $('cancel-turn').hidden = !state.running;
   $('cancel-turn').disabled = state.busy;
   $('api-send').disabled = !state.key || state.busy;
-  $('auth-open').disabled = !!state.session || state.busy;
+  $('auth-open').disabled = !!state.sessions.size || state.busy;
+  $('composer-hint').textContent = state.session ? 'Ctrl / ⌘ + Enter 发送' : '首条消息将创建计费 Sandbox';
+  document.querySelectorAll('.file-remove').forEach(b => { b.disabled = state.busy || state.running; });
   if ($('sample-task')) $('sample-task').disabled = state.busy || state.running;
 }
 async function action(fn) {
@@ -74,12 +78,42 @@ async function request(method, path, body, options = {}) {
   return value;
 }
 function stopPolling() { clearTimeout(state.poll); state.poll = 0; state.generation++; }
-function setSession(id, status = '会话已连接') {
-  stopPolling(); state.session = id; state.turns = []; state.running = false;
-  $('session-id').textContent = id || '每个会话拥有独立工作区';
-  $('session-state').textContent = id ? status : '尚未创建会话';
+function sessionOptions() {
+  const fresh = node('option', '新对话'); fresh.value = '';
+  $('session-select').replaceChildren(fresh);
+  for (const [id, label] of state.sessions) {
+    const option = node('option', label); option.value = id; option.title = id;
+    $('session-select').append(option);
+  }
+  $('session-select').value = state.session;
+}
+function setSession(id, status = '会话已连接', inheritDraft = false) {
+  state.drafts.set(state.session, {text: $('prompt').value, outputs: $('output-paths').value, files: state.pending});
+  if (inheritDraft) { state.drafts.set(id, state.drafts.get(state.session)); state.drafts.delete(state.session); }
+  stopPolling(); state.session = id; state.turns = []; state.running = false; state.inputs = [];
+  if (id && !state.sessions.has(id)) state.sessions.set(id, `会话 ${state.sessions.size + 1}`);
+  const draft = state.drafts.get(id);
+  state.pending = draft?.files || new Map();
+  $('prompt').value = draft?.text || ''; $('output-paths').value = draft?.outputs || '';
+  $('session-id').textContent = id || '发送首条消息时自动启动 Sandbox';
+  $('session-id').title = id;
+  $('session-state').textContent = id ? status : '发送后自动启动';
   $('session-dot').classList.toggle('online', !!id);
+  $('messages').replaceChildren($('empty-conversation').content.cloneNode(true));
+  $('turn-label').textContent = '等待发送';
+  $('progress').replaceChildren(node('p', '任务开始后显示工具执行进度', 'empty'));
+  fileRows($('artifacts'), [], true); $('artifact-count').textContent = '0';
+  renderInputs(); sessionOptions();
   controls();
+}
+async function connectSession(id) {
+  if (id) await request('GET', `${ROOT}/${encodeURIComponent(id)}`);
+  setSession(id);
+  if (id) { await refresh(); if (state.running) poll(); }
+}
+function forgetSession(id) {
+  if (id === state.session) setSession('');
+  state.sessions.delete(id); state.drafts.delete(id); sessionOptions(); controls();
 }
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -100,6 +134,25 @@ function fileRows(container, values, downloadable) {
     });
     container.append(row);
   }
+}
+function renderInputs() {
+  fileRows($('files'), state.inputs.filter(f => !state.pending.has(f.path.replace(/^inputs\//, ''))), false);
+  if (state.pending.size) $('files').querySelector('.empty')?.remove();
+  for (const file of state.pending.values()) {
+    const row = node('div', undefined, 'file-row'); row.append(node('span', '▤'));
+    const text = node('span'); text.append(node('strong', 'inputs/' + file.name), node('small', `${file.size} bytes · 待发送`));
+    const remove = node('button', '×', 'text-button file-remove'); remove.type = 'button';
+    remove.setAttribute('aria-label', '移除待发送文件 ' + file.name);
+    remove.onclick = () => { state.pending.delete(file.name); renderInputs(); controls(); };
+    row.append(text, remove); $('files').append(row);
+  }
+}
+function stageFile(file) {
+  if (file.size > 1024 * 1024) throw new Error('文件不能超过 1 MiB。');
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(file.name)) throw new Error('文件名需由英文、数字、点、下划线或短横线组成，且以英文或数字开头。');
+  const paths = new Set([...state.inputs.map(f => f.path.replace(/^inputs\//, '')), ...state.pending.keys(), file.name]);
+  if (paths.size > 16) throw new Error('每个会话最多 16 个输入文件。');
+  state.pending.set(file.name, file); renderInputs(); controls();
 }
 function renderTurns(items, turns) {
   if (!items.length && !turns.length) return;
@@ -136,9 +189,9 @@ async function refresh() {
   if (id !== state.session || generation !== state.generation) return;
   state.turns = turns; state.running = turns.some(t => t.status === 'in_progress');
   $('session-state').textContent = info.status === 'running' || state.running ? '任务执行中' : '会话已连接';
-  $('turn-label').textContent = latest ? latest.status.toUpperCase() : 'READY WHEN YOU ARE';
+  $('turn-label').textContent = latest ? latest.status.toUpperCase() : '等待发送';
   renderTurns(items.reverse(), [...turns].reverse());
-  fileRows($('files'), inputs, false); fileRows($('artifacts'), artifacts, true);
+  state.inputs = inputs; renderInputs(); fileRows($('artifacts'), artifacts, true);
   $('artifact-count').textContent = String(artifacts.length);
   $('progress').replaceChildren();
   if (!events.length) $('progress').append(node('p', state.running ? '等待工具执行事件…' : '任务开始后显示工具执行进度', 'empty'));
@@ -171,13 +224,11 @@ async function confirmed(title, message) {
   return await new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), {once: true}));
 }
 async function upload(file) {
-  if (!state.session) throw new Error('请先新建或连接会话。');
-  if (state.running) throw new Error('请等待当前任务结束后再上传文件。');
-  if (file.size > 1024 * 1024) throw new Error('文件不能超过 1 MiB。');
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(file.name)) throw new Error('文件名需由英文、数字、点、下划线或短横线组成，且以英文或数字开头。');
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
-  await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/files`, {path: file.name, content_base64: btoa(binary)});
+  const result = await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/files`, {path: file.name, content_base64: btoa(binary)});
+  state.inputs = [...state.inputs.filter(f => f.path !== 'inputs/' + file.name), result];
+  state.pending.delete(file.name); renderInputs();
 }
 
 $('origin-label').textContent = location.host;
@@ -191,51 +242,66 @@ $('auth-form').onsubmit = async e => {
     const config = await request('GET', '/ui/config'); state.agent = config.agent;
     $('agent-name').textContent = names[config.agent] || config.agent; $('model-name').textContent = config.model;
     $('connection-label').textContent = '已连接'; $('connection-dot').classList.add('online');
-    $('auth-open').textContent = '更换密钥'; $('auth-dialog').close(); controls(); notice('已连接。现在可以新建会话，或在 API 文档中发送请求。');
+    $('auth-open').textContent = '更换密钥'; $('auth-dialog').close(); controls(); notice(''); $('prompt').focus();
   } catch (error) { state.key = previous; $('auth-error').textContent = error.message; controls(); }
 };
 $('create-session').onclick = () => action(async () => {
-  const result = await request('POST', ROOT, {metadata: {source: 'playground'}});
-  setSession(result.id); notice('会话已就绪。上传文件或发送你的第一个任务。');
+  if (state.session) setSession('');
+  showInspector(false); $('prompt').focus();
 });
+$('session-select').onchange = e => { const id = e.target.value; action(() => connectSession(id)); };
 $('resume-open').onclick = () => $('resume-dialog').showModal();
 $('resume-form').onsubmit = e => { e.preventDefault(); action(async () => {
   const id = $('resume-id').value.trim();
-  await request('GET', `${ROOT}/${encodeURIComponent(id)}`);
-  setSession(id); $('resume-dialog').close(); await refresh(); if (state.running) poll();
+  await connectSession(id); $('resume-dialog').close();
 }); };
 $('delete-session').onclick = () => action(async () => {
   if (!await confirmed('释放这个会话？', '实例、会话历史、输入文件和产物将一起删除。请先下载需要保留的文件。')) return;
   stopPolling();
-  await request('DELETE', `${ROOT}/${encodeURIComponent(state.session)}`);
-  setSession(''); $('messages').replaceChildren(node('p', '会话已释放。可以创建新会话继续体验。', 'empty'));
-  fileRows($('files'), [], false); fileRows($('artifacts'), [], true); $('artifact-count').textContent = '0';
-  $('progress').replaceChildren(node('p', '会话已释放', 'empty')); $('turn-label').textContent = 'READY WHEN YOU ARE';
+  const id = state.session;
+  await request('DELETE', `${ROOT}/${encodeURIComponent(id)}`);
+  forgetSession(id);
   notice('会话已释放。');
 });
 $('refresh-session').onclick = () => action(async () => { await refresh(); if (state.running) poll(); });
 $('upload').onchange = e => action(async () => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-  await upload(file); await refresh(); notice(`已上传 inputs/${file.name}`);
+  stageFile(file);
 });
-$('sample-task').onclick = () => action(async () => {
+$('messages').onclick = e => { if (e.target.closest('#sample-task')) action(async () => {
   $('prompt').value = '读取 inputs/sales.csv，用 Python 计算 units 的合计。写入 outputs/summary.json（total 和 days 两个整数字段）、outputs/report.md（说明合计），以及 outputs/chart.svg（含合计文字的柱状图）。实际执行计算并保存文件。';
   $('output-paths').value = 'summary.json, report.md, chart.svg';
-  if (state.session) { await upload(new File(['day,units\n1,12\n2,19\n3,7\n'], 'sales.csv')); await refresh(); notice('示例 CSV 已上传，点击「发送任务」开始。'); }
-  else notice('示例任务已填入。连接 API 并新建会话后，再点击示例卡片上传 CSV。');
+  stageFile(new File(['day,units\n1,12\n2,19\n3,7\n'], 'sales.csv'));
   $('prompt').focus();
-});
+}); };
 $('prompt-form').onsubmit = e => { e.preventDefault(); action(async () => {
-  if (!state.session || state.running) return;
+  if (!state.key || state.running) return;
   const text = $('prompt').value.trim(); if (!text) throw new Error('请输入任务。');
   if (new TextEncoder().encode(text).length > 16000) throw new Error('任务内容不能超过 16000 个 UTF-8 字节。');
   const outputs = $('output-paths').value.split(',').map(s => s.trim()).filter(Boolean);
   if (outputs.length > 8 || new Set(outputs).size !== outputs.length || outputs.some(n => !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(n))) throw new Error('产物需填写最多 8 个不重复文件名，以逗号分隔，不包含目录。');
   const event = {type: 'agent.session.input.message', input: [{role: 'user', content: [{type: 'input_text', text}]}]};
   if (outputs.length) event.output_paths = outputs;
+  if (!state.session) {
+    $('session-state').textContent = '正在启动 Sandbox…';
+    try {
+      const result = await request('POST', ROOT, {metadata: {source: 'playground'}});
+      setSession(result.id, '会话已连接', true);
+      state.sessions.set(result.id, text.slice(0, 28)); sessionOptions();
+    } finally {
+      if (!state.session) $('session-state').textContent = '发送后自动启动';
+    }
+  }
+  for (const file of [...state.pending.values()]) await upload(file);
   await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/events`, {events: [event]}, {idempotency: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')});
   $('prompt').value = ''; state.running = true; await refresh(); poll();
 }); };
+function showInspector(open) {
+  $('playground-view').classList.toggle('inspect-open', open);
+  $('inspector-toggle').setAttribute('aria-expanded', String(open));
+  $('inspector-toggle').textContent = open ? '返回对话' : '文件与进度';
+}
+$('inspector-toggle').onclick = () => showInspector($('inspector-toggle').getAttribute('aria-expanded') !== 'true');
 $('prompt').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('send-task').disabled) { e.preventDefault(); $('prompt-form').requestSubmit(); } };
 $('cancel-turn').onclick = () => action(async () => {
   await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/events`, {events: [{type: 'agent.session.input.cancel'}]}, {idempotency: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')});
@@ -249,7 +315,7 @@ for (const name of ['playground', 'docs']) $('nav-' + name).onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopPolling(); });
 window.addEventListener('pagehide', stopPolling);
-window.addEventListener('beforeunload', e => { if (state.session) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (state.sessions.size) { e.preventDefault(); e.returnValue = ''; } });
 
 // Render the bundled contract with text nodes only: agent output and schemas never become HTML.
 function resolve(value) {
@@ -310,16 +376,15 @@ function referenceRequest() {
 }
 $('api-form').onsubmit = e => { e.preventDefault(); action(async () => {
   const r = referenceRequest();
-  if (r.method === 'POST' && r.path === ROOT && state.session) throw new Error('请先释放当前会话，再创建新的会话。');
   if (r.method !== 'GET' && !await confirmed('发送 ' + r.method + ' 请求？', '这会对当前部署执行实际写操作。删除会话会释放实例；新建会话会创建计费实例。')) return;
   const binary = r.path.split('?')[0].endsWith('/content') || r.path.split('?')[0].endsWith('/result.md');
   const result = await request(r.method, r.path, r.body, {headers: r.headers, idempotency: r.idempotency, reference: true, binary});
   if (binary) download(result, 'artifact');
   if (r.method === 'POST' && r.path === ROOT) {
-    if (!state.session) setSession(result.id);
+    setSession(result.id);
     notice('已创建会话：' + result.id + '。请保留 ID，下载结果后释放。');
   }
-  if (r.method === 'DELETE' && r.path === `${ROOT}/${encodeURIComponent(state.session)}`) setSession('');
+  if (r.method === 'DELETE' && result?.deleted && state.sessions.has(result.id)) forgetSession(result.id);
 }); };
 $('copy-curl').onclick = () => action(async () => {
   const r = referenceRequest(), quote = text => "'" + text.replaceAll("'", "'\\''") + "'";
@@ -342,4 +407,4 @@ async function loadReference() {
   }
   first?.click();
 }
-controls(); loadReference().catch(e => notice(e.message, true));
+setSession(''); loadReference().catch(e => notice(e.message, true));
