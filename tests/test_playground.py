@@ -1,10 +1,12 @@
 import base64
 import json
+import io
 import os
 from pathlib import Path
 from types import SimpleNamespace
 import sys
 import unittest
+import zipfile
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/serving"))
@@ -32,6 +34,24 @@ class PlaygroundTests(unittest.TestCase):
             result = self.call("/ui/config")
             self.assertEqual(result["statusCode"], 200)
             self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "fixture"})
+            cloud.assert_not_called()
+
+    def test_packaged_guide_downloads_match_sources_without_cloud_access(self):
+        root = Path(__file__).resolve().parents[1]
+        with patch.dict(os.environ, {"AGENTS_API_UI_ENABLED": "true"}, clear=True), patch.object(index, "cloud") as cloud:
+            for name in ("TRY-IMAGES", "BEST-PRACTICES", "QUICKSTART"):
+                result = self.call("/ui/guides/" + name + ".pdf")
+                self.assertEqual(result["headers"]["Content-Type"], "application/pdf")
+                self.assertIn("attachment", result["headers"]["Content-Disposition"])
+                self.assertEqual(base64.b64decode(result["body"]), (playground.DIRECTORY / "guides" / (name + ".pdf")).read_bytes())
+            result = self.call("/ui/guides/agents-api-guides.zip")
+            self.assertEqual(result["headers"]["Content-Type"], "application/zip")
+            with zipfile.ZipFile(io.BytesIO(base64.b64decode(result["body"]))) as archive:
+                for name in ("TRY-IMAGES", "BEST-PRACTICES", "QUICKSTART"):
+                    self.assertEqual(archive.read(name + ".md"), (root / "shared" / (name + ".md")).read_bytes())
+                self.assertEqual(archive.read("images/experience/qoder-pat.webp"), (root / "shared/images/experience/qoder-pat.webp").read_bytes())
+            for path in ("/ui/guides/manifest.json", "/ui/guides/../../index.py", "/ui/guides/.env"):
+                self.assertEqual(self.call(path)["statusCode"], 404)
             cloud.assert_not_called()
 
     def test_request_ids_cover_success_and_errors_without_trusting_client_headers(self):

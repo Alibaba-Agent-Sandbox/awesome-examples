@@ -15,6 +15,7 @@ python scripts/check_docs.py
 python scripts/build_ui_reference.py --check
 npm ci --ignore-scripts
 node scripts/build_ui_vendor.cjs --check
+node scripts/build_ui_guides.cjs --check
 npx playwright install chromium
 npm run test:ui
 ```
@@ -34,3 +35,5 @@ Use a scoped issue and branch, Conventional Commits and a pull request explainin
 The Chromium UI checks use a deterministic local HTTP/worker fixture. They check access without an application key, session/file/task controls, sanitized Markdown, read-retry recovery, final result synchronization, guide drafts, downloads, reference requests and mobile layout; they are not real inference. After changing `shared/openapi.yaml`, run `python scripts/build_ui_reference.py` and commit the generated `shared/serving/ui/openapi.json` alongside it. The pinned Marked and DOMPurify browser bundles and licenses are copied by `node scripts/build_ui_vendor.cjs`; commit vendor files and lockfile together. The `--check` mode verifies exact bytes against the locked packages. No CDN is required. Domain tests exercise the fc3-domain challenge flow without cloud writes; separately verify real DNS, FC routing and proof-function cleanup before claiming a working domain.
 
 CI also builds `shared/serving/Dockerfile` and checks its default HTTP entrypoint and packaged UI assets without network access. This image serves port 8080 using `serve.py`; the native Python FC recipes continue to use `index.handler`. Container deployment uses the FC role's injected environment credentials and the platform-provided `FC_ACCOUNT_ID` for optional domain issuance (local runs can explicitly set `ALIBABA_CLOUD_ACCOUNT_ID`). Building or running the image locally does not establish a complete FC container deployment.
+
+The guide sources are `shared/TRY-IMAGES.md`, `shared/BEST-PRACTICES.md` and `shared/QUICKSTART.md`. After editing them or their images, run `node scripts/build_ui_guides.cjs` with Chromium and Noto CJK fonts installed (`CHROME_PATH` may select a local executable). Commit the generated article, HTML, PDFs, offline archive and manifest. The check mode verifies source and output hashes without rerendering PDFs. The Serving image job exports its tested image as a short-lived Actions artifact; exporting does not publish to a registry.
