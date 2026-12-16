@@ -118,6 +118,20 @@ class ProxyTests(unittest.TestCase):
             with self.assertRaises(model_proxy.ProxyError):
                 model_proxy.verify(issued["model_key"])
 
+    def test_qoder_personal_token_is_explicit_and_does_not_use_sa_exchange(self):
+        with patch.dict(os.environ, {"AGENT_ID": "qoder", "QODER_PAT": "personal-fixture",
+                "QODER_SERVICE_ACCOUNT_KEY": "", "MODEL_PROXY_URL": ""}):
+            with patch.object(model_proxy.httpx, "post") as exchange:
+                issued = model_proxy.credentials("s")
+                self.assertEqual(issued["qoder_auth"], "pat")
+                self.assertEqual(issued["model_key"], "personal-fixture")
+                self.assertIsNone(issued["credential_expires_at"])
+                exchange.assert_not_called()
+            with patch.dict(os.environ, {"QODER_SERVICE_ACCOUNT_KEY": "sa-fixture"}):
+                with self.assertRaises(model_proxy.ProxyError) as caught:
+                    model_proxy.credentials("s")
+                self.assertEqual(caught.exception.code, "ambiguous_qoder_auth_configuration")
+
     def test_disallowed_model_and_route_never_reach_upstream(self):
         token = model_proxy.credentials("s")["model_key"]
         for path, model in (("/model/v1/models", "fixture"), ("/model/v1/responses", "other")):

@@ -1,0 +1,6 @@
+{
+  "name": "agent-api-examples-tests",
+  "private": true,
+  "scripts": {"test:ui": "node tests/playground.cjs"},
+  "devDependencies": {"playwright": "1.57.0"}
+}

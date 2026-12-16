@@ -1,0 +1,2474 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Native coding-agent session API",
+    "version": "2026-12-15",
+    "description": "Business HTTP contract shared by six example deployments. One native agent and model are fixed per deployment. This is not full OpenAI Agents API compatibility. Bodies are at most 2 MiB; duplicate or unknown query parameters are rejected. See API.en.md for semantics, limits and cleanup."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "ApplicationBearer": []
+    }
+  ],
+  "paths": {
+    "/v1/agents/preview-domain": {
+      "post": {
+        "operationId": "issuePreviewDomain",
+        "summary": "Issue a temporary preview domain",
+        "description": "Optional deployment route. Requires AGENTS_API_DOMAIN_ENABLED=true and FC execution-role permissions. Creates an ownership-proof function, requests a Serverless Devs temporary domain, removes the proof function and binds this deployment. The default binding is HTTP, without a TLS certificate. The issuer policy is one day; no exact expiry is returned. Inspect reported resources after a partial failure before explicitly retrying. Does not create an Agent session.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Temporary domain bound to this deployment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewDomain"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "post": {
+        "operationId": "createSession",
+        "summary": "Create a session",
+        "description": "Provision a private Sandbox. Optional initial input starts a turn; list turns to find its ID. Idempotency-Key is rejected.",
+        "requestBody": {
+          "required": false,
+          "description": "UTF-8 JSON object, at most 2 MiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSession"
+              },
+              "example": {
+                "metadata": {
+                  "task": "sales"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create a session. Returns Session.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "getSession",
+        "summary": "Retrieve a session",
+        "description": "Read current session state and metadata. The session expires with its instance.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve a session. Returns Session.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "updateSession",
+        "summary": "Replace session metadata",
+        "description": "Replace all metadata. Send {} or null as the metadata value to clear the map.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "UTF-8 JSON object, at most 2 MiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceMetadata"
+              },
+              "example": {
+                "metadata": {
+                  "purpose": "sales"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replace session metadata. Returns Session.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSession",
+        "summary": "Delete a session and release its instance",
+        "description": "Release the instance, including its workspace, history and artifact snapshots. Further requests with the ID receive 404.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delete a session and release its instance. Returns SessionDeleted.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDeleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/events": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "post": {
+        "operationId": "submitEvent",
+        "summary": "Submit a message or cancel the active turn",
+        "description": "Accept one user message or cancellation. One active turn per session. Poll the returned ID. A later message resumes the same native session; active input returns 409.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "UTF-8 JSON object, at most 2 MiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitEvent"
+              },
+              "examples": {
+                "message": {
+                  "value": {
+                    "events": [
+                      {
+                        "type": "agent.session.input.message",
+                        "input": [
+                          {
+                            "type": "message",
+                            "role": "user",
+                            "content": [
+                              {
+                                "type": "input_text",
+                                "text": "Read the existing result.md with Python. Append the sum of its first line and 7, as a decimal number followed by one newline. Keep the first line. Reply briefly."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "cancel": {
+                  "value": {
+                    "events": [
+                      {
+                        "type": "agent.session.input.cancel"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Submit a message or cancel the active turn. Returns Turn.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/turns": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "listTurns",
+        "summary": "List turns in a session",
+        "description": "Order by turn creation time, then by ID when timestamps tie.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/order"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List turns in a session. Returns TurnPage.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/turns/{turn_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "getTurn",
+        "summary": "Retrieve a turn and its result",
+        "description": "Read the execution state or final result. A failed turn is a successful lookup with status failed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/turn_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve a turn and its result. Returns Turn.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/items": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "listSessionItems",
+        "summary": "List messages in a session",
+        "description": "Read user messages and successful final assistant replies across the session, in recording order.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/order"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List messages in a session. Returns MessagePage.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/turns/{turn_id}/items": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "listTurnItems",
+        "summary": "List messages in a turn",
+        "description": "Read the user message and any final assistant reply for this turn, in recording order.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/turn_id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/order"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List messages in a turn. Returns MessagePage.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/artifacts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "listArtifacts",
+        "summary": "List artifacts in a session",
+        "description": "Order by publication time and ID. A successful turn can publish one snapshot of the regular workspace file result.md, up to 256 KiB.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/order"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          },
+          {
+            "$ref": "#/components/parameters/environment_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List artifacts in a session. Returns ArtifactPage.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/artifacts/{artifact_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "getArtifact",
+        "summary": "Retrieve artifact metadata",
+        "description": "Read metadata about the immutable snapshot published by one turn.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/artifact_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve artifact metadata. Returns Artifact.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Artifact"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteArtifact",
+        "summary": "Delete a published artifact",
+        "description": "Remove just this published snapshot. The workspace file and snapshots from other turns remain available.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/artifact_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delete a published artifact. Returns ArtifactDeleted.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactDeleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/artifacts/{artifact_id}/content": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "downloadArtifact",
+        "summary": "Download a file by artifact ID",
+        "description": "Download the unmodified bytes of this published snapshot. It can be empty.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/artifact_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw snapshot bytes (0–262,144).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              },
+              "Content-Disposition": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "attachment; filename=\"result.md\""
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/turns/{turn_id}/artifacts/result.md": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BetaHeader"
+        }
+      ],
+      "get": {
+        "operationId": "downloadTurnArtifact",
+        "summary": "Download result.md by turn ID",
+        "description": "Download the same published snapshot by turn ID and the fixed filename. Deleting that snapshot invalidates both download URLs.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/turn_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw snapshot bytes (0–262,144).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              },
+              "Content-Disposition": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "attachment; filename=\"result.md\""
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/files": {
+      "get": {
+        "operationId": "listFiles",
+        "summary": "List uploaded input files",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/order"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "uploadFile",
+        "summary": "Upload or replace an input file while idle",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUploaded"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileUpload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/files/{file_id}": {
+      "get": {
+        "operationId": "getFile",
+        "summary": "Retrieve input metadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/file_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteFile",
+        "summary": "Delete input while idle",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/file_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/files/{file_id}/content": {
+      "get": {
+        "operationId": "downloadFile",
+        "summary": "Download original uploaded bytes",
+        "description": "Returns the upload snapshot, independent of agent edits to the workspace.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/file_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw snapshot bytes (0–262,144).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              },
+              "Content-Disposition": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "attachment; filename=\"result.md\""
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    },
+    "/v1/agents/sessions/{session_id}/turns/{turn_id}/events": {
+      "get": {
+        "operationId": "listTurnProgress",
+        "summary": "List bounded tool progress metadata; no reasoning or arguments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session_id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/order"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          },
+          {
+            "$ref": "#/components/parameters/turn_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/HttpError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApplicationBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "AGENTS_API_KEY configured on this FC deployment."
+      }
+    },
+    "parameters": {
+      "session_id": {
+        "in": "path",
+        "name": "session_id",
+        "required": true,
+        "description": "Required opaque Session.id from this deployment.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,128}\\.[0-9a-f]{32}$"
+        }
+      },
+      "turn_id": {
+        "in": "path",
+        "name": "turn_id",
+        "required": true,
+        "description": "Required Turn.id in this session.",
+        "schema": {
+          "type": "string",
+          "pattern": "^turn_[0-9a-f]{32}$"
+        }
+      },
+      "artifact_id": {
+        "in": "path",
+        "name": "artifact_id",
+        "required": true,
+        "description": "Required Artifact.id in this session.",
+        "schema": {
+          "type": "string",
+          "pattern": "^art_[0-9a-f]{32}$"
+        }
+      },
+      "BetaHeader": {
+        "in": "header",
+        "name": "OpenAI-Beta",
+        "required": false,
+        "description": "Optional client compatibility header. The example works when omitted.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "agents=v1"
+      },
+      "IdempotencyKey": {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false,
+        "description": "Per-session event key. Identical text and output_paths, or cancellation, return the original turn. Conflicting input returns 409. Stored with the instance; no exactly-once external side-effect guarantee.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[!-~]{1,256}$",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "limit": {
+        "in": "query",
+        "name": "limit",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 100
+        },
+        "description": "Page size. Send unsigned decimal digits without leading zeros."
+      },
+      "order": {
+        "in": "query",
+        "name": "order",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "default": "desc"
+        },
+        "description": "List direction. Keep the same sort and filters on subsequent requests."
+      },
+      "after": {
+        "in": "query",
+        "name": "after",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Exclusive ID from the same filtered collection, normally the previous page’s last_id. Omit for the first page."
+      },
+      "environment_id": {
+        "in": "query",
+        "name": "environment_id",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Only artifacts for this exact Session.environment.id. A nonmatching value returns an empty first page."
+      },
+      "file_id": {
+        "in": "path",
+        "name": "file_id",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^file_[0-9a-f]{32}$"
+        }
+      }
+    },
+    "headers": {
+      "NoStore": {
+        "description": "Returned for every response.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "no-store"
+        }
+      }
+    },
+    "responses": {
+      "HttpError": {
+        "description": "Request or execution-path error. Inspect error.code; see API.en.md for HTTP statuses and recovery.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HttpError"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "PreviewDomain": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "domain_name",
+          "url",
+          "protocol",
+          "expires_at",
+          "validity",
+          "https_configured"
+        ],
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "null",
+            "description": "The issuer does not return an exact expiry."
+          },
+          "validity": {
+            "type": "string"
+          },
+          "https_configured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Metadata": {
+        "type": "object",
+        "maxProperties": 16,
+        "propertyNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "additionalProperties": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "description": "String map. Key and value limits count Unicode characters. An empty map is valid."
+      },
+      "UserText": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 16000,
+        "description": "Must contain a non-whitespace character. The service enforces a limit of 16,000 UTF-8 bytes over the whole string, including whitespace."
+      },
+      "InputText": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "input_text"
+          },
+          "text": {
+            "$ref": "#/components/schemas/UserText"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ]
+      },
+      "OutputText": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "output_text"
+          },
+          "text": {
+            "type": "string",
+            "description": "Final reply, up to 65,536 UTF-8 bytes."
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ]
+      },
+      "InputMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "user"
+          },
+          "type": {
+            "type": "string",
+            "const": "message",
+            "default": "message"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputText"
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ]
+      },
+      "InputMessages": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InputMessage"
+        },
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "CreateSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "$ref": "#/components/schemas/AgentID"
+          },
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentID"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "The model name configured on the deployment (MODEL_NAME)."
+                  }
+                },
+                "required": [
+                  "model"
+                ]
+              }
+            ]
+          },
+          "environment": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "agent_sandbox"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "default": {
+              "type": "agent_sandbox"
+            }
+          },
+          "input": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserText"
+              },
+              {
+                "$ref": "#/components/schemas/InputMessages"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "metadata": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Metadata"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": {}
+          },
+          "stream": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "description": "All fields are optional. Empty body or {} creates an idle session. Each accepted request provisions a private instance. The model is fixed. Idempotency-Key on creation is rejected; do not automatically replay an uncertain create."
+      },
+      "ReplaceMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metadata": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Metadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "metadata"
+        ],
+        "description": "Replace the entire map. Null and {} both clear all entries."
+      },
+      "MessageEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "agent.session.input.message"
+          },
+          "input": {
+            "$ref": "#/components/schemas/InputMessages"
+          },
+          "output_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileName"
+            },
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "description": "Required output filenames relative to outputs/. Missing or invalid outputs fail the turn. Omission captures the bounded files present at completion."
+          }
+        },
+        "required": [
+          "type",
+          "input"
+        ]
+      },
+      "CancelEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "agent.session.input.cancel"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "SubmitEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/MessageEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CancelEvent"
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        },
+        "required": [
+          "events"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Opaque session ID returned by this FC deployment."
+          },
+          "object": {
+            "type": "string",
+            "const": "agent.session"
+          },
+          "agent": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/AgentID"
+              },
+              "model": {
+                "type": "string",
+                "description": "The model name configured on the deployment (MODEL_NAME)."
+              }
+            },
+            "required": [
+              "id",
+              "model"
+            ]
+          },
+          "environment": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "agent_sandbox"
+              },
+              "id": {
+                "type": "string",
+                "description": "Sandbox instance ID from Session.environment.id."
+              },
+              "workspace_directory": {
+                "type": "string",
+                "description": "Absolute path inside the Sandbox."
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "workspace_directory"
+            ]
+          },
+          "created_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "last_active_at": {
+            "type": "integer",
+            "description": "Unix seconds at the most recent session state change. Reads do not update this value."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "in_progress"
+            ]
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "required_actions": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "usage": {
+            "type": "null"
+          },
+          "error": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "agent",
+          "environment",
+          "created_at",
+          "last_active_at",
+          "status",
+          "metadata",
+          "required_actions",
+          "usage",
+          "error"
+        ]
+      },
+      "TurnError": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "server_error"
+          },
+          "message": {
+            "type": "string",
+            "description": "Execution or artifact failure code; no native stderr or sensitive upstream response."
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "Turn": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "agent.session.turn"
+          },
+          "id": {
+            "type": "string",
+            "description": "Opaque turn ID returned for this session."
+          },
+          "agent_id": {
+            "$ref": "#/components/schemas/AgentID"
+          },
+          "session_id": {
+            "type": "string",
+            "description": "Opaque session ID returned by this FC deployment."
+          },
+          "subagent_id": {
+            "type": "null"
+          },
+          "usage": {
+            "type": "null"
+          },
+          "created_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "started_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "completed_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Unix time in seconds, or null while the turn is running."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "completed",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TurnError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_text": {
+            "type": "string",
+            "description": "Only on a completed turn. Final reply, up to 65,536 UTF-8 bytes."
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "description": "Paths of retained snapshots, only on a completed turn. Up to eight outputs plus the optional legacy result.md."
+          },
+          "native_usage": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "Native-reported usage; runtime-dependent cumulative or per-call scope, not a billing ledger."
+          },
+          "usage_scope": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "native_reported",
+              null
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "agent_id",
+          "session_id",
+          "subagent_id",
+          "usage",
+          "created_at",
+          "started_at",
+          "completed_at",
+          "status",
+          "error",
+          "native_usage",
+          "usage_scope"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "completed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "output_text",
+                "artifacts"
+              ]
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "output_text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "artifacts"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "in_progress"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "completed_at": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "completed_at": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "failed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "error": {
+                  "$ref": "#/components/schemas/TurnError"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "error": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Message": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Opaque message ID. Use as a cursor in the corresponding items list."
+          },
+          "type": {
+            "type": "string",
+            "const": "message"
+          },
+          "turn_id": {
+            "type": "string",
+            "description": "Opaque turn ID returned for this session."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "phase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "const": "final_answer"
+              }
+            ]
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/InputText"
+                },
+                {
+                  "$ref": "#/components/schemas/OutputText"
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "turn_id",
+          "role",
+          "status",
+          "phase",
+          "content"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "const": "user"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "phase": {
+                  "type": "null"
+                },
+                "content": {
+                  "items": {
+                    "$ref": "#/components/schemas/InputText"
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "phase": {
+                  "type": "string",
+                  "const": "final_answer"
+                },
+                "content": {
+                  "items": {
+                    "$ref": "#/components/schemas/OutputText"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Artifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "agent.session.artifact"
+          },
+          "id": {
+            "type": "string",
+            "description": "Opaque artifact ID returned for this session."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "Opaque session ID returned by this FC deployment."
+          },
+          "environment_id": {
+            "type": "string",
+            "description": "Sandbox instance ID from Session.environment.id."
+          },
+          "turn_id": {
+            "type": "string",
+            "description": "Opaque turn ID returned for this session."
+          },
+          "created_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the workspace: outputs/filename or legacy result.md."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "environment_id",
+          "turn_id",
+          "created_at",
+          "path",
+          "size_bytes"
+        ]
+      },
+      "SessionDeleted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Opaque session ID returned by this FC deployment."
+          },
+          "object": {
+            "type": "string",
+            "const": "agent.session.deleted"
+          },
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "deleted"
+        ]
+      },
+      "ArtifactDeleted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Opaque artifact ID returned for this session."
+          },
+          "object": {
+            "type": "string",
+            "const": "agent.session.artifact.deleted"
+          },
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "deleted"
+        ]
+      },
+      "TurnPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "maxItems": 100
+          },
+          "first_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First item ID on this page. Null on an empty page."
+          },
+          "last_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last item ID on this page. Use as after. Null on an empty page."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True if more items follow in the requested order."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "first_id",
+          "last_id",
+          "has_more"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "maxItems": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "first_id": {
+                  "type": "null"
+                },
+                "last_id": {
+                  "type": "null"
+                },
+                "has_more": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "first_id": {
+                  "type": "string"
+                },
+                "last_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "MessagePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "maxItems": 100
+          },
+          "first_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First item ID on this page. Null on an empty page."
+          },
+          "last_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last item ID on this page. Use as after. Null on an empty page."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True if more items follow in the requested order."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "first_id",
+          "last_id",
+          "has_more"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "maxItems": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "first_id": {
+                  "type": "null"
+                },
+                "last_id": {
+                  "type": "null"
+                },
+                "has_more": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "first_id": {
+                  "type": "string"
+                },
+                "last_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ArtifactPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Artifact"
+            },
+            "maxItems": 100
+          },
+          "first_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First item ID on this page. Null on an empty page."
+          },
+          "last_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last item ID on this page. Use as after. Null on an empty page."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True if more items follow in the requested order."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "first_id",
+          "last_id",
+          "has_more"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "maxItems": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "first_id": {
+                  "type": "null"
+                },
+                "last_id": {
+                  "type": "null"
+                },
+                "has_more": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "first_id": {
+                  "type": "string"
+                },
+                "last_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "HttpError": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Machine-readable failure code. See API.en.md."
+              },
+              "message": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "invalid_request_error",
+                  "authentication_error",
+                  "not_found_error",
+                  "conflict_error",
+                  "server_error"
+                ]
+              },
+              "param": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "type",
+              "param"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "Present only for sandbox_cleanup_pending. Use to retry session deletion."
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "error": {
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "const": "sandbox_cleanup_pending"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "id"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "AgentID": {
+        "type": "string",
+        "enum": [
+          "codex",
+          "claude-code",
+          "qwen-code",
+          "opencode",
+          "qoder",
+          "antigravity"
+        ],
+        "description": "Must equal the agent configured on this deployment."
+      },
+      "FileName": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$",
+        "maxLength": 128,
+        "description": "A single filename under inputs/ or outputs/. No directory components."
+      },
+      "File": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "const": "agent.session.file"
+          },
+          "path": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "path",
+          "created_at",
+          "size_bytes"
+        ]
+      },
+      "FileUploaded": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "const": "agent.session.file"
+          },
+          "path": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "path",
+          "created_at",
+          "size_bytes",
+          "sha256"
+        ]
+      },
+      "FileUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "$ref": "#/components/schemas/FileName"
+          },
+          "content_base64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "At most 1 MiB decoded bytes."
+          }
+        },
+        "required": [
+          "path",
+          "content_base64"
+        ]
+      },
+      "FileDeleted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Opaque artifact ID returned for this session."
+          },
+          "object": {
+            "type": "string",
+            "const": "agent.session.file.deleted"
+          },
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "deleted"
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "turn_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "type": {
+            "const": "tool"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "pending"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "turn_id",
+          "created_at",
+          "type",
+          "name",
+          "status"
+        ]
+      },
+      "FilePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/File"
+            },
+            "maxItems": 100
+          },
+          "first_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First item ID on this page. Null on an empty page."
+          },
+          "last_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last item ID on this page. Use as after. Null on an empty page."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True if more items follow in the requested order."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "first_id",
+          "last_id",
+          "has_more"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "maxItems": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "first_id": {
+                  "type": "null"
+                },
+                "last_id": {
+                  "type": "null"
+                },
+                "has_more": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "first_id": {
+                  "type": "string"
+                },
+                "last_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ProgressPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Progress"
+            },
+            "maxItems": 100
+          },
+          "first_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First item ID on this page. Null on an empty page."
+          },
+          "last_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last item ID on this page. Use as after. Null on an empty page."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True if more items follow in the requested order."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "first_id",
+          "last_id",
+          "has_more"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "maxItems": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "first_id": {
+                  "type": "null"
+                },
+                "last_id": {
+                  "type": "null"
+                },
+                "has_more": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "first_id": {
+                  "type": "string"
+                },
+                "last_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

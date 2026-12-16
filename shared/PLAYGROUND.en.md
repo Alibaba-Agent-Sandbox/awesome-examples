@@ -1,0 +1,73 @@
+# Playground and temporary domain
+
+[简体中文](PLAYGROUND.md) · [Deployment](DEPLOY.en.md) · [HTTP API](API.en.md)
+
+Deploy one Sandbox template, then the selected agent's Serving function. Configure the real template ID, agent, model and authentication in Serving. Other Agents keep long-lived model keys in Serving; Qoder PAT mode passes the personal credential to the session Sandbox at runtime. Each session runs in its own Sandbox; the UI and API use the same Serving deployment.
+
+## Enable the UI
+
+Set the following in your deployment terminal, then run the usual `s build` and `s deploy`:
+
+```bash
+export AGENTS_API_UI_ENABLED=true
+```
+
+Open `/ui` (or `/`) on Serving. The static page and documentation are public. Connect with the deployment's `AGENTS_API_KEY` to perform operations. Do not enter a Sandbox Team Key, model key or Qoder PAT. The application key stays in page memory and must be entered again after a reload. The current UI uses Chinese labels.
+
+- The playground creates or connects a session, uploads files, submits tasks, polls tool progress, cancels work, downloads artifacts and releases the session. Its sample prepares a CSV task producing JSON, a report and a chart.
+- The reference shows each operation's parameters, nested input and response schemas, allows real requests, and copies cURL with an environment-variable placeholder for authentication. The downloadable OpenAPI follows the repository contract.
+
+One page retains one active session and displays the latest 100 records per collection. Use the reference's pagination inputs for older records. Polling stops when a turn finishes, the page is hidden, a request fails or four minutes elapse; refresh manually to check again. Polling renews the Sandbox lifetime. Closing the page does not release it. Keep the Session ID, download outputs and release the session explicitly. A timeout does not prove a write failed; the UI does not replay writes automatically.
+
+Omit the variable or set `AGENTS_API_UI_ENABLED=false` to return 404 for all UI assets, documentation and configuration routes while keeping business APIs available.
+
+## Request a test domain with cURL
+
+Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the permissions below through the function's `props.role`. The route uses temporary RAM credentials from the FC context. It accepts no caller-supplied cloud credentials, account, region or function. Its target is the deployment's `EXAMPLE_NAME` in `SANDBOX_REGION`.
+
+```bash
+curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
+  -H "Authorization: Bearer $AGENTS_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data '{}'
+```
+
+Use the initial FC HTTP trigger URL as `AGENTS_API_URL`. Following `fc3-domain`, the route obtains a challenge, creates a temporary verification function, requests a `*.fc.devsapp.net` domain, deletes the helper and binds the current Serving. It returns `domain_name`, `url`, `protocol`, `https_configured`, `validity` and `expires_at`. The issuer provides no precise expiry timestamp, so `expires_at` is `null`.
+
+The current official policy permits test use for one day. Call the route again after expiry; it does not renew automatically or delete Serving. An existing binding to another function or path returns `domain_binding_conflict` without overwriting it. [Validity policy](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain implementation](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
+
+Automatic issuance configures HTTP only; it does not issue a TLS certificate. Check the returned protocol. Configure HTTPS or use an existing HTTPS application endpoint before entering an application key and testing authenticated APIs over a public network. Changing the URL scheme alone does not configure TLS.
+
+Failed helper cleanup returns `domain_helper_cleanup_pending` with the remaining function identity. Failed binding returns `domain_binding_pending` with the domain. Inspect those resources before an explicit retry. The shared `serverless-devs-check` service is retained because other Serverless Devs applications may use it.
+
+## Domain permissions
+
+These permissions apply to optional domain issuance. Original Sandbox Team Key, template, deployment and model permissions remain separate. A RAM administrator attaches the policy to the actual execution role, trusts `fc.aliyuncs.com`, and assigns that role to Serving. Never pass its credentials to the browser or Sandbox.
+
+| Function | RAM Action | Resource scope |
+| --- | --- | --- |
+| Inspect Serving; create/delete the verification function | `fc:GetFunction`, `fc:CreateFunction`, `fc:DeleteFunction` | Policy uses `*`; code targets Serving and the challenge function |
+| Inspect/create the verification service | `fc:GetService`, `fc:CreateService` | `*`; legacy FC `serverless-devs-check` service |
+| Create/delete the helper HTTP trigger | `fc:CreateTrigger`, `fc:DeleteTrigger` | `*`; this request's verification function |
+| Inspect/bind the domain | `fc:GetCustomDomain`, `fc:CreateCustomDomain` | `*`; current deployment's domain |
+
+```json
+{"Version":"1","Statement":[{"Effect":"Allow","Action":["fc:GetFunction","fc:CreateFunction","fc:DeleteFunction","fc:GetService","fc:CreateService","fc:CreateTrigger","fc:DeleteTrigger","fc:GetCustomDomain","fc:CreateCustomDomain"],"Resource":"*"}]}
+```
+
+The policy limits actions but retains the listed account-wide resource scope. A fixed target in code is not a single-function RAM grant. An application key cannot replace the role's missing authorization.
+
+## Local Serving and storage
+
+With the server configuration from the deployment guide:
+
+```bash
+pip install -r shared/serving/requirements.txt
+AGENTS_API_UI_ENABLED=true python shared/serving/serve.py --port 8080
+```
+
+Open `http://127.0.0.1:8080/ui`. Local Serving still calls real Sandbox resources. The model proxy must have an HTTPS address reachable from the Sandbox, not the workstation's loopback address. For local domain issuance, also configure the official RAM credential chain and `ALIBABA_CLOUD_ACCOUNT_ID`; the target FC function must already exist.
+
+Session SQLite and files currently reside inside each Sandbox and disappear when it is released. RDS session persistence and OSS artifact storage are possible extensions, not implemented adapters or required resources.
+
+To stop the experience, disable both switches. To remove resources, release sessions, delete this deployment's FC domain binding by its real name, then remove Serving and owned templates using the deployment guide. Disabling UI, domain expiry and Sandbox deletion are separate operations.

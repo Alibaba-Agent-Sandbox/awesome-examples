@@ -12,6 +12,10 @@ pip install --require-hashes -r requirements-dev.txt
 npm ci --prefix codex-agents-apis/sandbox --include=optional --ignore-scripts
 PATH="$PWD/codex-agents-apis/sandbox/node_modules/.bin:$PATH" python -m unittest discover -s tests -v
 python scripts/check_docs.py
+python scripts/build_ui_reference.py --check
+npm ci --ignore-scripts
+npx playwright install chromium
+npm run test:ui
 ```
 
 The HTTP tests validate observed replies against `shared/openapi.yaml`. The Codex test must run with the pinned executable; a missing-executable skip is not acceptance.
@@ -20,8 +24,10 @@ Image tests load adapters from `/opt/agent-api`, not the mounted source checkout
 
 CI builds all six images from the repository root, verifies service registration and worker health, and runs actual native tools against deterministic local model protocols. Claude Code, Qwen Code, OpenCode and Antigravity use `tests/native_roundtrip.py`; Codex uses `tests/test_codex.py`. They assert two-turn continuation and exact file bytes. `tests/qoder_callback.py` checks the actual Qoder SDK/CLI host callback and controlled authentication failure; it does **not** establish successful Qoder inference. CI also validates all six Serverless Devs recipes and builds the shared FC payload with placeholder credentials.
 
-For a real deployment, follow the selected example's README and run `python3 shared/example.py`. This creates a billable instance, invokes the configured model, downloads and independently checks three output files across two turns, then requests deletion. Independently confirm cleanup through the cloud control API or console. Real Qoder testing needs an authorized Service Account; Claude Code and Antigravity need their respective model protocols and credentials. Local protocol fixtures, real models, image builds and full cloud deployments are separate validation scopes.
+For a real deployment, follow the selected example's README and run `python3 shared/example.py`. This creates a billable instance, invokes the configured model, downloads and independently checks three output files across two turns, then requests deletion. Independently confirm cleanup through the cloud control API or console. Real Qoder testing needs a personal PAT or authorized Service Account; Claude Code and Antigravity need their respective model protocols and credentials. Local protocol fixtures, real models, image builds and full cloud deployments are separate validation scopes.
 
-Pin native dependencies and update lockfiles together. Regenerate Python locks with `uv pip compile --generate-hashes` using the Python version stated in each lock's header. Never place upstream model keys, Team keys, private logs or build output in commits. The trusted Serving process owns upstream model authentication; the Sandbox receives temporary credentials only.
+Pin native dependencies and update lockfiles together. Regenerate Python locks with `uv pip compile --generate-hashes` using the Python version stated in each lock's header. Never place upstream model keys, Team keys, private logs or build output in commits. Serving owns upstream model authentication. The explicit Qoder PAT configuration passes a personal token to the native runtime in its session Sandbox; the SA configuration and other Agents use temporary credentials. Keep this difference visible in documentation and verification.
 
 Use a scoped issue and branch, Conventional Commits and a pull request explaining the problem, resulting behavior, validation and limitations. Require CI before merging. Add an English decision record under `.agents/notes/` and a dated verification summary under `.agents/evidence/verify/`; preserve earlier records. Keep full run logs outside the repository or in CI. Report failures and missing credentials separately from passes. See [engineering records](.agents/README.md).
+
+The Chromium UI check uses a deterministic local HTTP/worker fixture. It checks authentication, session/file/task controls, escaping, downloads, reference requests and mobile layout; it is not real inference. After changing `shared/openapi.yaml`, run `python scripts/build_ui_reference.py` and commit the generated `shared/serving/ui/openapi.json` alongside it. Domain tests exercise the fc3-domain challenge flow without cloud writes; separately verify real DNS, FC routing and proof-function cleanup before claiming a working domain.

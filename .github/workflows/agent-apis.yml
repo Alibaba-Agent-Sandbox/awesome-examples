@@ -21,12 +21,16 @@ jobs:
           pip install -r shared/serving/requirements.txt
           pip install --require-hashes -r requirements-dev.txt
           npm ci --prefix codex-agents-apis/sandbox --include=optional --ignore-scripts
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
           echo "$PWD/codex-agents-apis/sandbox/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Check API behavior, real Codex and documents
         run: |
           codex --version
           python -m unittest discover -s tests -v
           python scripts/check_docs.py
+          python scripts/build_ui_reference.py --check
+          npm run test:ui
       - name: Verify six FC recipes and build shared payload with placeholder credentials
         env:
           EXAMPLE_NAME: agents-ci

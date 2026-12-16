@@ -21,10 +21,13 @@ resources:
         SANDBOX_TEAM_ID: ${env('SANDBOX_TEAM_ID')}
         SANDBOX_TEMPLATE_ID: ${env('SANDBOX_TEMPLATE_ID')}
         SANDBOX_API_KEY: ${env('SANDBOX_API_KEY')}
+        AGENTS_API_UI_ENABLED: ${env('AGENTS_API_UI_ENABLED', 'false')}
+        AGENTS_API_DOMAIN_ENABLED: ${env('AGENTS_API_DOMAIN_ENABLED', 'false')}
         AGENTS_API_KEY: ${env('AGENTS_API_KEY')}
         MODEL_PROXY_URL: ${env('AGENTS_API_URL')}
         MODEL_NAME: ${env('MODEL_NAME')}
-        QODER_SERVICE_ACCOUNT_KEY: ${env('QODER_SERVICE_ACCOUNT_KEY')}
+        QODER_PAT: ${env('QODER_PAT', '')}
+        QODER_SERVICE_ACCOUNT_KEY: ${env('QODER_SERVICE_ACCOUNT_KEY', '')}
       triggers:
         - triggerName: agents-http
           triggerType: http

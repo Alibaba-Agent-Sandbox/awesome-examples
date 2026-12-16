@@ -14,6 +14,32 @@ servers:
 security:
 - ApplicationBearer: []
 paths:
+  /v1/agents/preview-domain:
+    post:
+      operationId: issuePreviewDomain
+      summary: Issue a temporary preview domain
+      description: Optional deployment route. Requires AGENTS_API_DOMAIN_ENABLED=true and FC execution-role
+        permissions. Creates an ownership-proof function, requests a Serverless Devs temporary domain,
+        removes the proof function and binds this deployment. The default binding is HTTP, without a TLS
+        certificate. The issuer policy is one day; no exact expiry is returned. Inspect reported resources
+        after a partial failure before explicitly retrying. Does not create an Agent session.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: Temporary domain bound to this deployment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewDomain'
+        default:
+          $ref: '#/components/responses/HttpError'
   /v1/agents/sessions:
     parameters:
     - $ref: '#/components/parameters/BetaHeader'
@@ -619,6 +645,25 @@ components:
           schema:
             $ref: '#/components/schemas/HttpError'
   schemas:
+    PreviewDomain:
+      type: object
+      additionalProperties: false
+      required: [domain_name, url, protocol, expires_at, validity, https_configured]
+      properties:
+        domain_name:
+          type: string
+        url:
+          type: string
+          format: uri
+        protocol:
+          type: string
+        expires_at:
+          type: 'null'
+          description: The issuer does not return an exact expiry.
+        validity:
+          type: string
+        https_configured:
+          type: boolean
     Metadata:
       type: object
       maxProperties: 16

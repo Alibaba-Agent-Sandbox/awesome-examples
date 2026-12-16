@@ -11,7 +11,7 @@ flowchart LR
     Sandbox -->|短期凭据| FC
     FC -->|服务端模型 Key| Model[模型服务]
     FC -->|仅 Qoder：用 SA Key 换短期 SAT| Qoder[Qoder]
-    Sandbox -->|仅 Qoder：使用 SAT 推理| Qoder
+    Sandbox -->|仅 Qoder：使用 PAT 或 SAT 推理| Qoder
 ```
 
 ## 1. 镜像与模板
@@ -81,7 +81,7 @@ export AGENTS_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32)
 
 `MODEL_BASE_URL` 是协议版本路径之前的 API 根地址，不带 `/v1` 或 `/v1beta`；例如 Qwen 兼容服务可用 `https://dashscope.aliyuncs.com/compatible-mode`。模型必须能完成工具回合，仅能返回普通文本不够。每个 Agent 的 README 列出所需协议。
 
-Qoder 使用固定的官方令牌交换端点。设置 `MODEL_NAME=performance`（或账号可用模型），读取并导出 `QODER_SERVICE_ACCOUNT_KEY`，无需 `MODEL_BASE_URL` 或 `MODEL_API_KEY`。管理员在 Qoder 组织中创建并授权 Service Account。Serving 按官方宿主回调方式申请 `models.read chat.completions`、240 秒 SAT，拒绝缺失或超出期限的回执。[Qoder 官方认证](https://docs.qoder.com/cli/sdk/authentication)
+Qoder 设置 `QODER_PAT` 为自己的个人 PAT，或设置 `QODER_SERVICE_ACCOUNT_KEY` 使用组织短期 SAT；两者不能同时配置。无需 `MODEL_BASE_URL`、`MODEL_API_KEY`。`MODEL_NAME` 填账号可用的实际模型 ID。[Qoder 配置和凭据边界](../qoder-agents-apis/README.md#配置-qoder)。
 
 | 配置 | 来源、用途 |
 | --- | --- |
@@ -89,6 +89,7 @@ Qoder 使用固定的官方令牌交换端点。设置 `MODEL_NAME=performance`�
 | `SANDBOX_API_KEY` | Team 管理员提供；只留在 FC，管理该 Team 的实例 |
 | `AGENTS_API_KEY` | 上述命令由部署者生成；应用 Bearer，也用于签发临时模型凭据；更新部署时复用 |
 | `MODEL_API_KEY` | 模型供应商签发；只留在 FC，不能写入镜像、模板或 Sandbox 环境 |
+| `QODER_PAT` | 仅 Qoder；Account → Integrations 创建，运行时交给本会话 Sandbox 的原生 SDK |
 | `QODER_SERVICE_ACCOUNT_KEY` | 仅 Qoder；组织管理员提供，只留在 FC 交换 SAT |
 | `AGENTS_API_URL` | 实际 FC HTTPS 地址，同时作为临时模型凭据的代理地址 |
 | `EXAMPLE_NAME` | 地域内独立函数名，也是部署身份的一部分 |
@@ -97,7 +98,7 @@ FC 环境变量对有函数配置读取权限的身份可见。保护 Serverless
 
 ```bash
 SANDBOX_API_KEY=build-only MODEL_API_KEY=build-only \
-  QODER_SERVICE_ACCOUNT_KEY=build-only AGENTS_API_KEY=build-only s build
+  QODER_PAT= QODER_SERVICE_ACCOUNT_KEY=build-only AGENTS_API_KEY=build-only s build
 s deploy
 ```
 
@@ -108,7 +109,7 @@ export AGENTS_API_URL='https://实际函数的公网地址'
 s deploy
 ```
 
-这一步使沙箱内的模型请求能回到可信 Serving。占位地址不能创建会话。FC HTTP 触发器允许匿名到达函数，但函数要求应用 Bearer 或短期模型令牌；Sandbox 8080 入口由实例 traffic token 保护。不要向业务调用方分发 Team Key 或模型 Key。
+这一步使沙箱内的模型请求能回到可信 Serving。使用模型代理或 SAT 的部署不能用占位地址创建会话；Qoder PAT 模式不需要模型代理回调。FC HTTP 触发器允许匿名到达函数，但函数要求应用 Bearer 或短期模型令牌；Sandbox 8080 入口由实例 traffic token 保护。不要向业务调用方分发 Team Key 或模型 Key。
 
 ## 4. 调用与定制
 
@@ -124,3 +125,7 @@ s deploy
 - 先下载结果，再 `DELETE /v1/agents/sessions/{id}`。接口成功返回删除确认；404 表示当前目标不可见。超时或 5xx 不证明删除成功，应保留 Session ID 核对或在控制台按 Sandbox ID 清理。
 - 停用应用时，在该示例目录运行 `s remove` 删除本例函数和 HTTP 触发器。在控制台按真实 ID 删除自己创建的 Sandbox 模板，再按实际归属清理镜像。共享 Team、已有 Key 与共享仓库不属于本例自动清理范围。
 - 从旧 Codex 配方升级时，先完成旧会话并下载结果，再更新镜像和 FC。此版改变 worker 协议与 Session 签名，并将 `MODEL_BASE_URL` 改为不含版本路径的 API 根地址；旧 Session 不续接到新 worker。`Artifact.path` 现在是工作区相对路径，解析该字段的客户端需相应调整。
+
+## 浏览器体验
+
+部署同一个 Serving 时设置 `AGENTS_API_UI_ENABLED=true`。可选域名路由承接「模板 → Serving → cURL 申请域名 → 浏览器测试」的流程。见 [UI、域名权限与本地 SQLite](PLAYGROUND.md)。

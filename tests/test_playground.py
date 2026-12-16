@@ -1,0 +1,48 @@
+import base64
+import json
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/serving"))
+import index
+import playground
+
+
+class PlaygroundTests(unittest.TestCase):
+    def call(self, path, method="GET", auth=None):
+        headers = {} if auth is None else {"Authorization": "Bearer " + auth}
+        return index.handler(json.dumps({"rawPath": path, "headers": headers,
+            "requestContext": {"http": {"method": method}}, "body": "{}"}), None)
+
+    def test_disabled_has_no_public_routes_or_cloud_side_effects(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(index, "cloud") as cloud:
+            for value in ("", "false", "0", "yes"):
+                os.environ["AGENTS_API_UI_ENABLED"] = value
+                for path in (*playground.ASSETS, "/ui/config"):
+                    self.assertEqual(self.call(path)["statusCode"], 404)
+            cloud.assert_not_called()
+
+    def test_public_assets_are_packaged_but_configuration_requires_bearer(self):
+        env = {"AGENTS_API_UI_ENABLED": "true", "AGENTS_API_KEY": "application-secret" * 3,
+               "AGENT_ID": "qoder", "MODEL_NAME": "performance", "QODER_SERVICE_ACCOUNT_KEY": "private-sa",
+               "SANDBOX_API_KEY": "private-team"}
+        with patch.dict(os.environ, env, clear=True), patch.object(index, "cloud") as cloud:
+            for path in playground.ASSETS:
+                result = self.call(path)
+                self.assertEqual(result["statusCode"], 200)
+                body = base64.b64decode(result["body"])
+                self.assertIn("frame-ancestors 'none'", result["headers"]["Content-Security-Policy"])
+                for secret in (env["AGENTS_API_KEY"], "private-sa", "private-team"):
+                    self.assertNotIn(secret.encode(), body)
+            self.assertEqual(self.call("/ui/config")["statusCode"], 401)
+            self.assertEqual(self.call("/ui/config", auth="wrong")["statusCode"], 401)
+            result = self.call("/ui/config", auth=env["AGENTS_API_KEY"])
+            self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "performance"})
+            for path in ("/ui/../index.py", "/ui/%2e%2e/index.py", "/ui/missing", "/ui/.env"):
+                self.assertEqual(self.call(path)["statusCode"], 404)
+            self.assertEqual(self.call("/ui", "POST")["statusCode"], 405)
+            self.assertEqual(self.call(index.ROOT, "POST")["statusCode"], 401)
+            cloud.assert_not_called()

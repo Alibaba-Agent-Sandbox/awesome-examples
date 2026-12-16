@@ -125,3 +125,7 @@ File 字段：`id`、`object:"agent.session.file"`、`path:"inputs/文件名"`�
 轮次中的 `error.message` 可为 `agent_timeout`、`native_turn_failed`、`incomplete_native_result`、`native_session_changed`、`worker_restarted`、`expected_artifact_missing`、`artifact_too_large`、`artifact_not_regular_file`、`artifacts_too_large` 或 `artifact_storage_limit` 等。错误不返回原生 stderr 或上游敏感响应。worker 重启把未完成轮标为 failed，不自动重放。
 
 单轮 180 秒，实例无调用时寿命 600 秒，现有会话的查询也会延长寿命。不要把轮询当作资源自动回收。没有全局会话列表、会话恢复、人工审批、任意 SDK 兼容、全局配额或自动写重试。创建超时和模型副作用均须按实际状态处理。[清理与部署限制](DEPLOY.md#定制和清理)
+
+## 可选 UI 与域名路由
+
+设置 `AGENTS_API_UI_ENABLED=true` 后访问 `/ui`。`POST /v1/agents/preview-domain` 接受空 JSON 对象，需要应用 Bearer、`AGENTS_API_DOMAIN_ENABLED=true` 以及 Serving 执行角色的授权。它为当前部署签发并绑定临时域名，不创建会话。[配置、返回字段与限制](PLAYGROUND.md)。
