@@ -30,11 +30,11 @@ def message(text):
 
 class SessionTests(unittest.TestCase):
     def setUp(self):
-        env = {"AGENTS_API_KEY": "a" * 40, "SANDBOX_API_KEY": "tenant-key",
+        env = {"SANDBOX_API_KEY": "tenant-key",
                "EXAMPLE_NAME": "example", "SANDBOX_TEAM_ID": "team", "SANDBOX_REGION": "cn-hangzhou",
                "SANDBOX_TEMPLATE_ID": "template", "MODEL_BASE_URL": "https://model.example", "MODEL_PROXY_URL": "https://serving.example",
                "MODEL_API_KEY": "model-key", "MODEL_NAME": "example-model"}
-        self.enter(patch.dict(os.environ, env))
+        self.enter(patch.dict(os.environ, env, clear=True))
         self.directory = Path(self.enter(tempfile.TemporaryDirectory()))
         self.runtime = worker.Worker(self.directory)
         self.addCleanup(self.runtime.db.close)
@@ -73,8 +73,8 @@ class SessionTests(unittest.TestCase):
         self.addCleanup(manager.__exit__, None, None, None)
         return value
 
-    def call(self, method, path, body=None, key=None, auth=True):
-        headers = {"Authorization": "Bearer " + os.environ["AGENTS_API_KEY"]} if auth else {}
+    def call(self, method, path, body=None, key=None):
+        headers = {}
         if key:
             headers["Idempotency-Key"] = key
         event = {"rawPath": urlsplit(path).path, "rawQueryString": urlsplit(path).query, "headers": headers, "requestContext": {"http": {"method": method}},
@@ -156,8 +156,7 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.call("DELETE", session), (200, {"object": "agent.session.deleted", "id": session.rsplit("/", 1)[1], "deleted": True}))
         self.cloud.kill.assert_called_once_with("test-sandbox", team_id="team")
 
-    def test_auth_ownership_and_validation_precede_work(self):
-        self.assertEqual(self.call("POST", index.ROOT, auth=False)[0], 401)
+    def test_session_ownership_and_validation_precede_work(self):
         self.assertEqual(self.call("POST", index.ROOT, {"agent": "other"})[0], 400)
         self.cloud.create.assert_not_called()
         self.assertEqual(self.call("DELETE", index.ROOT + "/foreign." + "0" * 32)[0], 404)

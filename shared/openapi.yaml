@@ -1,18 +1,17 @@
 openapi: 3.1.0
 info:
   title: Native coding-agent session API
-  version: '2026-12-15'
+  version: '2026-12-16'
   description: Business HTTP contract shared by six example deployments. One native agent and model are fixed per
     deployment. This is not full OpenAI Agents API compatibility. Bodies are at most 2 MiB; duplicate or unknown
-    query parameters are rejected. See API.en.md for semantics, limits and cleanup.
+    query parameters are rejected. Business routes do not require an application API key.
+    See API.en.md for semantics, limits and cleanup.
 servers:
 - url: https://{fcHost}
   variables:
     fcHost:
       default: your-function.example.invalid
       description: Public FC HTTP trigger hostname from the deployment.
-security:
-- ApplicationBearer: []
 paths:
   /v1/agents/preview-domain:
     post:
@@ -62,6 +61,8 @@ paths:
         '201':
           description: Create a session. Returns Session.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -83,6 +84,8 @@ paths:
         '200':
           description: Retrieve a session. Returns Session.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -111,6 +114,8 @@ paths:
         '200':
           description: Replace session metadata. Returns Session.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -130,6 +135,8 @@ paths:
         '200':
           description: Delete a session and release its instance. Returns SessionDeleted.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -176,6 +183,8 @@ paths:
         '202':
           description: Submit a message or cancel the active turn. Returns Turn.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -200,6 +209,8 @@ paths:
         '200':
           description: List turns in a session. Returns TurnPage.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -222,6 +233,8 @@ paths:
         '200':
           description: Retrieve a turn and its result. Returns Turn.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -246,6 +259,8 @@ paths:
         '200':
           description: List messages in a session. Returns MessagePage.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -271,6 +286,8 @@ paths:
         '200':
           description: List messages in a turn. Returns MessagePage.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -297,6 +314,8 @@ paths:
         '200':
           description: List artifacts in a session. Returns ArtifactPage.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -319,6 +338,8 @@ paths:
         '200':
           description: Retrieve artifact metadata. Returns Artifact.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -339,6 +360,8 @@ paths:
         '200':
           description: Delete a published artifact. Returns ArtifactDeleted.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -361,6 +384,8 @@ paths:
         '200':
           description: Raw snapshot bytes (0–262,144).
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
             Content-Disposition:
@@ -390,6 +415,8 @@ paths:
         '200':
           description: Raw snapshot bytes (0–262,144).
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
             Content-Disposition:
@@ -417,6 +444,8 @@ paths:
         '200':
           description: Successful response.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -434,6 +463,8 @@ paths:
         '201':
           description: Successful response.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -459,6 +490,8 @@ paths:
         '200':
           description: Successful response.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -477,6 +510,8 @@ paths:
         '200':
           description: Successful response.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -497,6 +532,8 @@ paths:
         '200':
           description: Raw snapshot bytes (0–262,144).
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
             Content-Disposition:
@@ -525,6 +562,8 @@ paths:
         '200':
           description: Successful response.
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -534,11 +573,6 @@ paths:
         default:
           $ref: '#/components/responses/HttpError'
 components:
-  securitySchemes:
-    ApplicationBearer:
-      type: http
-      scheme: bearer
-      description: AGENTS_API_KEY configured on this FC deployment.
   parameters:
     session_id:
       in: path
@@ -628,6 +662,11 @@ components:
         type: string
         pattern: ^file_[0-9a-f]{32}$
   headers:
+    RequestId:
+      description: Serving request ID; uses the FC invocation ID when available.
+      required: true
+      schema:
+        type: string
     NoStore:
       description: Returned for every response.
       required: true
@@ -638,6 +677,8 @@ components:
     HttpError:
       description: Request or execution-path error. Inspect error.code; see API.en.md for HTTP statuses and recovery.
       headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
         Cache-Control:
           $ref: '#/components/headers/NoStore'
       content:

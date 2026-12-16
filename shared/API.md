@@ -4,32 +4,44 @@
 
 这些示例使用相同业务 HTTP 协议，部署时固定原生 Agent。它是本项目的会话服务；相同路径不代表完整 OpenAI Agents API 兼容。Codex 的[官方 OpenAI Python 客户端示例](../codex-agents-apis/example_openai.py)保留部分类型化调用，Session 和提交回执读取原始 JSON；完整的文件及进度扩展使用普通 HTTP。
 
+## 与 OpenAI Agents API 的关系
+
+| 范围 | 本例行为 |
+| --- | --- |
+| 会话与结果 | 沿用部分 Session、Turn、Item、Artifact 路由；Session 与提交回执需由官方 SDK 读取原始 JSON |
+| 执行环境 | 使用本例的 `agent_sandbox`；原生 Agent 循环运行在 Sandbox 中 |
+| 进度与输入 | 使用轮询，不提供 SSE、webhook 或 steering；运行中的轮次收到新消息返回 409 |
+| 文件与工具进度 | 本例扩展，使用本文和下载的 OpenAPI 合同 |
+
+官方由 OpenAI 运行 Agent harness，可连接自托管执行环境；这与本例的运行方式不同。见[官方架构](https://developers.openai.com/api/docs/guides/agents-api/architecture)和[会话语义](https://developers.openai.com/api/docs/guides/agents-api/sessions)。
+
+Serving handler 的成功和错误响应均包含 `X-Request-ID`；FC 中使用当前调用的请求 ID，本机运行时生成独立 ID。FC 入口还可能返回 `X-Fc-Request-Id`。这些是请求标识，不是模型供应商的请求 ID。可在 UI 的「HTTP 请求」抽屉查看。
+
 ## 最短调用
 
-调用方只设置 `AGENTS_API_URL`、`AGENTS_API_KEY`。所有业务请求带 `Authorization: Bearer <应用密钥>`；JSON 使用 UTF-8。下面需要 curl 与 jq。
+调用方只设置 `AGENTS_API_URL`，业务请求无需应用密钥或 Authorization 请求头；JSON 使用 UTF-8。下面需要 curl 与 jq。
 
 ```bash
 root="${AGENTS_API_URL%/}/v1/agents/sessions"
-auth="Authorization: Bearer $AGENTS_API_KEY"
-id=$(curl -fsS -X POST "$root" -H "$auth" -H 'Content-Type: application/json' -d '{}' | jq -er .id)
+id=$(curl -fsS -X POST "$root" -H 'Content-Type: application/json' -d '{}' | jq -er .id)
 url="$root/$id"
-curl -fsS -X POST "$url/files" -H "$auth" -H 'Content-Type: application/json' \
+curl -fsS -X POST "$url/files" -H 'Content-Type: application/json' \
   -d '{"path":"sales.csv","content_base64":"ZGF5LHVuaXRzCjEsMTIKMiwxOQozLDcK"}'
-turn=$(curl -fsS -X POST "$url/events" -H "$auth" -H 'Content-Type: application/json' \
+turn=$(curl -fsS -X POST "$url/events" -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: sales-1' \
   -d '{"events":[{"type":"agent.session.input.message","input":[{"role":"user","content":[{"type":"input_text","text":"读取 inputs/sales.csv，执行计算，将合计写入 outputs/report.md。"}]}],"output_paths":["report.md"]}]}' | jq -er .id)
-curl -fsS "$url/turns/$turn" -H "$auth"
-curl -fsS "$url/turns/$turn/events?order=asc" -H "$auth"
+curl -fsS "$url/turns/$turn"
+curl -fsS "$url/turns/$turn/events?order=asc"
 ```
 
 提交返回 202，并不表示已经成功。重复查询轮次，直到状态成为 `completed`、`failed` 或 `cancelled`。成功后下载该轮产物；以下命令中的筛选必须命中当前轮次。
 
 ```bash
-artifact=$(curl -fsS "$url/artifacts?limit=100" -H "$auth" |
+artifact=$(curl -fsS "$url/artifacts?limit=100" |
   jq -er --arg turn "$turn" '.data[] | select(.turn_id == $turn and .path == "outputs/report.md") | .id')
-curl -fsS "$url/artifacts/$artifact/content" -H "$auth" -o report.md
+curl -fsS "$url/artifacts/$artifact/content" -o report.md
 cat report.md
-curl -fsS -X DELETE "$url" -H "$auth"
+curl -fsS -X DELETE "$url"
 ```
 
 ## 会话
@@ -111,7 +123,6 @@ File 字段：`id`、`object:"agent.session.file"`、`path:"inputs/文件名"`�
 | HTTP / code | 含义和处理 |
 | --- | --- |
 | 400 | JSON、文本、路径、选项或游标无效；修正请求。创建幂等头也在此处拒绝 |
-| 401 `unauthorized` | 应用 Bearer 缺失或错误 |
 | 404 | Session 签名/部署不匹配、资源不存在，或云目标当前不可见 |
 | 409 `turn_in_progress` | 等当前轮完成或取消；不能并发修改输入 |
 | 409 `idempotency_key_conflict` | 一个 key 被用于不同业务输入 |
@@ -128,4 +139,4 @@ File 字段：`id`、`object:"agent.session.file"`、`path:"inputs/文件名"`�
 
 ## 可选 UI 与域名路由
 
-设置 `AGENTS_API_UI_ENABLED=true` 后访问 `/ui`。`POST /v1/agents/preview-domain` 接受空 JSON 对象，需要应用 Bearer、`AGENTS_API_DOMAIN_ENABLED=true` 以及 Serving 执行角色的授权。它为当前部署签发并绑定临时域名，不创建会话。[配置、返回字段与限制](PLAYGROUND.md)。
+设置 `AGENTS_API_UI_ENABLED=true` 后访问 `/ui`。`POST /v1/agents/preview-domain` 接受空 JSON 对象，需要 `AGENTS_API_DOMAIN_ENABLED=true` 以及 Serving 执行角色的授权。它为当前部署签发并绑定临时域名，不创建会话。[配置、返回字段与限制](PLAYGROUND.md)。

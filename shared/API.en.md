@@ -4,32 +4,44 @@
 
 All examples expose the same HTTP contract, with one native agent fixed at deployment. This is this project's session service; matching paths do not imply full OpenAI Agents API compatibility. The Codex [OpenAI Python client example](../codex-agents-apis/example_openai.py) retains partial typed calls and reads Session and submission receipts as raw JSON. Use ordinary HTTP for the file and progress extensions.
 
+## OpenAI Agents API compatibility
+
+| Area | This example |
+| --- | --- |
+| Sessions and results | Reuses some Session, Turn, Item and Artifact routes; the official SDK reads Session and submission receipts as raw JSON |
+| Execution environment | Uses this example's `agent_sandbox`; the native agent loop runs inside the Sandbox |
+| Progress and input | Polling, without SSE, webhooks or steering; input during an active turn returns 409 |
+| Files and tool progress | Example extensions described here and in the downloadable OpenAPI |
+
+OpenAI runs its agent harness and can connect it to self-hosted compute; this example has a different execution topology. See the official [architecture](https://developers.openai.com/api/docs/guides/agents-api/architecture) and [session semantics](https://developers.openai.com/api/docs/guides/agents-api/sessions).
+
+Successful and error responses from the Serving handler include `X-Request-ID`: the invocation ID on FC, or a generated ID locally. The FC endpoint may also return `X-Fc-Request-Id`. These identify HTTP requests, not upstream model-provider requests. Inspect them in the UI's HTTP request drawer.
+
 ## First request
 
-Clients need only `AGENTS_API_URL` and `AGENTS_API_KEY`. Every business request requires `Authorization: Bearer <application key>`. JSON is UTF-8. These commands require curl and jq.
+Clients need only `AGENTS_API_URL`. Business requests require no application key or Authorization header. JSON is UTF-8. These commands require curl and jq.
 
 ```bash
 root="${AGENTS_API_URL%/}/v1/agents/sessions"
-auth="Authorization: Bearer $AGENTS_API_KEY"
-id=$(curl -fsS -X POST "$root" -H "$auth" -H 'Content-Type: application/json' -d '{}' | jq -er .id)
+id=$(curl -fsS -X POST "$root" -H 'Content-Type: application/json' -d '{}' | jq -er .id)
 url="$root/$id"
-curl -fsS -X POST "$url/files" -H "$auth" -H 'Content-Type: application/json' \
+curl -fsS -X POST "$url/files" -H 'Content-Type: application/json' \
   -d '{"path":"sales.csv","content_base64":"ZGF5LHVuaXRzCjEsMTIKMiwxOQozLDcK"}'
-turn=$(curl -fsS -X POST "$url/events" -H "$auth" -H 'Content-Type: application/json' \
+turn=$(curl -fsS -X POST "$url/events" -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: sales-1' \
   -d '{"events":[{"type":"agent.session.input.message","input":[{"role":"user","content":[{"type":"input_text","text":"Read inputs/sales.csv, calculate the total, and write it to outputs/report.md."}]}],"output_paths":["report.md"]}]}' | jq -er .id)
-curl -fsS "$url/turns/$turn" -H "$auth"
-curl -fsS "$url/turns/$turn/events?order=asc" -H "$auth"
+curl -fsS "$url/turns/$turn"
+curl -fsS "$url/turns/$turn/events?order=asc"
 ```
 
 HTTP 202 means accepted. Poll the turn until `completed`, `failed` or `cancelled`. After completion, download the artifact belonging to that turn:
 
 ```bash
-artifact=$(curl -fsS "$url/artifacts?limit=100" -H "$auth" |
+artifact=$(curl -fsS "$url/artifacts?limit=100" |
   jq -er --arg turn "$turn" '.data[] | select(.turn_id == $turn and .path == "outputs/report.md") | .id')
-curl -fsS "$url/artifacts/$artifact/content" -H "$auth" -o report.md
+curl -fsS "$url/artifacts/$artifact/content" -o report.md
 cat report.md
-curl -fsS -X DELETE "$url" -H "$auth"
+curl -fsS -X DELETE "$url"
 ```
 
 ## Sessions
@@ -111,7 +123,6 @@ Errors have the form `{"error":{"code":"error_code","message":"description","typ
 | HTTP / code | Meaning and response |
 | --- | --- |
 | 400 | Invalid JSON, text, path, option or cursor; correct the request. Creation idempotency headers are also rejected here |
-| 401 `unauthorized` | Missing or invalid application Bearer |
 | 404 | Session signature/deployment mismatch, missing resource or currently invisible cloud target |
 | 409 `turn_in_progress` | Wait for or cancel the turn; inputs cannot be changed concurrently |
 | 409 `idempotency_key_conflict` | One key was used for different inputs |
@@ -128,4 +139,4 @@ A turn has 180 seconds; instances expire after 600 seconds without calls. Reads 
 
 ## Optional UI and domain route
 
-Enable `AGENTS_API_UI_ENABLED=true` to open `/ui`. `POST /v1/agents/preview-domain` accepts an empty JSON object and requires the application Bearer, `AGENTS_API_DOMAIN_ENABLED=true` and the Serving execution role permissions. It issues and binds a temporary domain for this deployment. It does not create a session. See [setup, response fields and limits](PLAYGROUND.en.md).
+Enable `AGENTS_API_UI_ENABLED=true` to open `/ui`. `POST /v1/agents/preview-domain` accepts an empty JSON object and requires `AGENTS_API_DOMAIN_ENABLED=true` and the Serving execution role permissions. It issues and binds a temporary domain for this deployment. It does not create a session. See [setup, response fields and limits](PLAYGROUND.en.md).

@@ -14,11 +14,10 @@ import xml.etree.ElementTree as ET
 
 
 BASE = os.environ["AGENTS_API_URL"].rstrip("/") + "/v1/agents/sessions"
-KEY = os.environ["AGENTS_API_KEY"]
 
 
 def call(method, url, value=None, *, key=None, binary=False):
-    headers = {"Authorization": "Bearer " + KEY, "Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json"}
     if key:
         headers["Idempotency-Key"] = key
     request = urllib.request.Request(url, None if value is None else json.dumps(value).encode(),

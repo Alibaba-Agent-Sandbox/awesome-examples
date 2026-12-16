@@ -20,7 +20,7 @@ SECOND_MESSAGE = (
 
 
 def call(method, path, body=None, *, key=None, file=False):
-    headers = {"Authorization": "Bearer " + os.environ["AGENTS_API_KEY"]}
+    headers = {}
     if key:
         headers["Idempotency-Key"] = key
     data = None

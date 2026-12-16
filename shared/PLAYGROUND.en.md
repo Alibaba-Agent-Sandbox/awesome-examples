@@ -12,16 +12,22 @@ Set the following in your deployment terminal, then run the usual `s build` and 
 export AGENTS_API_UI_ENABLED=true
 ```
 
-Open `/ui` (or `/`) on Serving. The static page and documentation are public. Connect with the deployment's `AGENTS_API_KEY` to perform operations. Do not enter a Sandbox Team Key, model key or Qoder PAT. The application key stays in page memory and must be entered again after a reload. The current UI uses Chinese labels.
+Open `/ui` (or `/`) on Serving and start using it immediately. The page loads the configured Agent and model automatically; sending your first task starts a Sandbox. No login or application key is required. The deployer configures the Sandbox Team Key, model key and Qoder PAT through Serving environment variables. The current UI uses Chinese labels.
 
 - Send a task directly: the playground creates a Sandbox, uploads staged files and starts execution. Later messages reuse that session. The sample prepares a CSV and a task producing JSON, a report and a chart; press Send to start. You can inspect progress, cancel work, download artifacts and release sessions.
-- The reference shows each operation's parameters, nested input and response schemas, allows real requests, and copies cURL with an environment-variable placeholder for authentication. The downloadable OpenAPI follows the repository contract.
+- The reference shows each operation's parameters, nested input and response schemas, allows real requests, and copies ready-to-run cURL. The downloadable OpenAPI follows the repository contract.
 
 New conversation (「新对话」) opens a blank draft; its billable Sandbox starts only when you send the first message. Files are staged in page memory until send and can be removed beforehand. Each file is limited to 1 MiB, with up to 16 input files per session. Once creation succeeds, an upload or submission failure retains the session and unsent content for inspection or a later explicit attempt.
 
 The session selector switches between sessions created or connected in this page and preserves their unsent drafts. Connect session (「连接会话」) accepts an existing Session ID. The selector and drafts live only in page memory; reconnect after a reload. Starting or switching conversations does not release older instances. Keep their IDs, download outputs and release each session explicitly.
 
-The workspace fills the viewport with independently scrolling conversation, file and reference panels. On mobile, use 「文件与进度／返回对话」 to switch between the inspector and conversation. Each collection shows the latest 100 records; use the reference's pagination inputs for older records. Polling the selected session stops when a turn finishes, the session changes, the page is hidden, a request fails or four minutes elapse; refresh manually to check again. Polling renews the Sandbox lifetime. Closing the page does not release it. A timeout does not prove a write failed; the UI does not replay writes automatically.
+The workspace fills the viewport with independently scrolling conversation, file and reference panels. On mobile, use 「文件与进度／返回对话」 to switch between the inspector and conversation. Each collection shows the latest 100 records; use the reference's pagination inputs for older records. Polling the selected session stops when a turn finishes, the session changes, the page is hidden, a request fails or four minutes elapse; returning to the foreground resumes queries for the active session, and manual refresh also checks again. Polling renews the Sandbox lifetime. Closing the page does not release it. A timeout does not prove a write failed; the UI does not replay writes automatically.
+
+The top-right HTTP requests button opens a drawer of the latest 500 API requests from this page. Select a request to inspect its timestamp, duration, method, path, query, headers, JSON, response and actual Request ID / FC Request ID. Binary responses show type and size; text longer than 32000 characters is explicitly truncated. History stays in page memory.
+
+Progress shows start/end times, elapsed time, last query time, Turn ID and timestamped tool events with Event IDs. Submission and status-query request IDs link to their request details. A failed query retains results already received and explains why polling paused. A session returning 404 is shown as unavailable rather than still executing.
+
+The API reference explains partial OpenAI Agents API compatibility; the downloadable OpenAPI describes this service.
 
 Omit the variable or set `AGENTS_API_UI_ENABLED=false` to return 404 for all UI assets, documentation and configuration routes while keeping business APIs available.
 
@@ -31,7 +37,6 @@ Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the pe
 
 ```bash
 curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
-  -H "Authorization: Bearer $AGENTS_API_KEY" \
   -H 'Content-Type: application/json' \
   --data '{}'
 ```
@@ -40,7 +45,7 @@ Use the initial FC HTTP trigger URL as `AGENTS_API_URL`. Following `fc3-domain`,
 
 The current official policy permits test use for one day. Call the route again after expiry; it does not renew automatically or delete Serving. An existing binding to another function or path returns `domain_binding_conflict` without overwriting it. [Validity policy](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain implementation](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
 
-Automatic issuance configures HTTP only; it does not issue a TLS certificate. Check the returned protocol. Configure HTTPS or use an existing HTTPS application endpoint before entering an application key and testing authenticated APIs over a public network. Changing the URL scheme alone does not configure TLS.
+Automatic issuance configures HTTP only; it does not issue a TLS certificate. Use the returned protocol. To use HTTPS, configure a certificate first or use an existing HTTPS application endpoint.
 
 Failed helper cleanup returns `domain_helper_cleanup_pending` with the remaining function identity. Failed binding returns `domain_binding_pending` with the domain. Inspect those resources before an explicit retry. The shared `serverless-devs-check` service is retained because other Serverless Devs applications may use it.
 
@@ -59,7 +64,7 @@ These permissions apply to optional domain issuance. Original Sandbox Team Key, 
 {"Version":"1","Statement":[{"Effect":"Allow","Action":["fc:GetFunction","fc:CreateFunction","fc:DeleteFunction","fc:GetService","fc:CreateService","fc:CreateTrigger","fc:DeleteTrigger","fc:GetCustomDomain","fc:CreateCustomDomain"],"Resource":"*"}]}
 ```
 
-The policy limits actions but retains the listed account-wide resource scope. A fixed target in code is not a single-function RAM grant. An application key cannot replace the role's missing authorization.
+The policy limits actions but retains the listed account-wide resource scope. A fixed target in code is not a single-function RAM grant. Domain issuance fails if the execution role lacks these permissions.
 
 ## Local Serving and storage
 

@@ -28,6 +28,8 @@ async def model(agent, workspace, home, request, previous, remember, progress):
     progress("tool", "fixture_write", "running")
     if request["text"] == "wait for cancellation":
         await asyncio.sleep(60)
+    elif request["text"] == "complete while hidden":
+        await asyncio.sleep(3)
     else:
         await asyncio.sleep(0.2)
     if request["text"] == "fail this turn":
@@ -39,7 +41,8 @@ async def model(agent, workspace, home, request, previous, remember, progress):
         (workspace / "outputs" / name).write_bytes(b"browser-result\x00\xff")
     (workspace / "result.md").write_text("fixture result")
     progress("tool", "fixture_write", "completed")
-    return '<img src=x onerror="window.injected=true"> local fixture result', {"input_tokens": 3}
+    text = 'visible result after hidden task' if request["text"] == "complete while hidden" else 'local fixture result'
+    return '<img src=x onerror="window.injected=true"> ' + text, {"input_tokens": 3}
 
 
 class BrowserFixture:
@@ -48,12 +51,12 @@ class BrowserFixture:
     def __init__(self):
         self.stack = ExitStack()
         self.instances = {}
-        env = {"AGENTS_API_KEY": "a" * 40, "SANDBOX_API_KEY": "tenant-key",
+        env = {"SANDBOX_API_KEY": "tenant-key",
                "EXAMPLE_NAME": "example", "SANDBOX_TEAM_ID": "team", "SANDBOX_REGION": "cn-hangzhou",
                "SANDBOX_TEMPLATE_ID": "template", "MODEL_BASE_URL": "https://model.example",
                "MODEL_PROXY_URL": "https://serving.example", "MODEL_API_KEY": "model-key",
                "MODEL_NAME": "example-model", "AGENTS_API_UI_ENABLED": "true", "AGENT_ID": "codex"}
-        self.stack.enter_context(patch.dict(os.environ, env))
+        self.stack.enter_context(patch.dict(os.environ, env, clear=True))
         cloud = Mock(create=self.create, connect=self.connect, kill=self.kill)
         self.stack.enter_context(patch.object(index, "cloud", return_value=cloud))
         self.stack.enter_context(patch.object(index.httpx, "request", side_effect=self.relay))
