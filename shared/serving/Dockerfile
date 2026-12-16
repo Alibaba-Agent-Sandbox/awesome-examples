@@ -1,7 +1,7 @@
 FROM python:3.10-slim-bookworm
 WORKDIR /opt/agents-api
 COPY shared/serving/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 COPY shared/serving/*.py ./
 COPY shared/serving/ui ./ui
 USER 65532:65532

@@ -13,7 +13,7 @@ Scope: changes based on `23a6e3ebf5acf17f847d976159139278154df8ed`, branch `fix/
 - Regression: the live-conversation read-failure scenario times out on the pre-change UI because the injected 503 stops polling; the fixture's task still completes.
 - Visual review: desktop conversation, drawer, Markdown and mobile conversation/guide screenshots inspected. A cancelled-turn ordering problem identified during this review was corrected and is covered by a chronological-result assertion.
 
-The guide's console screenshots are user-provided source images. Downloading their original URLs from this workspace returned HTTP 401, so the guide preserves the supplied URLs rather than claiming offline copies. The Mermaid diagram is rendered locally with Mermaid CLI 11.12.0 and Chromium; it is a schematic, not a cloud execution trace.
+The guide's console screenshots are user-provided source images. Downloading their original URLs from this workspace returned HTTP 401; the user explicitly selected keeping the existing image links. The guide preserves those URLs rather than claiming offline copies. The Mermaid diagram is rendered locally with Mermaid CLI 11.12.0 and Chromium; it is a schematic, not a cloud execution trace. All seven JSON examples parse and all eight Bash blocks pass `bash -n`; the CSV Base64 matches the documented bytes.
 
 ## Delivery checks
 
@@ -22,3 +22,5 @@ PASS: updated the existing Hangzhou native Python FC preview code while preservi
 The FC payload SHA-256 was `f1e4aa3d9e0faf02a82d5c260eef0d218d1ab3093bfe36b5438f0363b14d1f08`. Detailed local/real browser captures and downloaded files remain outside the repository.
 
 Required remote CI is a merge gate. The new HTTP Serving container is tested separately from the existing native Python FC deployment. No full FC custom-container deployment has been claimed.
+
+The first CI run at `0325a96` built and checked all six native images. The new Serving image failed during dependency installation because its command incorrectly required hashes from the repository's existing version-pinned, non-hashed Serving lock. The Dockerfile now uses that same unchanged lock and installation mode as the established FC build. No dependency versions or acceptance assertions were removed. The corrected container build and HTTP health/assets check remain required before merge.
