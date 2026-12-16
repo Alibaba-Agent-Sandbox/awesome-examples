@@ -1,7 +1,7 @@
 {
   "inputs": {
     "scripts/guide.css": "359d35c33e4682e67738cf2f1c5c342e336cdbdce03307e37fd06bacb2d9b40a",
-    "scripts/build_ui_guides.cjs": "04999d4fb95384fd41feed0224556ae7f5640ae33ff3a82d90253dafafda7f5d",
+    "scripts/build_ui_guides.cjs": "37c2739a290607d5e36ce854648e914699bde6586673e4316f655bbb58cb6645",
     "shared/TRY-IMAGES.md": "eafdb71458828b2a8b36d09eaea9d7d94f85d318baf82545a5eab173cd2fd1ec",
     "shared/images/experience/architecture.png": "933fda396de9a0d038cdb4717a983746b66cce7802e9a645d5e57c0fdc2486f2",
     "shared/images/experience/qoder-pat.webp": "135b8d1c59857aa253895ab291d1309f43efaec3da30780e335a5505ffc944bb",
@@ -37,8 +37,8 @@
     "QUICKSTART.md": "196e03326c4d5da3e2c1a6d2c0d8aa100f9c0e9f9b929fa13307cf92aa915605",
     "QUICKSTART.html": "ae96ebfbc56e89a784b2a52265f7cb41f3a194d6ec41974b7299d6b485fe41ef",
     "agents-api-guides.zip": "c7c2e9dce55dd6ffc5788fd99dcc9e54f48d7324cf9372ec67216fba0691aea5",
-    "TRY-IMAGES.pdf": "0b0332513d04d1ed45eb9d8fb1ef7b2c87c4e228164bf361945d47890c421e3a",
-    "BEST-PRACTICES.pdf": "1bfa93f0d102c19643d94bc42b7bf4d866f3678fb8e067aea4f832b1354aa7a8",
-    "QUICKSTART.pdf": "27d2f6e5e157bebc3452ac3445750bc389ab0a814cf9e84dfda9e30f791f5687"
+    "TRY-IMAGES.pdf": "1cd8a1567231e6187fe2c20ccb061fcb59b46772db3063659a62b21d0c3d54dc",
+    "BEST-PRACTICES.pdf": "6e8e5d06ca263d73495b66c3338e334e4335e3f6054a604704798dd7e7cc862a",
+    "QUICKSTART.pdf": "c2f70ee497a971ab0613fd7a4bdc59792c13c5af2ae6160a61557ee6e9e3e006"
   }
 }

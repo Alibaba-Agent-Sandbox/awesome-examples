@@ -96,6 +96,18 @@ async function main() {
       await page.route('https://**/*', route => route.abort());
       await page.goto(pathToFileURL(path.join(output, `${name}.html`)).href);
       await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode())); });
+      // A downloaded PDF cannot resolve another document on the build machine.
+      // Keep the offline HTML links local; use published source links only in PDF.
+      await page.evaluate(() => {
+        for (const link of document.querySelectorAll('a[href]')) {
+          const href = link.getAttribute('href');
+          if (/^(TRY-IMAGES|BEST-PRACTICES|QUICKSTART)\.html(?:#|$)/.test(href)) {
+            link.href = 'https://github.com/Alibaba-Agent-Sandbox/awesome-examples/blob/main/shared/' + href.replace('.html', '.md');
+          } else if (!href.startsWith('#') && link.href.startsWith('file:')) {
+            throw new Error(`PDF link has no portable destination: ${href}`);
+          }
+        }
+      });
       const bytes = await page.pdf({format: 'A4', printBackground: true, preferCSSPageSize: true,
         displayHeaderFooter: true, tagged: true, outline: true, headerTemplate: '<span></span>',
         footerTemplate: `<div style="font-family:sans-serif;font-size:8px;color:#63748a;width:100%;margin:0 17mm;display:flex;justify-content:space-between"><span>${escape(title)}</span><span class="pageNumber"></span></div>`});

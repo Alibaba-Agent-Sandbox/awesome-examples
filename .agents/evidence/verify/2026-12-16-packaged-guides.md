@@ -23,6 +23,10 @@ resource configuration.
 - PDF text extraction compared every authored paragraph, heading, table cell and
   code block with the generated documents. Contact sheets and representative
   full-size pages were reviewed for clipping, table continuation and pagination.
+  PDF annotation inspection found five cross-document links pointing to the
+  build directory. Generation now uses public source links for PDF while
+  preserving relative links in offline HTML; the regenerated PDFs contain no
+  local-file links.
   The steps-only guide has four pages. Desktop and mobile guide screenshots were
   also visually reviewed; automated assertions and visual review are separate.
 - HTTP checks verified download disposition, PDF/ZIP content types, exact source
