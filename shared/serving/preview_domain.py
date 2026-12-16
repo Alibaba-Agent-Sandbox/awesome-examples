@@ -30,7 +30,10 @@ def credentials(context):
         return context.account_id, value.access_key_id, value.access_key_secret, value.security_token
     from alibabacloud_credentials.client import Client
     value = Client().get_credential()
-    return os.environ["ALIBABA_CLOUD_ACCOUNT_ID"], value.access_key_id, value.access_key_secret, value.security_token
+    account = os.environ.get("FC_ACCOUNT_ID") or os.environ.get("ALIBABA_CLOUD_ACCOUNT_ID")
+    if not account:
+        raise DomainError("domain_account_not_configured")
+    return account, value.access_key_id, value.access_key_secret, value.security_token
 
 
 def issuer(action, params):

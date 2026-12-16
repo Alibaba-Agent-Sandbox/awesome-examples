@@ -91,6 +91,23 @@ class SessionTests(unittest.TestCase):
             metadata={"application": "example"}, network={"allow_public_traffic": False})
         return index.ROOT + "/" + data["id"]
 
+    def test_template_name_selects_the_explicit_sdk_name_parameter(self):
+        del os.environ["SANDBOX_TEMPLATE_ID"]
+        os.environ["SANDBOX_TEMPLATE_NAME"] = "qoder-agents-demo"
+        status, data = self.call("POST", index.ROOT, {"agent": "codex"})
+        self.assertEqual(status, 201)
+        self.cloud.create.assert_called_once_with(template_name="qoder-agents-demo", team_id="team", timeout=600,
+            metadata={"application": "example"}, network={"allow_public_traffic": False})
+        self.assertEqual(self.call("DELETE", index.ROOT + "/" + data["id"])[0], 200)
+
+    def test_missing_or_conflicting_template_configuration_does_not_create(self):
+        for values in ({"SANDBOX_TEMPLATE_ID": "", "SANDBOX_TEMPLATE_NAME": ""},
+                       {"SANDBOX_TEMPLATE_ID": "template", "SANDBOX_TEMPLATE_NAME": "named"}):
+            with self.subTest(values=values), patch.dict(os.environ, values):
+                status, data = self.call("POST", index.ROOT, {"agent": "codex"})
+                self.assertEqual((status, data["error"]["code"]), (503, "sandbox_template_not_configured"))
+        self.cloud.create.assert_not_called()
+
     def wait_turn(self, path):
         end = time.monotonic() + 5
         while time.monotonic() < end:

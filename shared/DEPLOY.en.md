@@ -78,6 +78,9 @@ read -rsp 'Model API key: ' MODEL_API_KEY; echo
 export SANDBOX_API_KEY MODEL_API_KEY
 ```
 
+Serving also accepts `SANDBOX_TEMPLATE_NAME`. Remove `SANDBOX_TEMPLATE_ID` when using a name: exactly one must be configured. Grant the FC execution role `sandbox:ListTemplates` for the target Team (the current policy resource scope is `*`). Serving resolves one matching template before creating a Sandbox; a missing or ambiguous name does not create an instance. The existing Serverless Devs recipes still pass a template ID; update their environment-variable key and value when choosing the name path.
+
+
 `MODEL_BASE_URL` is the API root before the version path, without `/v1` or `/v1beta`. A Qwen-compatible endpoint may use `https://dashscope.aliyuncs.com/compatible-mode`. The model must handle tool calls and their results; a successful plain-text request is insufficient. Each Agent README identifies its protocol.
 
 For Qoder, configure your personal `QODER_PAT`, or use `QODER_SERVICE_ACCOUNT_KEY` for organization SAT exchange. Do not configure both. Neither `MODEL_BASE_URL` nor `MODEL_API_KEY` is needed. Select an account-accessible `MODEL_NAME`. See [Qoder configuration and credential boundaries](../qoder-agents-apis/README.en.md#configure-qoder).
