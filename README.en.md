@@ -18,3 +18,5 @@ Clone this repository, select an example and follow its guide. The shared client
 [HTTP API](shared/API.en.md) · [Deployment and cleanup](shared/DEPLOY.en.md) · [Complete client](shared/example.py) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues)
 
 Deploy a template and Serving function, then enable the built-in documentation and online testing UI with `AGENTS_API_UI_ENABLED=true`. See [UI and temporary domains](shared/PLAYGROUND.en.md).
+
+With prepared Sandbox and Serving images, follow the [illustrated console guide (Chinese)](shared/TRY-IMAGES.md) for field-by-field configuration, permissions, domain issuance, two-turn tasks and downloads.

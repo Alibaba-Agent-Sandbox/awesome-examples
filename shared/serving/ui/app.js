@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const ROOT = '/v1/agents/sessions';
 const state = {session: '', running: false, busy: false, poll: 0, generation: 0,
-  agent: '', turns: [], items: [], latest: null, unavailable: false, lastChecked: 0, pollMessage: '', observation: null,
+  agent: '', turns: [], items: [], events: [], latest: null, unavailable: false, needsSync: false, lastChecked: 0, pollMessage: '', observation: null,
   history: [], historyTotal: 0, selectedRequest: null, submissions: new Map(),
   spec: null, operation: null, sessions: new Map(), drafts: new Map(), pending: new Map(), inputs: []};
 const pretty = value => JSON.stringify(value, null, 2);
@@ -149,7 +149,7 @@ function sessionOptions() {
 function setSession(id, status = '会话已连接', inheritDraft = false) {
   state.drafts.set(state.session, {text: $('prompt').value, outputs: $('output-paths').value, files: state.pending});
   if (inheritDraft) { state.drafts.set(id, state.drafts.get(state.session)); state.drafts.delete(state.session); }
-  stopPolling(); state.session = id; state.turns = []; state.items = []; state.latest = null;
+  stopPolling(); state.session = id; state.turns = []; state.items = []; state.events = []; state.latest = null; state.needsSync = false;
   state.lastChecked = 0; state.observation = null; state.unavailable = false; state.running = false; state.inputs = [];
   if (id && !state.sessions.has(id)) state.sessions.set(id, `会话 ${state.sessions.size + 1}`);
   const draft = state.drafts.get(id);
@@ -157,9 +157,11 @@ function setSession(id, status = '会话已连接', inheritDraft = false) {
   $('prompt').value = draft?.text || ''; $('output-paths').value = draft?.outputs || '';
   $('session-id').textContent = id || '发送首条消息时自动启动 Sandbox';
   $('session-id').title = id;
+  $('session-id').hidden = !id;
   $('session-state').textContent = id ? status : '发送后自动启动';
   $('session-dot').classList.toggle('online', !!id);
   $('messages').replaceChildren($('empty-conversation').content.cloneNode(true));
+  delete $('messages').dataset.content;
   $('turn-label').textContent = '等待发送';
   $('progress').replaceChildren(node('p', '任务开始后显示工具执行进度', 'empty'));
   $('progress-summary').replaceChildren();
@@ -170,7 +172,7 @@ function setSession(id, status = '会话已连接', inheritDraft = false) {
 async function connectSession(id) {
   if (id) await request('GET', `${ROOT}/${encodeURIComponent(id)}`);
   setSession(id);
-  if (id) { await refresh(); if (state.running) poll(); }
+  if (id) await syncSession();
 }
 function forgetSession(id) {
   if (id === state.session) setSession('');
@@ -215,30 +217,65 @@ function stageFile(file) {
   if (paths.size > 16) throw new Error('每个会话最多 16 个输入文件。');
   state.pending.set(file.name, file); renderInputs(); controls();
 }
+function markdown(text) {
+  const content = node('div', undefined, 'markdown');
+  // Treat raw HTML as literal text. Only sanitized Markdown structures reach the DOM.
+  const renderer = new marked.Renderer();
+  renderer.html = ({text}) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  renderer.image = ({text}) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const fragment = DOMPurify.sanitize(marked.parse(text || '', {renderer, gfm: true}), {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'del', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a'],
+    ALLOWED_ATTR: ['href', 'title', 'start'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
+  });
+  for (const link of fragment.querySelectorAll('a')) {
+    const href = link.getAttribute('href') || '';
+    if (!/^https?:\/\//i.test(href)) link.removeAttribute('href');
+    else { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+  }
+  for (const table of fragment.querySelectorAll('table')) {
+    const scroll = node('div', undefined, 'table-scroll'); table.replaceWith(scroll); scroll.append(table);
+  }
+  content.append(fragment); return content;
+}
 function renderTurns(items, turns) {
   if (!items.length && !turns.length) return;
-  const messages = $('messages'); messages.replaceChildren();
-  for (const item of items) {
+  const messages = $('messages');
+  const scrollTop = messages.scrollTop;
+  const follow = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
+  const signature = pretty([items, turns, state.unavailable, state.events]);
+  if (messages.dataset.content === signature) return;
+  messages.dataset.content = signature; messages.replaceChildren();
+  function appendMessage(item) {
     const message = node('div', undefined, 'message ' + (item.role === 'user' ? 'user' : 'assistant'));
     message.append(node('div', item.role === 'user' ? 'YOU' : (names[state.agent] || state.agent), 'message-label'));
-    message.append(node('pre', (item.content || []).map(p => p.text || '').join('\n')));
+    message.append(markdown((item.content || []).map(p => p.text || '').join('\n')));
     messages.append(message);
   }
-  // Turn outcomes remain visible even if fetching the saved item list fails.
-  for (const turn of turns.filter(t => t.status === 'completed' && t.output_text &&
-      !items.some(item => item.turn_id === t.id && item.role === 'assistant'))) {
-    const el = node('div', undefined, 'message assistant');
-    el.append(node('div', names[state.agent] || state.agent, 'message-label'), node('pre', turn.output_text));
-    messages.append(el);
-  }
-  for (const turn of turns.filter(t => t.status !== 'completed')) {
+  for (const item of items.filter(item => !turns.some(turn => turn.id === item.turn_id))) appendMessage(item);
+  for (const turn of turns) {
+    const matching = items.filter(item => item.turn_id === turn.id);
+    matching.forEach(appendMessage);
+    // Turn outcomes remain visible even if fetching the saved item list fails.
+    if (turn.status === 'completed') {
+      if (turn.output_text && !matching.some(item => item.role === 'assistant')) {
+        const el = node('div', undefined, 'message assistant');
+        el.append(node('div', names[state.agent] || state.agent, 'message-label'), markdown(turn.output_text));
+        messages.append(el);
+      }
+      continue;
+    }
     const el = node('div', undefined, 'message assistant');
     const unavailable = state.unavailable && turn.status === 'in_progress';
     el.append(node('div', unavailable ? '状态不可用' : {in_progress: '执行中', failed: '执行失败', cancelled: '已取消'}[turn.status] || turn.status, 'message-label'));
-    el.append(node('pre', unavailable ? '会话已不可用，无法取得最终结果。可新建对话。' : turn.error?.message || (turn.status === 'in_progress' ? '任务已提交，最新状态与工具事件见执行进度。' : '任务已停止'), turn.status === 'failed' || unavailable ? 'failed' : ''));
+    const recent = turn.id === state.latest?.id ? state.events[0] : null;
+    const activity = recent ? `${recent.name} · ${recent.status} · ${localTime(recent.created_at * 1000)}` : '等待 Agent 响应…';
+    el.append(node('p', unavailable ? '会话已不可用，无法取得最终结果。可新建对话。' : turn.error?.message || (turn.status === 'in_progress' ? activity : '任务已停止'), turn.status === 'failed' || unavailable ? 'failed' : 'task-activity'));
+    if (turn.status === 'in_progress' && !unavailable) el.append(node('small', '持续获取执行进度，完成后自动显示完整回复。', 'task-hint'));
     messages.append(el);
   }
-  messages.scrollTop = messages.scrollHeight;
+  messages.scrollTop = follow ? messages.scrollHeight : scrollTop;
 }
 async function page(path) {
   // Recent records keep the playground bounded; the reference supports explicit pagination.
@@ -262,71 +299,105 @@ function progressSummary() {
 async function refresh() {
   const id = state.session, generation = state.generation;
   if (!id) return;
+  const current = () => id === state.session && generation === state.generation;
+  state.needsSync = true;
   const path = `${ROOT}/${encodeURIComponent(id)}`;
   let info;
   try { info = await request('GET', path); }
   catch (error) {
     if (error.status === 404 && id === state.session && generation === state.generation) {
-      state.unavailable = true; state.running = false; state.pollMessage = '会话查询返回 404';
+      state.unavailable = true; state.running = false; state.needsSync = false; state.pollMessage = '会话查询返回 404';
       state.observation = [...state.history].reverse().find(r => r.path === path);
       $('session-state').textContent = '会话不可用'; $('turn-label').textContent = '状态不可用';
       renderTurns(state.items, [...state.turns].reverse()); progressSummary(); controls();
     }
     throw error;
   }
+  if (!current()) return;
   const turns = await page(path + '/turns');
-  if (id !== state.session || generation !== state.generation) return;
+  if (!current()) return;
   const latest = turns[0];
-  if (latest?.id !== state.latest?.id) $('progress').replaceChildren();
+  if (latest?.id !== state.latest?.id) { $('progress').replaceChildren(); state.events = []; }
   state.latest = latest; state.lastChecked = Date.now(); state.unavailable = false;
   state.observation = [...state.history].reverse().find(r => r.path === path + '/turns?limit=100&order=desc');
-  state.turns = turns; state.running = turns.some(t => t.status === 'in_progress');
+  state.turns = turns; state.running = info.status === 'in_progress' || turns.some(t => t.status === 'in_progress');
   $('session-state').textContent = info.status === 'in_progress' || state.running ? '任务执行中' : '会话已连接';
   $('turn-label').textContent = latest ? latest.status.toUpperCase() : '等待发送';
   renderTurns(state.items, [...turns].reverse()); progressSummary(); controls();
-  const items = await page(path + '/items');
-  if (id !== state.session || generation !== state.generation) return;
-  state.items = items.reverse(); renderTurns(state.items, [...turns].reverse());
-  const inputs = await page(path + '/files');
-  const artifacts = await page(path + '/artifacts');
-  const events = latest ? await page(path + '/turns/' + encodeURIComponent(latest.id) + '/events') : [];
-  if (id !== state.session || generation !== state.generation) return;
-  state.inputs = inputs; renderInputs(); fileRows($('artifacts'), artifacts, true);
-  $('artifact-count').textContent = String(artifacts.length);
+  // Render independent collections as they arrive. A failed file read must not block replies/events.
+  const results = await Promise.allSettled([
+    page(path + '/items').then(items => { if (current()) { state.items = items.reverse(); renderTurns(state.items, [...turns].reverse()); } }),
+    page(path + '/files').then(inputs => { if (current()) { state.inputs = inputs; renderInputs(); } }),
+    page(path + '/artifacts').then(artifacts => { if (current()) {
+      fileRows($('artifacts'), artifacts, true); $('artifact-count').textContent = String(artifacts.length);
+    } }),
+    (latest ? page(path + '/turns/' + encodeURIComponent(latest.id) + '/events') : Promise.resolve([]))
+      .then(events => { if (current()) { state.events = events; renderProgress(); renderTurns(state.items, [...turns].reverse()); } }),
+  ]);
+  if (!current()) return;
+  controls();
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
+  state.needsSync = false;
+}
+function renderProgress() {
   $('progress').replaceChildren();
-  if (!events.length) $('progress').append(node('p', state.running ? '等待工具执行事件…' : '任务开始后显示工具执行进度', 'empty'));
-  for (const event of events.reverse()) {
+  if (!state.events.length) $('progress').append(node('p', state.running ? '等待工具执行事件…' : '任务开始后显示工具执行进度', 'empty'));
+  for (const event of [...state.events].reverse()) {
     // Some native agents emit tool starts without a matching completion event.
     const label = event.status === 'running' && !state.running ? '已调用' : event.status;
     const item = node('div', event.name, 'progress-item');
     item.append(node('span', `${localTime(event.created_at * 1000)} · ${event.type} · ${label}`));
-    const details = node('details'); details.append(node('summary', '事件信息'), node('code', 'Event ID: ' + event.id));
-    item.append(details); $('progress').append(item);
+    item.append(node('code', 'Event ID: ' + event.id)); $('progress').append(item);
   }
-  controls();
 }
-function poll() {
+function retryable(error) { return !error.status || error.status >= 500 || [408, 429].includes(error.status); }
+async function syncSession() {
+  stopPolling();
+  const generation = state.generation;
+  try { await refresh(); }
+  catch (error) {
+    if (generation !== state.generation) return;
+    if (!retryable(error) || state.unavailable) { state.needsSync = false; throw error; }
+    state.pollMessage = '查询暂时失败，正在自动重试'; progressSummary();
+  }
+  finally { if (generation === state.generation && (state.running || state.needsSync) && !state.unavailable) poll(); }
+}
+function poll(delay = 1200) {
   stopPolling();
   state.pollMessage = '自动查询中'; progressSummary();
-  const generation = state.generation, end = Date.now() + 240000;
+  const generation = state.generation;
+  let failures = 0;
   async function tick() {
-    if (generation !== state.generation || !state.session || document.hidden) return;
+    if (generation !== state.generation || !state.session) return;
+    state.poll = 0;
     if (state.busy) { state.poll = setTimeout(tick, 1500); return; }
     try {
       await refresh();
       if (generation !== state.generation) return;
-      if (state.running && Date.now() < end) state.poll = setTimeout(tick, 2000);
-      else {
-        state.pollMessage = state.running ? '自动查询已暂停，请刷新' : '已取得最终状态';
-        if (state.running) notice('自动刷新已暂停。任务状态请点击「刷新」核对；停止等待不代表任务已经停止。');
-        progressSummary();
+      failures = 0;
+      if (state.running || state.needsSync) {
+        state.pollMessage = '自动查询中'; state.poll = setTimeout(tick, document.hidden ? 5000 : 2000);
       }
+      else {
+        state.pollMessage = '已取得完整结果';
+      }
+      progressSummary();
     } catch (e) {
-      state.pollMessage = '查询失败，请刷新'; progressSummary();
-      notice(e.message + ' 自动查询已暂停，已收到的状态仍保留。可点击刷新重查。', true);
+      if (generation !== state.generation) return;
+      if (retryable(e) && !state.unavailable) {
+        const wait = Math.min(10000, 2000 * 2 ** Math.min(failures++, 3));
+        state.pollMessage = `${e.message} · ${wait / 1000} 秒后自动重试`;
+        state.poll = setTimeout(tick, wait);
+      } else {
+        state.needsSync = false;
+        state.pollMessage = '查询被拒绝，请检查会话后刷新';
+        notice(e.message + ' 已保留最后一次取得的结果。', true);
+      }
+      progressSummary();
     }
   }
-  state.poll = setTimeout(tick, 1200);
+  state.poll = setTimeout(tick, delay);
 }
 async function confirmed(title, message) {
   const dialog = $('confirm-dialog');
@@ -342,13 +413,12 @@ async function upload(file) {
   state.pending.delete(file.name); renderInputs();
 }
 
-$('origin-label').textContent = location.host;
 $('http-open').onclick = () => openRequest();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).close());
 async function loadConfig() {
   try {
     const config = await request('GET', '/ui/config'); state.agent = config.agent;
-    $('agent-name').textContent = names[config.agent] || config.agent; $('model-name').textContent = config.model;
+    $('agent-name').textContent = names[config.agent] || config.agent;
     $('connection-label').textContent = '已连接'; $('connection-dot').classList.add('online');
   } catch (error) { $('connection-label').textContent = '连接失败'; notice(error.message, true); }
 }
@@ -370,7 +440,7 @@ $('delete-session').onclick = () => action(async () => {
   forgetSession(id);
   notice('会话已释放。');
 });
-$('refresh-session').onclick = () => action(async () => { await refresh(); if (state.running) poll(); });
+$('refresh-session').onclick = () => action(syncSession);
 $('upload').onchange = e => action(async () => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   stageFile(file);
@@ -400,9 +470,12 @@ $('prompt-form').onsubmit = e => { e.preventDefault(); action(async () => {
     }
   }
   for (const file of [...state.pending.values()]) await upload(file);
-  await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/events`, {events: [event]}, {idempotency: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')});
+  stopPolling();
+  const turn = await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/events`, {events: [event]}, {idempotency: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')});
+  state.latest = turn; state.turns = [turn, ...state.turns]; state.events = [];
   $('prompt').value = ''; state.running = true;
-  try { await refresh(); } finally { if (state.running) poll(); }
+  renderTurns(state.items, [...state.turns].reverse()); progressSummary();
+  await syncSession();
 }); };
 function showInspector(open) {
   $('playground-view').classList.toggle('inspect-open', open);
@@ -410,26 +483,42 @@ function showInspector(open) {
   $('inspector-toggle').textContent = open ? '返回对话' : '文件与进度';
 }
 $('inspector-toggle').onclick = () => showInspector($('inspector-toggle').getAttribute('aria-expanded') !== 'true');
+$('inspector-back').onclick = () => showInspector(false);
 $('prompt').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('send-task').disabled) { e.preventDefault(); $('prompt-form').requestSubmit(); } };
 $('cancel-turn').onclick = () => action(async () => {
   await request('POST', `${ROOT}/${encodeURIComponent(state.session)}/events`, {events: [{type: 'agent.session.input.cancel'}]}, {idempotency: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')});
-  await refresh(); if (state.running) poll();
+  await syncSession();
 });
-for (const name of ['playground', 'docs']) $('nav-' + name).onclick = () => {
-  for (const other of ['playground', 'docs']) {
+function showView(name) {
+  for (const other of ['playground', 'docs', 'guide']) {
     $(other + '-view').hidden = other !== name; $('nav-' + other).classList.toggle('selected', other === name);
     if (other === name) $('nav-' + other).setAttribute('aria-current', 'page'); else $('nav-' + other).removeAttribute('aria-current');
   }
+}
+for (const name of ['playground', 'docs', 'guide']) $('nav-' + name).onclick = () => showView(name);
+$('guide-reference').onclick = () => showView('docs');
+const examples = {
+  sales: {file: 'sales.csv', data: 'day,units\n1,12\n2,19\n3,7\n', outputs: 'summary.json, report.md, chart.svg',
+    text: '读取 inputs/sales.csv，用 Python 计算 units 的合计。写入 outputs/summary.json（total 和 days 两个整数字段）、outputs/report.md（说明合计），以及 outputs/chart.svg（含合计文字的柱状图）。实际执行计算并保存文件，最终回复用 Markdown 表格展示结果。'},
+  brief: {file: 'notes.txt', data: '周会记录\n林：周五前完成数据导入接口。\n周：下周一提交体验报告。\n待确认：文件大小限制，由林在周三前给出建议。\n', outputs: 'actions.json, brief.md',
+    text: '读取 inputs/notes.txt，整理事项、负责人、截止时间和待确认问题。不要补写未给出的事实。输出 outputs/actions.json 和 outputs/brief.md；最终回复用 Markdown 表格列出事项，并引用原文作为依据。'},
+  code: {file: 'prices.csv', data: 'item,price,quantity\nnotebook,12,2\npen,3,4\n', outputs: 'calculate.py, test-report.md, total.json',
+    text: '编写 outputs/calculate.py，用 Python 标准库读取 inputs/prices.csv，以 Decimal 计算各项金额与总计。实际运行脚本，并检查总计等于 36；写出 outputs/total.json 和包含实际测试结果的 outputs/test-report.md。最终用 Markdown 说明用法、计算结果和测试结果。'},
 };
+document.querySelectorAll('[data-example]').forEach(button => { button.onclick = () => action(async () => {
+  const example = examples[button.dataset.example];
+  setSession(''); state.pending = new Map();
+  $('prompt').value = example.text; $('output-paths').value = example.outputs;
+  stageFile(new File([example.data], example.file)); showView('playground'); showInspector(false); $('prompt').focus();
+}); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopPolling('页面在后台，查询已暂停'); progressSummary(); }
-  else if (state.session && state.running) poll();
+  if (!document.hidden && state.session && (state.running || state.needsSync)) poll(0);
 });
 window.addEventListener('pagehide', () => stopPolling('页面已离开'));
-window.addEventListener('pageshow', () => { if (state.session && state.running && !document.hidden) poll(); });
+window.addEventListener('pageshow', () => { if (state.session && (state.running || state.needsSync)) poll(0); });
 window.addEventListener('beforeunload', e => { if (state.sessions.size) { e.preventDefault(); e.returnValue = ''; } });
 
-// Render the bundled contract with text nodes only: agent output and schemas never become HTML.
+// Render contract schemas as plain text; conversation Markdown uses the sanitizer above.
 function resolve(value) {
   if (!value?.$ref) return value;
   return value.$ref.slice(2).split('/').reduce((p, k) => p[k.replaceAll('~1', '/').replaceAll('~0', '~')], state.spec);

@@ -4,6 +4,8 @@
 
 Deploy one Sandbox template, then the selected agent's Serving function. Configure the real template ID, agent, model and authentication in Serving. Other Agents keep long-lived model keys in Serving; Qoder PAT mode passes the personal credential to the session Sandbox at runtime. Each session runs in its own Sandbox; the UI and API use the same Serving deployment.
 
+For two prepared images, use the [illustrated console experience guide (Chinese)](TRY-IMAGES.md) for exact image, port, environment and role settings.
+
 ## Enable the UI
 
 Set the following in your deployment terminal, then run the usual `s build` and `s deploy`:
@@ -12,20 +14,24 @@ Set the following in your deployment terminal, then run the usual `s build` and 
 export AGENTS_API_UI_ENABLED=true
 ```
 
-Open `/ui` (or `/`) on Serving and start using it immediately. The page loads the configured Agent and model automatically; sending your first task starts a Sandbox. No login or application key is required. The deployer configures the Sandbox Team Key, model key and Qoder PAT through Serving environment variables. The current UI uses Chinese labels.
+Open `/ui` (or `/`) on Serving and start using it immediately. The page loads deployment configuration and displays the current Agent; sending your first task starts a Sandbox. No login or application key is required. The deployer configures the Sandbox Team Key, model key and Qoder PAT through Serving environment variables. The current UI uses Chinese labels.
 
 - Send a task directly: the playground creates a Sandbox, uploads staged files and starts execution. Later messages reuse that session. The sample prepares a CSV and a task producing JSON, a report and a chart; press Send to start. You can inspect progress, cancel work, download artifacts and release sessions.
 - The reference shows each operation's parameters, nested input and response schemas, allows real requests, and copies ready-to-run cURL. The downloadable OpenAPI follows the repository contract.
+
+- Best practices (「最佳实践」) covers data analysis, document processing and code verification, with staged sample tasks/files and integration steps.
 
 New conversation (「新对话」) opens a blank draft; its billable Sandbox starts only when you send the first message. Files are staged in page memory until send and can be removed beforehand. Each file is limited to 1 MiB, with up to 16 input files per session. Once creation succeeds, an upload or submission failure retains the session and unsent content for inspection or a later explicit attempt.
 
 The session selector switches between sessions created or connected in this page and preserves their unsent drafts. Connect session (「连接会话」) accepts an existing Session ID. The selector and drafts live only in page memory; reconnect after a reload. Starting or switching conversations does not release older instances. Keep their IDs, download outputs and release each session explicitly.
 
-The workspace fills the viewport with independently scrolling conversation, file and reference panels. On mobile, use 「文件与进度／返回对话」 to switch between the inspector and conversation. Each collection shows the latest 100 records; use the reference's pagination inputs for older records. Polling the selected session stops when a turn finishes, the session changes, the page is hidden, a request fails or four minutes elapse; returning to the foreground resumes queries for the active session, and manual refresh also checks again. Polling renews the Sandbox lifetime. Closing the page does not release it. A timeout does not prove a write failed; the UI does not replay writes automatically.
+The workspace fills the viewport with independently scrolling conversation, file and reference panels. On mobile, use 「文件与进度／返回对话」 to switch between the inspector and conversation. Each collection shows the latest 100 records; use the reference's pagination inputs for older records. Polling continues until the terminal state and complete results have been retrieved, without a four-minute browser deadline. Reads run roughly every two seconds in the foreground and five seconds in the background, subject to browser throttling. Transient network failures, 408, 429 and server errors retry with a delay capped at ten seconds. Rejected reads or unavailable sessions retain results and report the problem. Switching sessions synchronizes the selected session only; returning to the foreground resumes immediately, and manual refresh also checks again. Polling renews the Sandbox lifetime. Closing the page does not release it. A timeout does not prove a write failed; the UI does not replay writes automatically.
 
 The top-right HTTP requests button opens a drawer of the latest 500 API requests from this page. Select a request to inspect its timestamp, duration, method, path, query, headers, JSON, response and actual Request ID / FC Request ID. Binary responses show type and size; text longer than 32000 characters is explicitly truncated. History stays in page memory.
 
-Progress shows start/end times, elapsed time, last query time, Turn ID and timestamped tool events with Event IDs. Submission and status-query request IDs link to their request details. A failed query retains results already received and explains why polling paused. A session returning 404 is shown as unavailable rather than still executing.
+Progress shows start/end times, elapsed time, last query time, Turn ID and timestamped tool events with Event IDs. Submission and status-query request IDs link to their request details. Tool events and Event IDs are shown inline. Failed queries retain received results and show their retry or stop reason. A session returning 404 is shown as unavailable rather than still executing.
+
+Conversation replies support sanitized Markdown headings, lists, code, quotes, links and tables. Raw HTML is shown literally and reply images are not loaded. The task title, status and Session ID share one conversation header; inputs and outputs share the task files panel. Polling retrieves tool progress and the complete final response, not token-by-token SSE.
 
 The API reference explains partial OpenAI Agents API compatibility; the downloadable OpenAPI describes this service.
 

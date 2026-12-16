@@ -15,7 +15,7 @@ All examples expose the same HTTP contract, with one native agent fixed at deplo
 
 OpenAI runs its agent harness and can connect it to self-hosted compute; this example has a different execution topology. See the official [architecture](https://developers.openai.com/api/docs/guides/agents-api/architecture) and [session semantics](https://developers.openai.com/api/docs/guides/agents-api/sessions).
 
-Successful and error responses from the Serving handler include `X-Request-ID`: the invocation ID on FC, or a generated ID locally. The FC endpoint may also return `X-Fc-Request-Id`. These identify HTTP requests, not upstream model-provider requests. Inspect them in the UI's HTTP request drawer.
+Successful and error responses from the Serving handler include `X-Request-ID`: the invocation ID in the native FC Python handler, or a generated ID in the HTTP container/local server. The FC endpoint may also return `X-Fc-Request-Id`. These identify HTTP requests, not upstream model-provider requests. Inspect them in the UI's HTTP request drawer.
 
 ## First request
 

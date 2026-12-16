@@ -2,7 +2,7 @@
 
 [English](DEPLOY.en.md) · [业务 HTTP API](API.md) · [示例目录](../README.md)
 
-这份指南面向部署者。业务调用方只需要部署后的 HTTPS 地址和应用密钥，可直接运行 [Python 客户端](example.py)。一个部署固定一种 Agent 和一个模型；不同 Agent 使用独立函数、模板和应用密钥。
+这份指南面向部署者。业务调用方只需要部署后的 HTTPS 地址，可直接运行 [Python 客户端](example.py)。一个部署固定一种 Agent 和一个模型；不同 Agent 使用独立函数和模板。已有两个镜像、希望直接在控制台体验 Qoder 时，使用[配图体验指南](TRY-IMAGES.md)。
 
 ```mermaid
 flowchart LR
