@@ -1,70 +1,124 @@
 # Agents API：Qoder 部署步骤
 
-## 第一步：准备账号与凭据
+使用本文提供的镜像，在阿里云控制台创建一个 Sandbox 模板和一个 FC Web 函数，即可打开网页体验 Qoder。以下操作统一使用 **华东 1（杭州）**。
 
-1. 向管理员取得杭州 Sandbox、FC 的部署权限、私有镜像拉取权限，以及[完整指南第 4 节](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色)所需的函数执行角色 ARN。
-2. 打开 [Sandbox 控制台](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates)，选择「华东 1（杭州）」。
-3. 左侧 Team 下拉框 →「管理 Team」→ 复制目标 Team 名称下方的完整 ID。
-4. 选中同一 Team →「API Keys」→ 点击有效 Key 旁的复制按钮，保存完整 Key。
-5. 打开 [Qoder 服务集成](https://qoder.com/account/integrations) →「个人访问令牌」→「创建个人访问令牌」→ 设置权限、有效期 → 创建并立即复制完整 PAT。
-6. 向镜像提供者取得私有仓库的拉取用户名和密码。
+## 第一步：获取 Qoder 个人访问令牌
 
-![Qoder：服务集成 → 创建个人访问令牌](images/experience/qoder-pat.webp)
+打开 [Qoder 服务集成页面](https://qoder.com/account/integrations)，登录自己的 Qoder 账号。在「个人访问令牌」区域点击 **「创建个人访问令牌」**，设置权限和有效期，创建后立即复制完整的 **PAT**。关闭创建页面后无法再次查看令牌值。
 
-## 第二步：创建 Sandbox 模板
+![Qoder 服务集成页面：点击「创建个人访问令牌」](images/experience/qoder-pat.webp)
 
-1. 在 [Sandbox 模板列表](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates)点击「创建模板」→「自定义创建」。
-2. 按下表填写。
+保存好这个 PAT，第五步会把它填入 FC 的 `QODER_PAT` 环境变量。它是个人长期凭据，运行时会传给当前会话的 Sandbox；请使用自己的令牌，只运行信任的任务。[Qoder 官方说明](https://docs.qoder.com/cli/sdk/authentication)
 
-| 配置项 | 填写值 |
-| --- | --- |
-| 模板名称 | `qoder-agents-demo` |
-| vCPU / 内存 / 磁盘 | `2 核` / `4 GB` / `15 GB` |
-| 沙箱镜像来源 | 自定义镜像 |
-| 访问类型 | 公网访问 |
-| 镜像地址 | 复制下方 Sandbox 镜像 |
-| 配置用户名和密码 | 勾选，填写镜像提供者给出的拉取凭据 |
-| 启动命令 | 留空 |
-| 就绪检查 | `curl -fsS http://127.0.0.1:8080/health` |
-| 日志 | 暂不配置 |
-| 允许访问 VPC / 仅允许指定 VPC 访问 | 均关闭 |
-| 使用平台默认公网出口 | 开启 |
-| 默认安装存储客户端 | 开启 |
+## 第二步：登录阿里云并创建 Sandbox 模板
+
+打开 [阿里云登录页面](https://account.aliyun.com/login/login.htm)。如果还没有阿里云账号，先[注册账号](https://account.aliyun.com/register/register.htm)并完成[实名认证](https://help.aliyun.com/zh/account/real-name-authentication)。
+
+登录后，打开 [Sandbox 模板页面](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates)，确认地域为 **华东 1（杭州）**，在左侧选择本次使用的 Team，点击 **「创建模板」→「自定义创建」**。首次进入时，先按页面提示开通服务；使用 RAM 身份且无权限时，请管理员为当前登录身份授权。
+
+### 填写模板名称和规格
+
+模板名称填 `qoder-agents-demo`，vCPU 选 **2 核**，内存选 **4 GB**，磁盘选 **15 GB**。后续步骤使用这个模板名称；也可以自定义，但填写 FC 环境变量时要保持一致。截图用于定位配置项，规格以这里的文字为准。
+
+![Sandbox 自定义创建：填写模板名称、vCPU、内存和磁盘](images/experience/sandbox-basic.png)
+
+### 填写 Sandbox 镜像
+
+沙箱镜像来源选 **「自定义镜像」**，访问类型切换为 **「公网访问」**。在镜像地址中直接粘贴：
 
 ```text
 registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
 ```
 
-3. 点击「创建」，等待状态变为「就绪」。无需手动创建沙箱实例。
+这个镜像位于私有仓库。向镜像提供者取得拉取用户名和密码，勾选 **「配置用户名和密码」** 并填写；仅有镜像地址无法取得拉取权限。
 
-## 第三步：创建 FC Web 函数
+![Sandbox 镜像配置：公网访问、镜像地址及拉取凭据](images/experience/sandbox-image.png)
 
-1. 打开 [FC 函数列表](https://fcnext.console.aliyun.com/cn-hangzhou/functions) →「创建函数」→「Web 函数」。
-2. 按下表填写。
+### 填写就绪检查
+
+在「模板构建配置」中，**启动命令留空**，将下面的完整命令填入 **「就绪检查」**：
+
+```bash
+curl -fsS http://127.0.0.1:8080/health
+```
+
+![模板构建配置：启动命令留空，填写就绪检查](images/experience/sandbox-startup.png)
+
+### 核对高级配置并创建
+
+展开「高级配置」，按下表选择：
+
+| 配置项 | 选择值 |
+| --- | --- |
+| 日志配置 | 暂不配置 |
+| 允许访问 VPC | 关闭 |
+| 使用平台默认公网出口 | 开启 |
+| 仅允许指定 VPC 访问沙箱 | 关闭 |
+| 默认安装存储客户端 | 开启，保留默认值 |
+
+![Sandbox 高级配置：日志、网络和存储选项](images/experience/sandbox-advanced.png)
+
+点击 **「创建」**，等待模板状态变为 **「就绪」**。记住模板名称和所选 Team。到这里模板已准备好，网页发送第一条消息时会自动创建沙箱实例。
+
+## 第三步：获取这个 Team 的 ID 和 API Key
+
+在 Sandbox 控制台左侧的 Team 下拉框中点击 **「管理 Team」**，复制刚才所选 Team **名称下方的完整 ID**，保存为 `SANDBOX_TEAM_ID`。
+
+回到左侧，选中同一个 Team，打开 **「API Keys」**。找到已启用、未过期的 Key，点击「Access Key」旁的 **复制按钮**，保存为 `SANDBOX_API_KEY`。复制按钮取得的是完整值；不要手工复制页面显示的 `e2b_…****…` 掩码。
+
+如果没有可用 Key，请有权限的管理员按[创建 API Key 的说明](TRY-IMAGES.md#23-获取-team-id-和-sandbox-api-key)创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。
+
+## 第四步：创建 FC Web 函数
+
+打开 [FC 函数列表](https://fcnext.console.aliyun.com/cn-hangzhou/functions)，确认地域为 **华东 1（杭州）**，点击 **「创建函数」→「Web 函数」→「创建 Web 函数」**。
+
+### 填写函数名称和规格
 
 | 配置项 | 填写值 |
 | --- | --- |
-| 地域 / 函数名称 | 杭州 / `agents-api-demo` |
+| 函数名称 | `agents-api-demo` |
 | 实例类型 | 弹性实例 |
 | vCPU / 内存 / 磁盘 | `1 vCPU` / `1 GB` / `512 MB` |
-| 最小实例数 / 单实例并发度 | `0` / `20` |
-| 运行环境 | 自定义镜像 → 使用 ACR 中的镜像 |
-| 容器镜像 | 直接粘贴下方 Serving 镜像 |
-| 启动命令 | 选择「默认模式」，不填命令 |
-| 监听端口 / 执行超时 | `8080` / `120` 秒 |
-| 函数角色 | 粘贴第一步准备的完整角色 ARN，按 Enter |
-| 允许访问 VPC | 关闭 |
-| 允许默认网卡访问公网 | 开启 |
-| NAS / OSS 挂载、日志、链路追踪、亲和性、延迟释放 | 均关闭 |
+
+![FC Web 函数：填写函数名称和规格](images/experience/fc-basic.png)
+
+在「弹性配置」中，将 **最小实例数设为 `0`**，**单实例并发度设为 `20`**。
+
+![FC 弹性配置：最小实例数和单实例并发度](images/experience/fc-capacity.png)
+
+### 填写 Serving 镜像
+
+运行环境选择 **「自定义镜像」→「使用 ACR 中的镜像」**，在「容器镜像」输入框直接粘贴下面的地址。FC 也需要具备该私有仓库的拉取权限，请由镜像提供者或管理员准备。
 
 ```text
 registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
 ```
 
-## 第四步：填写环境变量并创建函数
+启动命令选择 **「默认模式」**，监听端口填 **`8080`**，执行超时时间填 **`120` 秒**。
 
-1. 展开「更多配置」→「环境变量」→「使用 JSON 格式编辑」。
-2. 粘贴下方 JSON，替换三处 `REPLACE_...`。修改过模板名或函数名时，同步修改对应名称。确认账号支持下列模型 ID；需要更换时按[完整指南第 2.4 节](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)查询并填写模型的 `value`。
+![FC 容器镜像配置：粘贴 Serving 镜像并选择默认启动模式](images/experience/fc-image.png)
+
+### 配置函数角色和网络
+
+展开「高级配置」。在「权限 → 函数角色」中，选择用于查询 Sandbox 模板和申请临时域名的执行角色。已有合适角色可以复用；没有时，请管理员按[函数角色准备步骤](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色)创建并授权，将完整角色 ARN 粘贴到输入框后按 Enter。该说明包含可复制的权限策略，以及实际部署者所需的授权。
+
+其余选项按下表配置：
+
+| 配置项 | 选择值 |
+| --- | --- |
+| 允许访问 VPC | 关闭 |
+| 允许默认网卡访问公网 | 开启 |
+| NAS / OSS 挂载 | 均关闭 |
+| 日志监控 / 链路追踪 | 均关闭 |
+| 实例隔离 / 会话亲和 | 均关闭 |
+| 延时释放弹性实例 | 关闭 |
+| 资源组 / 标签 / 时区 | 留空 / 留空 / UTC |
+
+保持在创建页面，继续填写下面的环境变量。
+
+## 第五步：填写环境变量并创建函数
+
+展开 **「更多配置」→「环境变量」→「使用 JSON 格式编辑」**，粘贴下方内容：
 
 ```json
 {
@@ -81,29 +135,60 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-servi
 }
 ```
 
-3. 点击「创建」。
+把三处占位值替换为前面保存的内容，保留两侧的双引号：
 
-## 第五步：配置触发器并取得网页地址
+| 要替换的值 | 填入什么 |
+| --- | --- |
+| `REPLACE_YOUR_QODER_PAT` | 第一步取得的完整 Qoder PAT |
+| `REPLACE_TEAM_ID` | 第三步取得的完整 Team ID |
+| `REPLACE_TEAM_API_KEY` | 第三步取得的完整 Sandbox API Key |
 
-1. 函数详情 →「触发器」→ 编辑 `defaultTrigger`。
-2. 版本保留 `LATEST`，方法保留全部七项；关闭「禁用公网访问 URL」；认证选择「无需认证」；禁用 CORS；保存。
-3. 仅向体验人员分享入口，复制 HTTPS 公网访问地址，在 Bash、macOS 终端或 WSL 执行：
+如果改过模板名称或函数名称，同时修改 `SANDBOX_TEMPLATE_NAME` 和 `EXAMPLE_NAME`。确认自己的 Qoder 账号支持这里的基础（Standard）模型；需要换模型时，按[模型查询方法](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
+
+FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 `QODER_PAT`，不要同时配置 `QODER_SERVICE_ACCOUNT_KEY`。核对后点击页面底部 **「创建」**。
+
+## 第六步：开启 HTTP 访问
+
+进入函数详情的 **「触发器」** 页签，找到自动创建的 **`defaultTrigger`**，点击右侧 **「编辑」**，按下表修改并保存：
+
+| 配置项 | 选择值 |
+| --- | --- |
+| 版本或别名 | `LATEST` |
+| 请求方法 | 保留全部七项：GET、POST、PUT、DELETE、HEAD、OPTIONS、PATCH |
+| 禁用公网访问 URL | 关闭 |
+| 认证方式 | 无需认证 |
+| CORS | 禁用 |
+
+![FC HTTP 触发器：编辑 defaultTrigger，选择无需认证](images/experience/fc-http-trigger.png)
+
+复制触发器的 **HTTPS 公网访问地址**，下一步使用。这个体验入口允许访问者创建计费 Sandbox，仅向体验人员分享，结束后关闭入口或删除函数。
+
+## 第七步：取得并打开体验网址
+
+在本机 Bash、macOS 终端或 WSL 执行下面的命令，将第一行替换为刚复制的函数公网地址：
 
 ```bash
 export AGENTS_API_URL='https://替换为函数实际公网地址'
 curl --fail-with-body --silent --show-error "$AGENTS_API_URL/ui/config"
+```
+
+返回的 JSON 中，`agent` 应为 `qoder`，`model` 应为第五步填写的模型 ID。然后执行：
+
+```bash
 curl --fail-with-body --silent --show-error --max-time 120 \
   -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
   -H 'Content-Type: application/json' --data '{}'
 ```
 
-4. 复制第二条请求返回的完整 `url` 到浏览器打开，保留返回的 `http://`。请求超时时，先到 FC「域名管理」核对绑定。
+复制返回 JSON 中的完整 **`url`**，粘贴到浏览器打开。地址已经包含 `/ui`，保留返回的 `http://`。如果请求超时，先到 FC「域名管理」核对是否已创建绑定。
 
-## 第六步：发送第一轮任务
+临时体验域名有效期为一天，过期后可再次执行第二条命令申请；域名到期不会自动释放云资源。[域名与 HTTPS 说明](TRY-IMAGES.md#62-申请并绑定域名)
 
-1. 进入「在线体验」，确认「已连接」，点击「试试：分析销售数据」。
-2. 在「保存产物」填写 `summary.json, report.md, chart.svg`。
-3. 在任务框粘贴下方内容，点击「发送」。
+## 第八步：完成两轮 Qoder 对话
+
+打开网页后，进入 **「在线体验」**，确认显示 **「已连接」**，点击 **「试试：分析销售数据」**。页面会准备 `sales.csv`；在「保存产物」填写 `summary.json, report.md, chart.svg`。
+
+在任务框粘贴以下内容，点击 **「发送」**：
 
 ```text
 读取 inputs/sales.csv，用 Python 计算 units 的合计。
@@ -113,11 +198,9 @@ curl --fail-with-body --silent --show-error --max-time 120 \
 实际执行代码并保存三个文件，最终用 Markdown 表格展示结果。
 ```
 
-4. 等待完成，点击右侧三个产物下载；打开 JSON，核对 `total=38`、`days=3`；打开报告和图表，核对合计 `38`。
+等待完成，下载右侧的三个产物：JSON 应为 `total=38`、`days=3`，报告与图表的合计应为 `38`。
 
-## 第七步：继续第二轮任务
-
-1. 保持当前会话和「保存产物」，粘贴下方内容，点击「发送」。
+保持当前会话和「保存产物」，粘贴以下内容，再点击 **「发送」**：
 
 ```text
 继续使用当前工作区。在 inputs/sales.csv 中新增第 4 天，units 为 5，
@@ -126,13 +209,14 @@ curl --fail-with-body --silent --show-error --max-time 120 \
 最终用 Markdown 表格比较修改前后的结果。
 ```
 
-2. 下载最新三个产物，核对 JSON 的 `total=43`、`days=4`，报告与图表合计为 `43`。
-3. 进入「最佳实践」，下载完整指南、深入分析或本步骤文档。
+下载最新的三个产物，核对 JSON 的 `total=43`、`days=4`，报告与图表的合计为 `43`。下图为同一会话完成第二轮后的实际页面：
 
-## 第八步：保存结果并释放资源
+![Qoder 第二轮完成：同一工作区继续计算并生成可下载文件](images/experience/qoder-two-turns.png)
 
-1. 下载需要保留的全部文件。
-2. 对每个体验会话点击「释放」并确认；到 Sandbox 控制台确认相应实例已释放。
-3. 在 FC「域名管理」删除本次域名绑定；删除本次专用触发器和函数。
+## 第九步：保存结果并释放资源
+
+1. 下载需要保留的全部文件；会话数据保存在 Sandbox 内，实例释放后无法继续读取。
+2. 对每个体验会话点击 **「释放」** 并确认，到 Sandbox 控制台核对相应实例已释放。
+3. 在 FC「域名管理」删除本次域名绑定，再删除本次专用触发器和函数。
 4. 在 Sandbox 控制台删除本次专用模板。
-5. 本次专用角色、策略和 PAT 不再使用时，由其管理员撤销；保留仍被其他应用使用的资源。
+5. 本次专用角色、策略、Sandbox API Key 和 Qoder PAT 不再使用时，由其管理员撤销；保留其他应用仍在使用的资源。
