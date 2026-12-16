@@ -1357,6 +1357,21 @@ components:
         id:
           type: string
           description: Present only for sandbox_cleanup_pending. Use to retry session deletion.
+        domain_name:
+          type: string
+          description: Domain involved in a preview-domain conflict or partial failure.
+        helper_service:
+          type: string
+          description: Verification service containing an uncertain or remaining helper.
+        helper_function:
+          type: string
+          description: Verification function to inspect after an uncertain create or cleanup failure.
+        pending:
+          type: array
+          items:
+            type: string
+            enum: [trigger, function]
+          description: Verification resources whose deletion was not confirmed.
       required:
       - error
       allOf:

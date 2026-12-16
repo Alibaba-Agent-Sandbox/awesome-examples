@@ -2,7 +2,7 @@
 
 Scope: [issue #8](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues/8).
 
-Deploy one Sandbox template and one Serving function. Serving exposes the existing business API, optional same-origin static UI and an optional deployment-domain route. Both additions default off. SQLite remains local to each session Sandbox; this change does not add RDS or OSS persistence.
+Deploy one Sandbox template and one Serving function. Serving exposes the existing business API, optional same-origin static UI and an optional deployment-domain route. Both additions default off. SQLite remains local to each session Sandbox; this change does not add RDS or OSS persistence. The clarified future choices are OSS object storage for experience-mode session data/files and RDS for production structured sessions, rather than calling OSS a database.
 
 The browser holds only the application Bearer in memory. Agent messages, schemas and responses are rendered as text. Writes are explicit and never automatically retried. Polling is bounded and stops on completion, hidden pages and errors. Closing the browser does not release a Sandbox.
 

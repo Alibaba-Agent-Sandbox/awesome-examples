@@ -68,6 +68,6 @@ AGENTS_API_UI_ENABLED=true python shared/serving/serve.py --port 8080
 
 Open `http://127.0.0.1:8080/ui`. Local Serving still calls real Sandbox resources. The model proxy must have an HTTPS address reachable from the Sandbox, not the workstation's loopback address. For local domain issuance, also configure the official RAM credential chain and `ALIBABA_CLOUD_ACCOUNT_ID`; the target FC function must already exist.
 
-Session SQLite and files currently reside inside each Sandbox and disappear when it is released. RDS session persistence and OSS artifact storage are possible extensions, not implemented adapters or required resources.
+Session SQLite and files currently reside inside each Sandbox and disappear when it is released. The planned choices are OSS objects for experience-mode session data and files without deploying a database, and RDS for production structured session data. OSS is an object store, not a database. Neither backend is implemented yet.
 
 To stop the experience, disable both switches. To remove resources, release sessions, delete this deployment's FC domain binding by its real name, then remove Serving and owned templates using the deployment guide. Disabling UI, domain expiry and Sandbox deletion are separate operations.

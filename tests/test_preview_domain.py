@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 import test_playground
 import index
 import preview_domain
+from contract import validate_http
 
 
 class DomainTests(unittest.TestCase):
@@ -81,3 +82,13 @@ class DomainTests(unittest.TestCase):
                 preview_domain.provision()
             self.assertEqual(caught.exception.code, "domain_binding_conflict")
             issuer.assert_not_called()
+
+    def test_partial_failure_response_matches_public_contract(self):
+        error = preview_domain.DomainError("domain_helper_cleanup_pending", domain_name="test.example",
+            helper_service="serverless-devs-check", helper_function="domain-proof", pending=["function"])
+        with patch.object(preview_domain, "provision", side_effect=error):
+            response = self.call("/v1/agents/preview-domain", "POST", "a" * 40)
+        self.assertEqual(response["statusCode"], 502)
+        value = json.loads(response["body"])
+        self.assertEqual(value["pending"], ["function"])
+        validate_http("POST", "/v1/agents/preview-domain", 502, value)

@@ -28,14 +28,14 @@ class PlaygroundTests(unittest.TestCase):
     def test_public_assets_are_packaged_but_configuration_requires_bearer(self):
         env = {"AGENTS_API_UI_ENABLED": "true", "AGENTS_API_KEY": "application-secret" * 3,
                "AGENT_ID": "qoder", "MODEL_NAME": "performance", "QODER_SERVICE_ACCOUNT_KEY": "private-sa",
-               "SANDBOX_API_KEY": "private-team"}
+               "SANDBOX_API_KEY": "private-team", "QODER_PAT": "private-pat"}
         with patch.dict(os.environ, env, clear=True), patch.object(index, "cloud") as cloud:
             for path in playground.ASSETS:
                 result = self.call(path)
                 self.assertEqual(result["statusCode"], 200)
                 body = base64.b64decode(result["body"])
                 self.assertIn("frame-ancestors 'none'", result["headers"]["Content-Security-Policy"])
-                for secret in (env["AGENTS_API_KEY"], "private-sa", "private-team"):
+                for secret in (env["AGENTS_API_KEY"], "private-sa", "private-team", "private-pat"):
                     self.assertNotIn(secret.encode(), body)
             self.assertEqual(self.call("/ui/config")["statusCode"], 401)
             self.assertEqual(self.call("/ui/config", auth="wrong")["statusCode"], 401)
