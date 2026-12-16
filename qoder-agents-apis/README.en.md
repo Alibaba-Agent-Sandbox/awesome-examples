@@ -38,6 +38,8 @@ export MODEL_NAME='a-model-id-available-to-your-account'
 export AGENTS_API_UI_ENABLED=true
 ```
 
+Use the official SDK's `getAvailableModels()` to query the available models. Set `MODEL_NAME` to an entry's `value`; `displayName` is a display label. See [listing models](https://docs.qoder.com/cli/sdk/model-policy#runtime-operations).
+
 Serving passes the PAT over the protected HTTPS worker interface to the session Sandbox, then through process stdin to the official SDK's `accessToken()`. This example does not write it to workspace files, command arguments or business logs. It remains a long-lived personal credential available to the native runtime; it is not a temporary token or isolated from code in the same Sandbox. Run trusted tasks only. Update Serving after expiry or revocation. Qoder account limits apply to PAT automation.
 
 To keep long-lived credentials in Serving, clear `QODER_PAT` and configure `QODER_SERVICE_ACCOUNT_KEY` from your organization administrator. Serving exchanges it for a SAT lasting at most 240 seconds, delivered through the native host callback. Configure exactly one credential; supplying both is rejected. Select a model ID from the account's available models rather than assuming a shared alias.

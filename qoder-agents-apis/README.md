@@ -38,6 +38,8 @@ export MODEL_NAME='该账号可用模型列表中的实际 ID'
 export AGENTS_API_UI_ENABLED=true
 ```
 
+可用模型可通过官方 SDK 的 `getAvailableModels()` 查询；把返回的 `value` 填入 `MODEL_NAME`，`displayName` 仅用于展示。[查询模型列表](https://docs.qoder.com/cli/sdk/model-policy#runtime-operations)。
+
 PAT 从 Serving 经受保护的 HTTPS worker 接口进入本会话 Sandbox，再通过进程标准输入交给官方 SDK 的 `accessToken()`。本例不把它写入工作区文件、命令参数或业务日志。它仍是长期个人凭据，Sandbox 中的原生运行时可以使用它；本例不把它描述为临时令牌，也不保证同一 Sandbox 内的代码无法读取它。仅运行自己信任的任务；到期或撤销后需更新 Serving 配置。PAT 自动化用量受 Qoder 账号限制。
 
 如需长期凭据始终留在 Serving，清空 `QODER_PAT`，改为配置组织管理员提供的 `QODER_SERVICE_ACCOUNT_KEY`。Serving 用官方交换接口获取最长 240 秒的 SAT，原生 Qoder 通过宿主回调取得 SAT。两种凭据只能配置一种，不能同时填写。模型 ID 从该账号的模型列表取得，不假定所有账号支持相同别名。

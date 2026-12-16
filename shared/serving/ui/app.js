@@ -143,7 +143,9 @@ async function refresh() {
   $('progress').replaceChildren();
   if (!events.length) $('progress').append(node('p', state.running ? '等待工具执行事件…' : '任务开始后显示工具执行进度', 'empty'));
   for (const event of events.reverse()) {
-    const item = node('div', event.name, 'progress-item'); item.append(node('span', event.status)); $('progress').append(item);
+    // Some native agents emit tool starts without a matching completion event.
+    const label = event.status === 'running' && !state.running ? '已调用' : event.status;
+    const item = node('div', event.name, 'progress-item'); item.append(node('span', label)); $('progress').append(item);
   }
   controls();
 }

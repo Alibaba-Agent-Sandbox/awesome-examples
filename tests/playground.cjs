@@ -49,6 +49,8 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#messages img').count(), 0);
     await page.locator('#refresh-session').click();
     await page.waitForFunction(() => document.querySelector('#artifact-count').textContent === '1');
+    assert.equal(await page.locator('#progress .progress-item span').first().innerText(), '已调用');
+    assert.equal(await page.locator('#progress .progress-item span').last().innerText(), 'completed');
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#artifacts button').first().click()]);
     assert.deepEqual(await readFile(await download.path()), Buffer.from('browser-result\x00\xff', 'latin1'));
     if (captures) await page.screenshot({path: path.join(captures, 'desktop-result.png'), fullPage: true});
