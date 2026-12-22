@@ -2,13 +2,15 @@
 
 [简体中文](PLAYGROUND.md) · [Deployment](DEPLOY.en.md) · [HTTP API](API.en.md)
 
-Deploy one Sandbox template, then the selected agent's Serving function. Configure the real template ID, agent, model and authentication in Serving. Other Agents keep long-lived model keys in Serving; Qoder PAT mode passes the personal credential to the session Sandbox at runtime. Each session runs in its own Sandbox; the UI and API use the same Serving deployment.
+Deploy one Sandbox template, then the selected agent's Serving function. Configure the template name or ID, agent, model and authentication in Serving. Other Agents keep long-lived model keys in Serving; Qoder PAT mode passes the personal credential to the session Sandbox at runtime. Each session runs in its own Sandbox; the UI and API use the same Serving deployment.
 
-For two prepared images, use the [illustrated console experience guide (Chinese)](TRY-IMAGES.md) for exact image, port, environment and role settings.
+For Qoder, the [illustrated console guide (Chinese)](TRY-IMAGES.md) shows how to create a Sandbox template and an FC web function from the supplied images.
 
 ## Enable the UI
 
-Set the following in your deployment terminal, then run the usual `s build` and `s deploy`:
+The [environment template](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json) for the Qoder image already sets `AGENTS_API_UI_ENABLED` to `true`. Open the JSON in a text editor and copy the entire file. Replace the placeholders only in your own FC configuration.
+
+For a source deployment, set the following in your terminal before running `s build` and `s deploy`.
 
 ```bash
 export AGENTS_API_UI_ENABLED=true
@@ -41,7 +43,7 @@ Omit the variable or set `AGENTS_API_UI_ENABLED=false` to return 404 for all UI 
 
 In an FC custom container, the account ID is read from the platform-provided `FC_ACCOUNT_ID`; do not add `ALIBABA_CLOUD_ACCOUNT_ID` to the function environment. Temporary credentials come from the execution role.
 
-Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the permissions below through the function's `props.role`. The route uses temporary RAM credentials from the FC context. It accepts no caller-supplied cloud credentials, account, region or function. Its target is the deployment's `EXAMPLE_NAME` in `SANDBOX_REGION`.
+Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the permissions below. Choose the role in the console or set `props.role` to the role ARN in Serverless Devs. The route accepts no caller-supplied cloud credentials, account, region or function. Its target is the deployment's `EXAMPLE_NAME` in `SANDBOX_REGION`.
 
 ```bash
 curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \

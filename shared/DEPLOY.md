@@ -2,7 +2,9 @@
 
 [English](DEPLOY.en.md) · [业务 HTTP API](API.md) · [示例目录](../README.md)
 
-这份指南面向部署者。业务调用方只需要部署后的 HTTPS 地址，可直接运行 [Python 客户端](example.py)。一个部署固定一种 Agent 和一个模型；不同 Agent 使用独立函数和模板。已有两个镜像、希望直接在控制台体验 Qoder 时，使用[配图体验指南](TRY-IMAGES.md)。
+本文介绍从源码构建 Sandbox 镜像并通过 Serverless Devs 部署 FC。每个部署使用一种 Agent 和一个模型。业务调用方取得部署后的 HTTPS 地址，即可运行 [Python 客户端](example.py)。
+
+在控制台体验 Qoder 时，按[图文步骤](QUICKSTART.md)使用现成的 Sandbox 镜像和 Serving 镜像创建模板和 FC Web 函数。[完整部署指南](TRY-IMAGES.md)列出两个镜像地址、启动命令、角色权限和可复制的环境变量。
 
 ```mermaid
 flowchart LR

@@ -1,14 +1,15 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Noto Sans CJK SC, sans-serif","fontSize":"16px","lineColor":"#658579","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":24,"rankSpacing":48,"diagramPadding":12,"curve":"basis","useMaxWidth":false}}}%%
 flowchart TB
-    SI["已准备的 Sandbox 镜像"] --> T["① Sandbox 模板<br/>Qoder · Python · worker"]
-    FI["已准备的 Serving 镜像"] --> F["② FC Web 函数 · Serving<br/>网页 / API 文档 / 会话管理 / 临时域名"]
-    C["③ 本机 cURL<br/>申请临时 devs 域名"] --> F
-    B["④ 浏览器在线体验<br/>任务 · 进度 · 结果下载"] <--> F
-    F -->|"首条消息自动创建实例<br/>后续按 Session ID 连接"| S["每会话独立 Sandbox<br/>Qoder · Python · 工具执行<br/>SQLite · 输入文件 · 产物"]
-    T -.->|"创建实例所用模板"| S
-    F -->|"运行时传入个人 PAT<br/>不写入镜像或模板"| S
-    S <-->|"使用 PAT 调用"| Q["Qoder 服务"]
-    F <-->|"轮询状态、工具事件<br/>完整回复与产物"| S
-    classDef cloud fill:#edf5f3,stroke:#2f8173,color:#163f37,stroke-width:1.5px;
-    classDef entry fill:#f4f6fa,stroke:#7f91a8,color:#243747;
+    SI("Sandbox 镜像<br/>qoder-agents-apis:v0.0.1") --> T("① 创建 Sandbox 模板<br/>记下模板名和 Team ID")
+    FI("FC 自定义镜像<br/>cap-app/qoder") --> F("② 部署 FC Web 函数<br/>监听 8080 端口<br/>配置 HTTP 触发器")
+    C("③ 本机 cURL<br/>申请临时域名") --> F
+    B("④ 浏览器体验<br/>发送任务 · 下载结果") <--> F
+    T -.->|"提供运行环境"| S("每个会话独享 Sandbox<br/>Qoder 执行 Python 脚本<br/>保存会话、文件和产物")
+    F <-->|"首条消息创建实例<br/>提交任务时传入 PAT<br/>查询进度与结果"| S
+    S <-->|"使用个人 PAT 调用"| Q("Qoder 服务")
+    classDef cloud fill:#e9f6f0,stroke:#29816d,color:#173f34,stroke-width:1.5px;
+    classDef entry fill:#f3f6fb,stroke:#8699b3,color:#243747;
+    classDef source fill:#f3faf6,stroke:#73a392,color:#173f34;
     class F,S,T cloud;
-    class SI,FI,C,B,Q entry;
+    class C,B,Q entry;
+    class SI,FI source;

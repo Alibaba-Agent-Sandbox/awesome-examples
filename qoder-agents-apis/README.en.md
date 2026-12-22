@@ -12,6 +12,16 @@ Add Qoder to a backend: upload CSV data, generate and update a report across two
 
 Each deployer provides their own Qoder credential. Create a personal PAT under Account → Integrations and configure Serving through `QODER_PAT`; never put it in code, images or templates. An organization Service Account key with short-lived SAT exchange is also supported.
 
+## Try Qoder in the console
+
+[Illustrated steps (Chinese)](../shared/QUICKSTART.md) · [Full guide (Chinese)](../shared/TRY-IMAGES.md) · [Download environment JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)
+
+1. Create a Sandbox template in Hangzhou using `fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1`. Follow the illustrated steps for the start command and readiness check.
+2. Create an FC web function using the container image `cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1`. Keep the default startup command and set the listening port to `8080`.
+3. Paste the JSON into the FC environment editor. Replace the three placeholders with the Team ID, Sandbox API key and personal PAT. Follow the guide to configure the execution role and HTTP trigger, request a temporary domain and open the page.
+
+## Deploy from source
+
 1. Follow the [deployment guide](../shared/DEPLOY.en.md): build this [Dockerfile](sandbox/Dockerfile) and create a generation-two Sandbox template in the console.
 2. Configure this Agent's model and deploy FC using this directory's [s.yaml](s.yaml).
 3. Set `AGENTS_API_URL`, then run from the repository root:

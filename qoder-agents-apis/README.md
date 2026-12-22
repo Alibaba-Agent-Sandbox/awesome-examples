@@ -12,6 +12,16 @@
 
 每位部署者使用自己的 Qoder 凭据。在 Account → Integrations 创建个人 PAT，通过 Serving 的 `QODER_PAT` 环境变量配置；不写入代码、镜像或模板。也可以使用组织 Service Account Key 换取短期 SAT。
 
+## 在控制台体验 Qoder
+
+[图文步骤](../shared/QUICKSTART.md) · [完整部署指南](../shared/TRY-IMAGES.md) · [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)
+
+1. 在杭州创建 Sandbox 模板，镜像地址填 `fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1`，按图文步骤填写启动命令和就绪检查。
+2. 创建 FC Web 函数，容器镜像填 `cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1`，使用默认启动模式，监听端口填 `8080`。
+3. 在 FC 中粘贴环境变量 JSON，将三个占位值替换为 Team ID、Sandbox API Key 和个人 PAT。按指南配置执行角色和 HTTP 触发器，申请临时域名并打开网页。
+
+## 从源码部署
+
 1. 按[部署指南](../shared/DEPLOY.md)构建本目录的 [Dockerfile](sandbox/Dockerfile)，在控制台创建二代 Sandbox 模板。
 2. 填写本 Agent 的模型配置，使用本目录的 [s.yaml](s.yaml) 部署 FC。
 3. 在仓库根目录设置 `AGENTS_API_URL` 后运行：
