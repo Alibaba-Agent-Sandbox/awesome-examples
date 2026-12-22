@@ -2,7 +2,9 @@
 
 [中文](DEPLOY.md) · [HTTP API](API.en.md) · [Examples](../README.en.md)
 
-This guide is for deployers. API callers only need the deployed HTTPS address to run the [Python client](example.py). Each deployment fixes one Agent and one model; use separate functions and templates for different Agents. For the console workflow with two prepared images, see the [illustrated Qoder experience guide (Chinese)](TRY-IMAGES.md).
+This guide covers building the Sandbox image from source and deploying FC through Serverless Devs. Each deployment uses one agent and one model. API callers only need the deployed HTTPS address to run the [Python client](example.py).
+
+To try Qoder in the console, follow the [illustrated steps](QUICKSTART.md) to create a Sandbox template and an FC web function from the supplied images. The [full deployment guide](TRY-IMAGES.md) lists both image addresses, startup settings, role permissions and a copyable environment template. Both guides are in Chinese.
 
 ```mermaid
 flowchart LR

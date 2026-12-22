@@ -17,8 +17,18 @@ function source(name) {
   inputs[name] = hash(bytes);
   return bytes;
 }
+const envTemplate = source('shared/qoder-env.json');
+const envDownloadUrl = 'https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json';
+const envText = envTemplate.toString('utf8').trimEnd();
+if (JSON.stringify(JSON.parse(envText), null, 2) !== envText) throw new Error('Expected formatted qoder-env.json');
 function render(markdown, prefix = '') {
   const headings = [], renderer = new marked.Renderer();
+  const defaultCode = renderer.code;
+  renderer.code = function(token) {
+    if (token.lang !== 'json' || token.text !== envText) return defaultCode.call(this, token);
+    return `<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="copy-status" role="status"></span></div>
+<pre><code id="qoder-env">${escape(envText)}</code></pre>\n`;
+  };
   renderer.heading = function(token) {
     const id = token.text.toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, '').replaceAll(' ', '-');
     if (token.depth === 2) headings.push({id, text: token.text});
@@ -26,12 +36,16 @@ function render(markdown, prefix = '') {
   };
   let body = marked.parse(markdown, {gfm: true, renderer});
   body = body.replace(/href="(TRY-IMAGES|BEST-PRACTICES|QUICKSTART)\.md/g, `href="${prefix}$1.html`)
+    .replaceAll(`href="${envDownloadUrl}"`, 'href="qoder-env.json"')
+    .replaceAll('href="qoder-env.json"', 'href="qoder-env.json" download')
     .replace(/src="images\//g, `src="${prefix}images/`);
   if (prefix) body = body.replace(/<a href=/g, '<a target="_blank" rel="noopener noreferrer" href=');
   body = body.replace(/<table>/g, '<div class="guide-table"><table>').replace(/<\/table>/g, '</table></div>');
   return {body, headings};
 }
 files.set('guide.css', source('scripts/guide.css'));
+files.set('copy-env.js', source('scripts/copy-env.js'));
+files.set('qoder-env.json', envTemplate);
 source('scripts/build_ui_guides.cjs');
 for (const name of guides) {
   const bytes = source(`shared/${name}.md`), markdown = bytes.toString('utf8');
@@ -39,11 +53,16 @@ for (const name of guides) {
   const title = markdown.split('\n')[0].replace(/^# /, '');
   titles.set(name, title);
   const {body, headings} = render(markdown);
+  const deploy = name === 'TRY-IMAGES' || name === 'QUICKSTART';
+  if (deploy && (body.split('id="qoder-env"').length !== 2 || !body.includes('href="qoder-env.json"'))) {
+    throw new Error(`${name}.md needs one exact copy of shared/qoder-env.json and a download link`);
+  }
   const toc = name === 'QUICKSTART' ? '' : `<nav class="contents" aria-label="目录"><h2>目录</h2>${headings.map(h => `<a href="#${h.id}">${escape(h.text)}</a>`).join('\n')}</nav>`;
   const content = body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '');
   const start = content.indexOf('<h2'), intro = content.slice(0, start), chapters = content.slice(start);
   const style = name === 'QUICKSTART' ? 'quickstart' : name === 'TRY-IMAGES' ? 'long-guide full-guide' : 'long-guide';
-  const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="stylesheet" href="guide.css"></head><body class="${style}"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>${escape(title)}</h1>${intro}</header>${toc}<main>${chapters}</main></body></html>\n`;
+  const script = deploy ? '<script defer src="copy-env.js"></script>' : '';
+  const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="stylesheet" href="guide.css">${script}</head><body class="${style}"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>${escape(title)}</h1>${intro}</header>${toc}<main>${chapters}</main></body></html>\n`;
   files.set(`${name}.html`, Buffer.from(html));
   for (const match of markdown.matchAll(/!\[[^\]]*\]\((images\/[^)]+)\)/g)) files.set(match[1], source(`shared/${match[1]}`));
 }
@@ -98,16 +117,19 @@ async function main() {
       await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode())); });
       // A downloaded PDF cannot resolve another document on the build machine.
       // Keep the offline HTML links local; use published source links only in PDF.
-      await page.evaluate(() => {
+      await page.evaluate(downloadUrl => {
         for (const link of document.querySelectorAll('a[href]')) {
           const href = link.getAttribute('href');
           if (/^(TRY-IMAGES|BEST-PRACTICES|QUICKSTART)\.html(?:#|$)/.test(href)) {
             link.href = 'https://github.com/Alibaba-Agent-Sandbox/awesome-examples/blob/main/shared/' + href.replace('.html', '.md');
+          } else if (href === 'qoder-env.json') {
+            link.removeAttribute('download');
+            link.href = downloadUrl;
           } else if (!href.startsWith('#') && link.href.startsWith('file:')) {
             throw new Error(`PDF link has no portable destination: ${href}`);
           }
         }
-      });
+      }, envDownloadUrl);
       const bytes = await page.pdf({format: 'A4', printBackground: true, preferCSSPageSize: true,
         displayHeaderFooter: true, tagged: true, outline: true, headerTemplate: '<span></span>',
         footerTemplate: `<div style="font-family:sans-serif;font-size:8px;color:#63748a;width:100%;margin:0 17mm;display:flex;justify-content:space-between"><span>${escape(title)}</span><span class="pageNumber"></span></div>`});

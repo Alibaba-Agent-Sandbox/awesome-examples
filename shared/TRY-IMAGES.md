@@ -1,12 +1,12 @@
 # 用两个镜像部署 Agents API：Qoder 在线体验指南
 
-第一次部署，可以先跟随[Qoder 图文部署步骤](QUICKSTART.md)：获取 PAT → 登录阿里云并创建模板 → 配置 FC → 打开网页体验。本文提供各配置项、权限和 API 调用的详细说明。
+在 **华东 1（杭州）** 创建一个 Sandbox 模板和一个 FC Web 函数，就可以在浏览器上传销售数据，让 Qoder 执行 Python、生成报告和图表，再追加数据继续分析。
 
-本文面向第一次部署和体验 Agents API 的使用者。你可以直接使用第 2.1 节提供的两个镜像，在控制台完成 **一个 Sandbox 模板和一个 FC Web 函数**的部署，再用一条 cURL 请求取得临时体验域名，即可打开页面，让 Qoder 读取文件、执行 Python、生成报告并继续多轮对话。
+[按步骤快速部署](QUICKSTART.md) · [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json) · [获取 Qoder PAT](https://qoder.com/account/integrations)
 
-本文使用华东 1（杭州）`cn-hangzhou`，以 **Qoder 个人 PAT** 为例。镜像地址直接使用本文提供的值；Team、模板名称和凭据使用你自己的配置。FC 账号 ID 由平台自动提供，无需填写。截图中的账号、资源名称和地址仅用于说明位置，不需要照抄。
+**控制台入口**　[Sandbox 模板](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates) · [函数计算 FC](https://fcnext.console.aliyun.com/cn-hangzhou/functions)
 
-**控制台入口：**[Sandbox 模板](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates) · [函数计算 FC](https://fcnext.console.aliyun.com/cn-hangzhou/functions)
+全程选择 `cn-hangzhou`，使用自己的 Team、模板名和凭据。没有阿里云账号时，先[注册](https://account.aliyun.com/register/register.htm)并完成[实名认证](https://help.aliyun.com/zh/account/real-name-authentication)。首次使用请确认两个镜像的拉取权限，详见第 2.1 节。
 
 ## 1. 先了解部署后怎样工作
 
@@ -23,7 +23,7 @@
 
 个人 PAT 配置在 **FC 环境变量**中，运行时由 Serving 传给该会话 Sandbox 中的 Qoder。它不是临时令牌；不写入代码、镜像或 Sandbox 模板。Sandbox Team Key 仅在 Serving 中使用。每位部署者配置自己的凭据。
 
-当前体验的会话记录使用 **Sandbox 内的 SQLite**，输入和产物也保存在该 Sandbox。实例释放或到期后，这些内容不可再读取。OSS 作为体验对象存储、RDS 作为生产数据库是后续扩展方向，当前镜像尚未提供相应后端或启用开关。
+当前体验的会话记录使用 **Sandbox 内的 SQLite**，输入和产物也保存在该 Sandbox。实例释放或到期后，这些内容不可再读取。本教程中的 OSS 下载链接只用于分发空白配置模板。部署者无需购买数据库或挂载 OSS。
 
 ## 2. 开始前准备好这些值
 
@@ -34,16 +34,16 @@
 **Sandbox 镜像：**
 
 ```text
-registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
+fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1
 ```
 
 **Serving 镜像：**
 
 ```text
-registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
+cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
 ```
 
-这两个地址当前位于私有仓库，拉取仍需仓库授权。Sandbox 创建页需要填写镜像提供者给出的拉取用户名和密码；FC 侧也必须具备该仓库的拉取权限。当前步骤适用于已有拉取授权的账号，仅填写地址不会获得私有仓库权限。
+Sandbox 镜像可通过公网直接拉取，创建模板时无需填写仓库用户名和密码。FC 需要有权拉取上面的 Serving 镜像。若创建时提示 `request to registry is unauthorized`，请镜像提供方确认该标签存在并为体验账号开放拉取。Sandbox API Key 和 Qoder PAT 都不能用作仓库凭据。
 
 以下配置适用于这两个镜像：
 
@@ -54,7 +54,7 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-servi
 | Sandbox 健康检查 | `GET http://127.0.0.1:8080/health` 返回 `{"service":"agents-api/v3","agent":"qoder"}` |
 | Serving 默认启动 | 镜像的默认命令为 `python /opt/agents-api/serve.py --host 0.0.0.0 --port 8080` |
 | Serving 内容 | 已打包 UI、API 文档、临时域名路由及 Python 依赖 |
-| 版本搭配 | 两个镜像使用相同版本的会话协议；不能用普通 Python 或 Node 基础镜像代替 |
+| 版本搭配 | Serving 需要连接提供 `agents-api/v3` 的 Qoder worker，普通 Python 或 Node 基础镜像缺少这项服务 |
 
 本文参数对应[示例源码](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/tree/main/qoder-agents-apis)及[Serving 镜像配方](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/blob/main/shared/serving/Dockerfile)。自定义过镜像路径、端口或启动方式时，使用镜像提供者给出的实际值。
 
@@ -97,7 +97,7 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-servi
 
 打开 [Qoder Account → Integrations](https://qoder.com/account/integrations)，登录你自己的 Qoder 账号，创建 PAT，选择本次调用所需权限和有效期，并立即复制生成的完整值。关闭创建页面后不能再次查看该值。将它填入本例的 `QODER_PAT`，不要填 Qoder 登录密码或 Sandbox API Key。[Qoder PAT 说明](https://docs.qoder.com/cli/sdk/authentication)
 
-中文页面入口是 **「服务集成 → 个人访问令牌 → 创建个人访问令牌」**，如下图。图中的名称仅为示例；点击创建按钮后复制新生成的令牌值，不是复制列表里的名称。
+中文页面入口是 **「服务集成 → 个人访问令牌 → 创建个人访问令牌」**，如下图。点击创建按钮后，复制新生成的令牌值。
 
 ![Qoder 获取 PAT：服务集成页面右侧的「创建个人访问令牌」](images/experience/qoder-pat.webp)
 
@@ -164,20 +164,25 @@ unset QODER_PERSONAL_ACCESS_TOKEN
 | 沙箱镜像来源 | 必选 | 自定义镜像 | 填 Qoder Sandbox 镜像，不能填 Serving 镜像 |
 | 访问类型 | 必选 | **公网访问** | 手动从默认的「VPC 内网访问」切换；切换后无需填写构建网络的 VPC、交换机和安全组 |
 | 镜像地址 | 必填 | 直接粘贴第 2.1 节的 **Sandbox 镜像**完整地址 | 不点击 ACR 镜像选择器 |
-| 配置用户名和密码 | 必选 | **勾选** | 本文当前镜像位于私有仓库 |
-| 仓库用户名 | 必填 | 镜像提供者给出的拉取用户名 | 直接填写，不需要选择 ACR 镜像 |
-| 密码 | 必填，敏感 | 与拉取用户名配套的仓库密码 | 由镜像提供者给出；不是阿里云登录密码、Sandbox API Key 或 Qoder PAT |
+| 配置用户名和密码 | 无需填写 | **不勾选** | 使用上面的公开镜像，用户名和密码均留空 |
 
 ### 3.3 模板启动配置
 
-向下滚动到「模板构建配置」。本教程的镜像已经启用 systemd 服务，不依靠镜像 `CMD` 启动 worker。
+在「模板构建配置」中分别填写下面两条命令。平台构建模板时使用 `user` 用户执行命令，不执行镜像的 ENTRYPOINT 或 CMD。
 
-![启动命令留空，填写完整就绪检查命令](images/experience/sandbox-startup.png)
+**启动命令**用于启动镜像中已安装的 Qoder worker 服务。
 
-| 页面配置项 | 本教程填写值 | 原因 |
-| --- | --- | --- |
-| 启动命令 | 留空 | 本镜像已启用 `agent-api.service`，避免额外启动第二个 worker |
-| 就绪检查 | `curl -fsS http://127.0.0.1:8080/health` | 将整条命令粘贴到「就绪检查」输入框 |
+```bash
+sudo -n systemctl start agent-api.service
+```
+
+**就绪检查**用于确认本机 8080 端口的服务可以响应。
+
+```bash
+curl -fsS http://127.0.0.1:8080/health
+```
+
+![填写启动命令与就绪检查](images/experience/sandbox-startup.png)
 
 展开「高级配置」，按下表逐项核对：
 
@@ -359,7 +364,11 @@ JSON 中所有值都是字符串，保留双引号；不要粘贴 `export`。下
 | `AGENTS_API_UI_ENABLED` | 本教程必填 | `true` | 打开 `/ui`、在线文档与页面配置接口 |
 | `AGENTS_API_DOMAIN_ENABLED` | 申请域名时必填 | `true` | 打开 `POST /v1/agents/preview-domain` |
 
-选中「使用 JSON 格式编辑」后，粘贴以下模板并**替换全部 `REPLACE_...` 值**：
+**复制整份配置**
+
+1. 阅读网页指南时点击「复制环境变量 JSON」。若浏览器禁止自动复制，使用快捷键复制已选中的整段内容。
+2. 阅读 PDF 或 Markdown 时，请[下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。离线包根目录也有 `qoder-env.json`。避免从截图、PDF 表格或分页文字中拼接配置。
+3. 在 FC 的「使用 JSON 格式编辑」中全选原内容并粘贴。点击右上角「格式化」，即使粘贴时只有一行，也会展开成 **10 个字段**。保留两个开关的英文双引号。
 
 ```json
 {
@@ -375,6 +384,8 @@ JSON 中所有值都是字符串，保留双引号；不要粘贴 `export`。下
   "AGENTS_API_DOMAIN_ENABLED": "true"
 }
 ```
+
+![在 FC 中使用 JSON 格式编辑并点击格式化](images/experience/fc-env.png)
 
 JSON 中只有 `REPLACE_TEAM_ID`、`REPLACE_TEAM_API_KEY`、`REPLACE_YOUR_QODER_PAT` 三处必须换成自己的值。如果第 3、5 节用了其他名称，再同步修改 `SANDBOX_TEMPLATE_NAME` 和 `EXAMPLE_NAME`；改用其他模型则同步修改 `MODEL_NAME`。
 
@@ -640,6 +651,7 @@ jq -e '.total == 38 and .days == 3' summary.json
 | --- | --- | --- |
 | Sandbox 模板没有变成就绪 | 镜像地址、AMD64 架构、拉取权限、二代兼容性、worker 服务是否已启用 | 在模板详情查看构建状态和错误；修复后等到就绪再配置函数 |
 | `/ui/config` 为 404 | `AGENTS_API_UI_ENABLED` 是否为 `true`，是否已点击部署保存 | 核对实际函数和访问地址，再重新请求 |
+| FC 提示 `request to registry is unauthorized` | 核对 Serving 仓库、标签和拉取权限 | 联系镜像提供方开通拉取权限，再创建函数 |
 | 函数启动失败或访问 502 | 是否填了 Serving 镜像，监听端口是否为 8080，命令路径是否匹配镜像 | 查看 FC 函数日志；先让 `/ui/config` 正常返回 |
 | 域名申请为 404 | `AGENTS_API_DOMAIN_ENABLED` 是否为 `true` | 保存配置后再显式调用 |
 | 域名申请失败 | `EXAMPLE_NAME`、`SANDBOX_REGION`、函数角色及其 FC 权限 | 核对当前函数身份和第 4 节权限；记录响应 Request ID |

@@ -1,0 +1,12 @@
+{
+  "AGENT_ID": "qoder",
+  "EXAMPLE_NAME": "agents-api-demo",
+  "SANDBOX_REGION": "cn-hangzhou",
+  "SANDBOX_TEAM_ID": "REPLACE_TEAM_ID",
+  "SANDBOX_TEMPLATE_NAME": "qoder-agents-demo",
+  "SANDBOX_API_KEY": "REPLACE_TEAM_API_KEY",
+  "MODEL_NAME": "mode-8c1e23a59a97435baf5fb5acd977e18e",
+  "QODER_PAT": "REPLACE_YOUR_QODER_PAT",
+  "AGENTS_API_UI_ENABLED": "true",
+  "AGENTS_API_DOMAIN_ENABLED": "true"
+}

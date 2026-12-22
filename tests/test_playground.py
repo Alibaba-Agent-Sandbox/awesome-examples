@@ -50,6 +50,18 @@ class PlaygroundTests(unittest.TestCase):
                 for name in ("TRY-IMAGES", "BEST-PRACTICES", "QUICKSTART"):
                     self.assertEqual(archive.read(name + ".md"), (root / "shared" / (name + ".md")).read_bytes())
                 self.assertEqual(archive.read("images/experience/qoder-pat.webp"), (root / "shared/images/experience/qoder-pat.webp").read_bytes())
+                self.assertEqual(archive.read("qoder-env.json"), (root / "shared/qoder-env.json").read_bytes())
+                self.assertEqual(archive.read("copy-env.js"), (root / "scripts/copy-env.js").read_bytes())
+                env = json.loads(archive.read("qoder-env.json"))
+                self.assertEqual(set(env), {
+                    "AGENT_ID", "EXAMPLE_NAME", "SANDBOX_REGION", "SANDBOX_TEAM_ID",
+                    "SANDBOX_TEMPLATE_NAME", "SANDBOX_API_KEY", "MODEL_NAME", "QODER_PAT",
+                    "AGENTS_API_UI_ENABLED", "AGENTS_API_DOMAIN_ENABLED",
+                })
+                self.assertTrue(all(isinstance(value, str) for value in env.values()))
+                self.assertEqual(env["QODER_PAT"], "REPLACE_YOUR_QODER_PAT")
+                self.assertEqual(env["SANDBOX_API_KEY"], "REPLACE_TEAM_API_KEY")
+                self.assertEqual(env["SANDBOX_TEAM_ID"], "REPLACE_TEAM_ID")
             for path in ("/ui/guides/manifest.json", "/ui/guides/../../index.py", "/ui/guides/.env"):
                 self.assertEqual(self.call(path)["statusCode"], 404)
             cloud.assert_not_called()

@@ -31,6 +31,7 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
 .quickstart img { max-height: 80mm; }
 .quickstart pre { font-size: 7.8pt; }
 .quickstart th, .quickstart td { padding: 1.5mm 2mm; }
+.env-actions { display: none; }
 @media screen {
   body { max-width: 1040px; padding: 28px clamp(18px, 4vw, 56px); margin: auto; font-size: 15px; }
   .cover { padding: 12px 0; }
@@ -40,5 +41,13 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
   .guide-table { overflow-x: auto; }
   table { font-size: 13px; min-width: 540px; }
   .quickstart table { min-width: 0; }
+  .env-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; color: #146c5a; font-size: 14px; }
+  #copy-env { cursor: pointer; padding: 9px 16px; border: none; border-radius: 6px; background: #146c5a; color: white; font: inherit; }
+  #copy-env:hover { background: #104b40; }
+  #qoder-env { font-size: 13px; line-height: 1.6; }
   img { max-height: none; }
+}
+@media print {
+  .quickstart .guide-table, .quickstart main > ol:last-child { break-inside: avoid; }
+  .quickstart img[src$="qoder-two-turns.png"] { max-height: 65mm; }
 }

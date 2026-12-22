@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agents API：Qoder 部署步骤</title><link rel="stylesheet" href="guide.css"></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Agents API：Qoder 部署步骤</h1><p>使用本文提供的镜像，在阿里云控制台创建一个 Sandbox 模板和一个 FC Web 函数，即可打开网页体验 Qoder。以下操作统一使用 <strong>华东 1（杭州）</strong>。</p>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agents API：Qoder 部署步骤</title><link rel="stylesheet" href="guide.css"><script defer src="copy-env.js"></script></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Agents API：Qoder 部署步骤</h1><p>使用本文提供的镜像，在阿里云控制台创建一个 Sandbox 模板和一个 FC Web 函数，即可打开网页体验 Qoder。以下操作统一使用 <strong>华东 1（杭州）</strong>。</p>
 </header><main><h2 id="第一步获取-qoder-个人访问令牌">第一步：获取 Qoder 个人访问令牌</h2>
 <p>打开 <a href="https://qoder.com/account/integrations">Qoder 服务集成页面</a>，登录自己的 Qoder 账号。在「个人访问令牌」区域点击 <strong>「创建个人访问令牌」</strong>，设置权限和有效期，创建后立即复制完整的 <strong>PAT</strong>。关闭创建页面后无法再次查看令牌值。</p>
 <p><img src="images/experience/qoder-pat.webp" alt="Qoder 服务集成页面：点击「创建个人访问令牌」"></p>
@@ -12,15 +12,18 @@
 <p><img src="images/experience/sandbox-basic.png" alt="Sandbox 自定义创建：填写模板名称、vCPU、内存和磁盘"></p>
 <h3 id="填写-sandbox-镜像">填写 Sandbox 镜像</h3>
 <p>沙箱镜像来源选 <strong>「自定义镜像」</strong>，访问类型切换为 <strong>「公网访问」</strong>。在镜像地址中直接粘贴：</p>
-<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
+<pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1
 </code></pre>
-<p>这个镜像位于私有仓库。向镜像提供者取得拉取用户名和密码，勾选 <strong>「配置用户名和密码」</strong> 并填写；仅有镜像地址无法取得拉取权限。</p>
-<p><img src="images/experience/sandbox-image.png" alt="Sandbox 镜像配置：公网访问、镜像地址及拉取凭据"></p>
-<h3 id="填写就绪检查">填写就绪检查</h3>
-<p>在「模板构建配置」中，<strong>启动命令留空</strong>，将下面的完整命令填入 <strong>「就绪检查」</strong>：</p>
+<p><strong>「配置用户名和密码」不勾选</strong>。</p>
+<p><img src="images/experience/sandbox-image.png" alt="Sandbox 公网镜像地址"></p>
+<h3 id="填写启动命令和就绪检查">填写启动命令和就绪检查</h3>
+<p>在「模板构建配置」中，<strong>启动命令</strong>填入</p>
+<pre><code class="language-bash">sudo -n systemctl start agent-api.service
+</code></pre>
+<p><strong>就绪检查</strong>填入</p>
 <pre><code class="language-bash">curl -fsS http://127.0.0.1:8080/health
 </code></pre>
-<p><img src="images/experience/sandbox-startup.png" alt="模板构建配置：启动命令留空，填写就绪检查"></p>
+<p><img src="images/experience/sandbox-startup.png" alt="启动 Qoder 服务并检查 8080 端口"></p>
 <h3 id="核对高级配置并创建">核对高级配置并创建</h3>
 <p>展开「高级配置」，按下表选择：</p>
 <div class="guide-table"><table>
@@ -84,9 +87,10 @@
 <p>在「弹性配置」中，将 <strong>最小实例数设为 <code>0</code></strong>，<strong>单实例并发度设为 <code>20</code></strong>。</p>
 <p><img src="images/experience/fc-capacity.png" alt="FC 弹性配置：最小实例数和单实例并发度"></p>
 <h3 id="填写-serving-镜像">填写 Serving 镜像</h3>
-<p>运行环境选择 <strong>「自定义镜像」→「使用 ACR 中的镜像」</strong>，在「容器镜像」输入框直接粘贴下面的地址。FC 也需要具备该私有仓库的拉取权限，请由镜像提供者或管理员准备。</p>
-<pre><code class="language-text">registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
+<p>运行环境选择 <strong>「自定义镜像」→「使用 ACR 中的镜像」</strong>，在「容器镜像」输入框直接粘贴下面的地址。创建函数前，请确认 FC 可以拉取该镜像。</p>
+<pre><code class="language-text">cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
 </code></pre>
+<p>若创建时出现 <code>request to registry is unauthorized</code>，请镜像提供方确认该标签存在并为体验账号开放拉取。</p>
 <p>启动命令选择 <strong>「默认模式」</strong>，监听端口填 <strong><code>8080</code></strong>，执行超时时间填 <strong><code>120</code> 秒</strong>。</p>
 <p><img src="images/experience/fc-image.png" alt="FC 容器镜像配置：粘贴 Serving 镜像并选择默认启动模式"></p>
 <h3 id="配置函数角色和网络">配置函数角色和网络</h3>
@@ -130,8 +134,13 @@
 </tbody></table></div>
 <p>保持在创建页面，继续填写下面的环境变量。</p>
 <h2 id="第五步填写环境变量并创建函数">第五步：填写环境变量并创建函数</h2>
-<p>展开 <strong>「更多配置」→「环境变量」→「使用 JSON 格式编辑」</strong>，粘贴下方内容：</p>
-<pre><code class="language-json">{
+<ol>
+<li>打开 <strong>「更多配置」→「环境变量」→「使用 JSON 格式编辑」</strong>。</li>
+<li><a href="qoder-env.json" download>下载环境变量 JSON</a>，用文本编辑器打开并全选复制。阅读网页指南时也可点击下方「复制环境变量 JSON」。</li>
+<li>整段粘贴到 FC 编辑器，点击右上角 <strong>「格式化」</strong>，核对 10 个字段。</li>
+</ol>
+<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="copy-status" role="status"></span></div>
+<pre><code id="qoder-env">{
   &quot;AGENT_ID&quot;: &quot;qoder&quot;,
   &quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo&quot;,
   &quot;SANDBOX_REGION&quot;: &quot;cn-hangzhou&quot;,
@@ -142,9 +151,9 @@
   &quot;QODER_PAT&quot;: &quot;REPLACE_YOUR_QODER_PAT&quot;,
   &quot;AGENTS_API_UI_ENABLED&quot;: &quot;true&quot;,
   &quot;AGENTS_API_DOMAIN_ENABLED&quot;: &quot;true&quot;
-}
-</code></pre>
-<p>把三处占位值替换为前面保存的内容，保留两侧的双引号：</p>
+}</code></pre>
+<p><img src="images/experience/fc-env.png" alt="FC 环境变量编辑器的格式化结果"></p>
+<p>在 FC 编辑器内替换下面三处，保留英文双引号。</p>
 <div class="guide-table"><table>
 <thead>
 <tr>

@@ -82,6 +82,24 @@ const {chromium} = require('playwright');
     await reading.locator('img[src$="qoder-pat.webp"]').scrollIntoViewIfNeeded();
     assert(await reading.locator('img[src$="qoder-pat.webp"]').evaluate(img => img.complete && img.naturalWidth > 0));
     assert.equal((await reading.request.get(base + '/ui/guides/guide.css')).status(), 200);
+    const env = readFileSync('shared/qoder-env.json', 'utf8');
+    const [envDownload] = await Promise.all([reading.waitForEvent('download'), reading.locator('a[href="qoder-env.json"]').first().click()]);
+    assert.equal(readFileSync(await envDownload.path(), 'utf8'), env);
+    await reading.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      value: {writeText: async value => { window.copied = value; }}
+    }));
+    await reading.locator('#copy-env').click();
+    assert.equal(await reading.evaluate(() => window.copied), env.trimEnd());
+
+    // A denied clipboard permission must still allow the exact template to be copied manually.
+    await reading.setViewportSize({width: 390, height: 844});
+    await reading.goto(base + '/ui/guides/QUICKSTART.html');
+    await reading.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      value: {writeText: async () => { throw new Error('Permission denied'); }}
+    }));
+    await reading.locator('#copy-env').click();
+    assert.equal(await reading.evaluate(() => window.getSelection().toString()), env.trimEnd());
+    assert(await reading.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await reading.close();
     assert.equal(writes.length, beforeDraft, 'reading/downloading guides must not create cloud resources');
     await page.locator('.guide-toc a').nth(1).click();

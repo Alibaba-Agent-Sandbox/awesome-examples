@@ -27,22 +27,28 @@
 沙箱镜像来源选 **「自定义镜像」**，访问类型切换为 **「公网访问」**。在镜像地址中直接粘贴：
 
 ```text
-registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-preview-20261216-b6e750b
+fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1
 ```
 
-这个镜像位于私有仓库。向镜像提供者取得拉取用户名和密码，勾选 **「配置用户名和密码」** 并填写；仅有镜像地址无法取得拉取权限。
+**「配置用户名和密码」不勾选**。
 
-![Sandbox 镜像配置：公网访问、镜像地址及拉取凭据](images/experience/sandbox-image.png)
+![Sandbox 公网镜像地址](images/experience/sandbox-image.png)
 
-### 填写就绪检查
+### 填写启动命令和就绪检查
 
-在「模板构建配置」中，**启动命令留空**，将下面的完整命令填入 **「就绪检查」**：
+在「模板构建配置」中，**启动命令**填入
+
+```bash
+sudo -n systemctl start agent-api.service
+```
+
+**就绪检查**填入
 
 ```bash
 curl -fsS http://127.0.0.1:8080/health
 ```
 
-![模板构建配置：启动命令留空，填写就绪检查](images/experience/sandbox-startup.png)
+![启动 Qoder 服务并检查 8080 端口](images/experience/sandbox-startup.png)
 
 ### 核对高级配置并创建
 
@@ -88,11 +94,13 @@ curl -fsS http://127.0.0.1:8080/health
 
 ### 填写 Serving 镜像
 
-运行环境选择 **「自定义镜像」→「使用 ACR 中的镜像」**，在「容器镜像」输入框直接粘贴下面的地址。FC 也需要具备该私有仓库的拉取权限，请由镜像提供者或管理员准备。
+运行环境选择 **「自定义镜像」→「使用 ACR 中的镜像」**，在「容器镜像」输入框直接粘贴下面的地址。创建函数前，请确认 FC 可以拉取该镜像。
 
 ```text
-registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-serving-20261216-guides-v1
+cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
 ```
+
+若创建时出现 `request to registry is unauthorized`，请镜像提供方确认该标签存在并为体验账号开放拉取。
 
 启动命令选择 **「默认模式」**，监听端口填 **`8080`**，执行超时时间填 **`120` 秒**。
 
@@ -118,7 +126,9 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-servi
 
 ## 第五步：填写环境变量并创建函数
 
-展开 **「更多配置」→「环境变量」→「使用 JSON 格式编辑」**，粘贴下方内容：
+1. 打开 **「更多配置」→「环境变量」→「使用 JSON 格式编辑」**。
+2. [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。阅读网页指南时也可点击下方「复制环境变量 JSON」。
+3. 整段粘贴到 FC 编辑器，点击右上角 **「格式化」**，核对 10 个字段。
 
 ```json
 {
@@ -135,7 +145,9 @@ registry.cn-hangzhou.aliyuncs.com/serverless-sandbox-test/qoder:agents-api-servi
 }
 ```
 
-把三处占位值替换为前面保存的内容，保留两侧的双引号：
+![FC 环境变量编辑器的格式化结果](images/experience/fc-env.png)
+
+在 FC 编辑器内替换下面三处，保留英文双引号。
 
 | 要替换的值 | 填入什么 |
 | --- | --- |

@@ -2,13 +2,15 @@
 
 [English](PLAYGROUND.en.md) · [部署指南](DEPLOY.md) · [完整 HTTP API](API.md)
 
-先部署一个 Sandbox 模板，再部署对应 Agent 的 Serving 函数。Serving 的环境变量保存真实模板 ID、Agent、模型和认证配置；其他 Agent 的模型长期凭据留在 Serving；Qoder PAT 模式会在运行时把个人凭据交给本会话 Sandbox。每个会话仍在独立 Sandbox 中运行，UI 与 API 共用这一个 Serving。
+先部署一个 Sandbox 模板，再部署对应 Agent 的 Serving 函数。在 Serving 环境变量中指定模板名称或 ID、Agent、模型和认证方式。其他 Agent 的模型长期凭据留在 Serving。Qoder PAT 模式会在运行时把个人凭据交给本会话 Sandbox。每个会话仍在独立 Sandbox 中运行，UI 与 API 共用这一个 Serving。
 
-已有 Sandbox 和 Serving 两个镜像时，按[配图体验指南](TRY-IMAGES.md)在控制台部署，逐项填写镜像、端口、环境变量和角色。
+按[配图体验指南](TRY-IMAGES.md)使用两个现成镜像体验 Qoder，分别创建 Sandbox 模板和 FC Web 函数。
 
 ## 打开 UI
 
-在部署终端设置以下环境变量，再按原配方 `s build`、`s deploy`：
+在控制台部署 Qoder 镜像时，[环境变量模板](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)已将 `AGENTS_API_UI_ENABLED` 设为 `true`。用文本编辑器打开 JSON 并全选复制，只在自己的 FC 配置中替换占位值。
+
+从源码部署时，在终端设置以下环境变量，再按配方执行 `s build` 和 `s deploy`。
 
 ```bash
 export AGENTS_API_UI_ENABLED=true
@@ -43,7 +45,7 @@ API 文档注明本例与 OpenAI Agents API 的兼容范围；下载的 OpenAPI 
 
 在 FC 自定义镜像中，账号 ID 自动读取平台提供的 `FC_ACCOUNT_ID`，无需在函数环境变量中手填 `ALIBABA_CLOUD_ACCOUNT_ID`。临时凭据来自函数执行角色。
 
-设置 `AGENTS_API_DOMAIN_ENABLED=true`，并为 Serving 配置具备下表权限的 FC 执行角色。函数的 `props.role` 填写管理员提供的角色 ARN。接口从 FC 的运行上下文取得临时 RAM 凭据，不接收客户端提交的 AK/SK、账号、地域或函数名。它只为当前 `EXAMPLE_NAME` 和 `SANDBOX_REGION` 申请域名。
+设置 `AGENTS_API_DOMAIN_ENABLED=true`，并为 Serving 配置具备下表权限的 FC 执行角色。在控制台中选择函数角色，使用 Serverless Devs 时将角色 ARN 填入 `props.role`。接口不接收客户端提交的 AK/SK、账号、地域或函数名。它只为当前 `EXAMPLE_NAME` 和 `SANDBOX_REGION` 申请域名。
 
 ```bash
 curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
