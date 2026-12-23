@@ -4,9 +4,10 @@ html { print-color-adjust: exact; -webkit-print-color-adjust: exact; scroll-beha
 body { color: #233b35; background: white; font-family: 'Noto Sans CJK SC', 'PingFang SC', sans-serif; font-size: 10pt; line-height: 1.7; margin: 0; }
 a { color: #146c5a; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
 p { margin: 0 0 3mm; orphans: 3; widows: 3; }
-h1, h2, h3 { color: #173f34; break-after: avoid; }
+h1, h2, h3, h4 { color: #173f34; break-after: avoid; }
 h1 { font-size: 26pt; line-height: 1.5; margin: 5mm 0 10mm; }
 h2 { font-size: 18pt; line-height: 1.5; border-bottom: 1pt solid #c8ded3; padding-bottom: 3mm; margin: 8mm 0 5mm; }
+h4 { margin: 3mm 0 2mm; }
 h3 { font-size: 12.5pt; margin: 5mm 0 3mm; }
 li { margin-bottom: 2mm; orphans: 3; widows: 3; }
 pre { padding: 3mm 4mm; border: .6pt solid #d5e2db; background: #f4f8f6; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; font-size: 8pt; line-height: 1.65; }
@@ -31,7 +32,7 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
 .quickstart img { max-height: 80mm; }
 .quickstart pre { font-size: 7.8pt; }
 .quickstart th, .quickstart td { padding: 1.5mm 2mm; }
-.env-actions { display: none; }
+.env-actions, .role-builder { display: none; }
 @media screen {
   body { max-width: 1040px; padding: 28px clamp(18px, 4vw, 56px); margin: auto; font-size: 15px; }
   .cover { padding: 12px 0; }
@@ -42,8 +43,16 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
   table { font-size: 13px; min-width: 540px; }
   .quickstart table { min-width: 0; }
   .env-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; color: #146c5a; font-size: 14px; }
-  #copy-env { cursor: pointer; padding: 9px 16px; border: none; border-radius: 6px; background: #146c5a; color: white; font: inherit; }
-  #copy-env:hover { background: #104b40; }
+  .role-builder:not([hidden]) { display: block; margin: 18px 0; padding: 18px; border: 1px solid #bcd9cf; border-radius: 10px; background: #f4faf7; overflow-wrap: anywhere; }
+  .role-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); margin: 12px 0; }
+  .role-fields label, .role-builder p, .role-builder summary { font-size: 14px; }
+  .role-fields input { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #97b8af; border-radius: 5px; font: inherit; }
+  .role-builder summary { margin-top: 12px; color: #146c5a; cursor: pointer; }
+  .role-builder pre { background: white; font-size: 13px; }
+  #env-name { overflow-wrap: anywhere; }
+  .env-actions button { cursor: pointer; padding: 9px 16px; border: none; border-radius: 6px; background: #146c5a; color: white; font: inherit; }
+  .env-actions button:hover { background: #104b40; }
+  .env-actions button:disabled { background: #637872; cursor: default; }
   #qoder-env { font-size: 13px; line-height: 1.6; }
   img { max-height: none; }
 }

@@ -85,7 +85,7 @@ const {chromium} = require('playwright');
     const env = readFileSync('shared/qoder-env.json', 'utf8');
     const [envDownload] = await Promise.all([reading.waitForEvent('download'), reading.locator('a[href="qoder-env.json"]').first().click()]);
     assert.equal(readFileSync(await envDownload.path(), 'utf8'), env);
-    for (const name of ['qoder-role-minimal.json', 'qoder-role-workshop.json']) {
+    for (const name of ['qoder-role-minimal.json', 'qoder-role-demo.json', 'qoder-role-workshop.json']) {
       const [policy] = await Promise.all([reading.waitForEvent('download'), reading.locator(`a[download][href="${name}"]`).click()]);
       assert.deepEqual(readFileSync(await policy.path()), readFileSync(`shared/${name}`));
     }
@@ -95,6 +95,34 @@ const {chromium} = require('playwright');
     await reading.locator('#copy-env').click();
     assert.equal(await reading.evaluate(() => window.copied), env.trimEnd());
 
+    const demo = readFileSync('shared/qoder-role-demo.json', 'utf8').trimEnd();
+    const minimal = readFileSync('shared/qoder-role-minimal.json', 'utf8').trimEnd();
+    const account = '1234567890123456';
+    const role = 'acs:ram::' + account + ':role/agentsapidemo1role';
+    await reading.locator('#copy-role').click();
+    assert.equal(await reading.evaluate(() => window.copied), demo);
+    await reading.locator('#role-function').fill('agents-api-demo-1');
+    assert(await reading.locator('#copy-role').isDisabled());
+    await reading.locator('#role-account').fill(role);
+    await reading.locator('#copy-role').click();
+    assert.equal(await reading.evaluate(() => window.copied), minimal.replaceAll('REPLACE_ACCOUNT_ID', account)
+      .replaceAll('REPLACE_FUNCTION_NAME', 'agents-api-demo-1'));
+    await reading.locator('#copy-env').click();
+    assert.equal(JSON.parse(await reading.evaluate(() => window.copied)).EXAMPLE_NAME, 'agents-api-demo-1');
+    // An invalid input must clear the old preview, even after a successful copy.
+    for (const value of ['*', '1234', 'acs:ram::' + account + ':user/test', 'REPLACE_TEAM_ID']) {
+      await reading.locator('#role-account').fill(value);
+      assert(await reading.locator('#copy-role').isDisabled());
+      assert.equal(await reading.locator('#role-json').textContent(), '');
+      assert.equal(await reading.locator('#role-status').textContent(), '');
+    }
+    await reading.locator('#role-account').fill(account);
+    for (const value of ['*', 'agents-api-demo*', 'https://example.org', 'A'.repeat(64)]) {
+      await reading.locator('#role-function').fill(value);
+      assert(await reading.locator('#copy-role').isDisabled());
+      assert(await reading.locator('#copy-env').isDisabled());
+    }
+
     // A denied clipboard permission must still allow the exact template to be copied manually.
     await reading.setViewportSize({width: 390, height: 844});
     await reading.goto(base + '/ui/guides/QUICKSTART.html');
@@ -103,6 +131,13 @@ const {chromium} = require('playwright');
     }));
     await reading.locator('#copy-env').click();
     assert.equal(await reading.evaluate(() => window.getSelection().toString()), env.trimEnd());
+    await reading.locator('#role-account').fill(account);
+    await reading.locator('#role-function').fill('Demo_A');
+    await reading.locator('#copy-role').click();
+    assert(await reading.locator('#role-json').isVisible());
+    assert.equal(await reading.evaluate(() => window.getSelection().toString()), minimal
+      .replaceAll('REPLACE_ACCOUNT_ID', account).replace('functions/REPLACE_FUNCTION_NAME', 'functions/Demo_A')
+      .replace('custom-domains/REPLACE_FUNCTION_NAME.', 'custom-domains/demo-a.'));
     assert(await reading.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await reading.close();
     assert.equal(writes.length, beforeDraft, 'reading/downloading guides must not create cloud resources');
