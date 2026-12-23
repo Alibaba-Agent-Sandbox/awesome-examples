@@ -24,13 +24,13 @@
 
 ### 填写 Sandbox 镜像
 
-沙箱镜像来源选 **「自定义镜像」**，访问类型切换为 **「公网访问」**。在镜像地址中直接粘贴：
+待镜像提供方发布 `v0.0.2` 后，沙箱镜像来源选 **「自定义镜像」**，访问类型切换为 **「公网访问」**。将以下完整地址粘贴到「镜像地址」。
 
 ```text
-fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1
+fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2
 ```
 
-**「配置用户名和密码」不勾选**。
+**「配置用户名和密码」不勾选**。下图仅用于定位输入框，镜像版本请用上面的 `v0.0.2`。
 
 ![Sandbox 公网镜像地址](images/experience/sandbox-image.png)
 
@@ -177,24 +177,33 @@ FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账�
 
 ## 第七步：取得并打开体验网址
 
-在本机 Bash、macOS 终端或 WSL 执行下面的命令，将第一行替换为刚复制的函数公网地址：
+**网页和终端任选一种。** 临时域名仅供本次活动体验，有效期 **24 小时**。
 
-```bash
-export AGENTS_API_URL='https://替换为函数实际公网地址'
-curl --fail-with-body --silent --show-error "$AGENTS_API_URL/ui/config"
+### 用活动网页申请
+
+1. 打开[活动域名申请页](http://event.serverless-sandbox.com/)，粘贴第六步复制的 HTTPS 公网访问地址。
+2. 点击 **「生成体验域名」**。仅支持杭州 Qoder 的免认证公网触发器。活动页通过 HTTP 接收地址，请勿填写密钥。
+3. 点击 **「打开体验页」** 进入第八步，或点 **「复制网址」** 保存链接。
+
+### 用终端直接申请
+
+把命令中的 `TRIGGER_URL` 替换为第六步复制的完整地址，保留 `https://`，去掉末尾的 `/`。只执行对应系统的一行。
+
+**Windows（PowerShell 或 CMD）**
+
+```powershell
+curl.exe -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
-返回的 JSON 中，`agent` 应为 `qoder`，`model` 应为第五步填写的模型 ID。然后执行：
+**Linux / macOS**
 
 ```bash
-curl --fail-with-body --silent --show-error --max-time 120 \
-  -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
-  -H 'Content-Type: application/json' --data '{}'
+curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
-复制返回 JSON 中的完整 **`url`**，粘贴到浏览器打开。地址已经包含 `/ui`，保留返回的 `http://`。如果请求超时，先到 FC「域名管理」核对是否已创建绑定。
+复制返回 JSON 中的完整 **`url`** 到浏览器打开，保留返回的 `http://` 和 `/ui`。
 
-临时体验域名有效期为一天，过期后可再次执行第二条命令申请；域名到期不会自动释放云资源。[域名与 HTTPS 说明](TRY-IMAGES.md#62-申请并绑定域名)
+申请超时时，先到 FC「域名管理」核对绑定。域名到期后可重新申请，云资源需手动释放。[域名与 HTTPS 说明](TRY-IMAGES.md#62-申请并绑定域名)
 
 ## 第八步：完成两轮 Qoder 对话
 

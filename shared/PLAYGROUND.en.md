@@ -39,21 +39,41 @@ The API reference explains partial OpenAI Agents API compatibility; the download
 
 Omit the variable or set `AGENTS_API_UI_ENABLED=false` to return 404 for all UI assets, documentation and configuration routes while keeping business APIs available.
 
-## Request a test domain with cURL
+## Request a test domain
 
 In an FC custom container, the account ID is read from the platform-provided `FC_ACCOUNT_ID`; do not add `ALIBABA_CLOUD_ACCOUNT_ID` to the function environment. Temporary credentials come from the execution role.
 
 Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the permissions below. Choose the role in the console or set `props.role` to the role ARN in Serverless Devs. The route accepts no caller-supplied cloud credentials, account, region or function. Its target is the deployment's `EXAMPLE_NAME` in `SANDBOX_REGION`.
 
-```bash
-curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
-  -H 'Content-Type: application/json' \
-  --data '{}'
+Open the function's **Triggers** tab in FC. Copy the HTTP trigger's **public HTTPS URL** and choose one of the following methods.
+
+### Event page
+
+The [event page](http://event.serverless-sandbox.com/) is for this event only. It supports public Qoder HTTP triggers in Hangzhou with authentication disabled. Paste the URL and click **生成体验域名** (Generate a test domain). Choose **打开体验页** to open the result or **复制网址** to copy it. The event service in Singapore receives the URL over HTTP and submits the request to your function. Do not submit credentials or signed URLs.
+
+### Local cURL
+
+Replace `TRIGGER_URL` with the full public HTTPS URL without a trailing slash. These commands call your function directly and assume a trigger with authentication disabled.
+
+**Windows (PowerShell or Command Prompt)**
+
+```powershell
+curl.exe -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
-Use the initial FC HTTP trigger URL as `AGENTS_API_URL`. Following `fc3-domain`, the route obtains a challenge, creates a temporary verification function, requests a `*.fc.devsapp.net` domain, deletes the helper and binds the current Serving. It returns `domain_name`, `url`, `protocol`, `https_configured`, `validity` and `expires_at`. The issuer provides no precise expiry timestamp, so `expires_at` is `null`.
+**Linux / macOS**
 
-The current official policy permits test use for one day. Call the route again after expiry; it does not renew automatically or delete Serving. An existing binding to another function or path returns `domain_binding_conflict` without overwriting it. [Validity policy](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain implementation](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
+```bash
+curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+```
+
+Open the full **`url`** from the JSON response in your browser. If the request times out, check the domain binding in FC before retrying.
+
+### Validity and binding
+
+Following `fc3-domain`, the route obtains a challenge, creates a temporary verification function, requests a `*.fc.devsapp.net` domain, deletes the helper and binds the current Serving. It returns `domain_name`, `url`, `protocol`, `https_configured`, `validity` and `expires_at`. The issuer provides no precise expiry timestamp, so `expires_at` is `null`.
+
+The temporary domain is valid for **24 hours** for testing only. Request it again after expiry. Expiry does not renew the domain or delete Serving. An existing binding to another function or path returns `domain_binding_conflict` without overwriting it. [Validity policy](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain implementation](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
 
 Automatic issuance configures HTTP only; it does not issue a TLS certificate. Use the returned protocol. To use HTTPS, configure a certificate first or use an existing HTTPS application endpoint.
 

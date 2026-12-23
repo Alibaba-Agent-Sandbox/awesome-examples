@@ -41,21 +41,41 @@ API 文档注明本例与 OpenAI Agents API 的兼容范围；下载的 OpenAPI 
 
 普通入口不需要 UI。省略开关或设置 `AGENTS_API_UI_ENABLED=false` 后，页面、静态资源、文档和 UI 配置路由都返回 404，业务 API 保持可用。
 
-## 用 cURL 申请体验域名
+## 申请体验域名
 
 在 FC 自定义镜像中，账号 ID 自动读取平台提供的 `FC_ACCOUNT_ID`，无需在函数环境变量中手填 `ALIBABA_CLOUD_ACCOUNT_ID`。临时凭据来自函数执行角色。
 
 设置 `AGENTS_API_DOMAIN_ENABLED=true`，并为 Serving 配置具备下表权限的 FC 执行角色。在控制台中选择函数角色，使用 Serverless Devs 时将角色 ARN 填入 `props.role`。接口不接收客户端提交的 AK/SK、账号、地域或函数名。它只为当前 `EXAMPLE_NAME` 和 `SANDBOX_REGION` 申请域名。
 
-```bash
-curl --fail-with-body -X POST "$AGENTS_API_URL/v1/agents/preview-domain" \
-  -H 'Content-Type: application/json' \
-  --data '{}'
+在 FC 函数详情的「触发器」中复制 HTTP 触发器的 **HTTPS 公网访问地址**。以下方式任选一种。
+
+### 活动网页
+
+仅限本次活动使用，支持杭州 Qoder 的免认证公网触发器。打开[活动域名申请页](http://event.serverless-sandbox.com/)，粘贴地址，点击 **「生成体验域名」**。成功后点击 **「打开体验页」**，也可点击 **「复制网址」** 保存链接。新加坡活动服务通过 HTTP 接收该地址，并向你的函数代发申请请求。不要提交密钥或带签名的链接。
+
+### 本机 cURL
+
+将命令中的 `TRIGGER_URL` 替换为完整的 HTTPS 公网地址，去掉末尾的 `/`。示例使用无需认证的 HTTP 触发器，直接向你的函数发起请求。
+
+**Windows（PowerShell 或 CMD）**
+
+```powershell
+curl.exe -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
-`AGENTS_API_URL` 是首次部署后的 FC HTTP 触发器地址。该请求按 `fc3-domain` 的流程获取验证挑战，创建临时验证函数，申请 `*.fc.devsapp.net` 域名，删除验证函数并绑定当前 Serving。返回对象包含 `domain_name`、可打开的 `url`、`protocol`、`https_configured` 和 `validity`。签发接口不返回精确到期时间，因此 `expires_at` 为 `null`。
+**Linux / macOS**
 
-官方目前规定临时域名仅供测试，有效期为一天。域名过期后可再次调用同一路由申请；它不会自动续期或删除你的 Serving。已有域名绑定到其他函数或路径时，接口返回 `domain_binding_conflict`，不会覆盖。[有效期说明](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain 实现](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
+```bash
+curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+```
+
+复制返回 JSON 中的完整 **`url`** 到浏览器打开。若申请超时，先在 FC「域名管理」核对绑定，再决定是否重试。
+
+### 有效期和绑定
+
+Serving 按 `fc3-domain` 的流程获取验证挑战，创建临时验证函数，申请 `*.fc.devsapp.net` 域名，删除验证函数并绑定当前 Serving。返回对象包含 `domain_name`、可打开的 `url`、`protocol`、`https_configured` 和 `validity`。签发接口不返回精确到期时间，因此 `expires_at` 为 `null`。
+
+临时域名仅供测试，有效期为 **24 小时**。过期后可重新申请。域名不会自动续期，过期也不会删除你的 Serving。已有域名绑定到其他函数或路径时，接口返回 `domain_binding_conflict`，不会覆盖。[有效期说明](https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day) · [fc3-domain 实现](https://github.com/devsapp/fc3-domain/blob/48f49d18eb809959e63b29f7906f5d32761066bc/src/impl/custom_domain.ts)
 
 自动域名流程只配置 HTTP，不会签发 TLS 证书。请按返回的 `protocol` 访问；如需 HTTPS，先为域名配置证书，或使用已有的 HTTPS 应用入口。
 
