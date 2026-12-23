@@ -49,7 +49,7 @@ Open the function's **Triggers** tab in FC. Copy the HTTP trigger's **public HTT
 
 ### Event page
 
-The [event page](http://event.serverless-sandbox.com/) is for this event only. It supports public Qoder HTTP triggers in Hangzhou with authentication disabled. Paste the URL and click **生成体验域名** (Generate a test domain). Choose **打开体验页** to open the result or **复制网址** to copy it. The event service in Singapore receives the URL over HTTP and submits the request to your function. Do not submit credentials or signed URLs.
+The [event page](https://event.serverless-sandbox.com/) is for this event only. It supports public Qoder HTTP triggers in Hangzhou with authentication disabled. Paste the URL and click **生成体验域名** (Generate a test domain). Choose **打开体验页** to open the result or **复制网址** to copy it. The event service in Singapore receives the URL over HTTPS and submits the request to your function. Do not submit credentials or signed URLs.
 
 ### Local cURL
 

@@ -76,6 +76,7 @@ class EventDomainTests(unittest.TestCase):
         self.assert_error(self.invoke({"endpoint": ENDPOINT, "extra": 1}))
         self.assert_error(self.invoke({"endpoint": ENDPOINT}, content_type="text/plain"))
         self.assert_error(self.invoke({"endpoint": ENDPOINT}, origin="https://other.example.org"))
+        self.assertEqual(self.invoke({"endpoint": ENDPOINT}, origin="http://workshop.example.org")[0], 403)
 
     def test_fc_missing_header_points_to_trigger_authentication(self):
         for prefix in ([], [response(200, CONFIG)]):
