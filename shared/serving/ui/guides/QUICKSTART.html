@@ -11,10 +11,10 @@
 <p>模板名称填 <code>qoder-agents-demo</code>，vCPU 选 <strong>2 核</strong>，内存选 <strong>4 GB</strong>，磁盘选 <strong>15 GB</strong>。后续步骤使用这个模板名称；也可以自定义，但填写 FC 环境变量时要保持一致。截图用于定位配置项，规格以这里的文字为准。</p>
 <p><img src="images/experience/sandbox-basic.png" alt="Sandbox 自定义创建：填写模板名称、vCPU、内存和磁盘"></p>
 <h3 id="填写-sandbox-镜像">填写 Sandbox 镜像</h3>
-<p>沙箱镜像来源选 <strong>「自定义镜像」</strong>，访问类型切换为 <strong>「公网访问」</strong>。在镜像地址中直接粘贴：</p>
-<pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1
+<p>待镜像提供方发布 <code>v0.0.2</code> 后，沙箱镜像来源选 <strong>「自定义镜像」</strong>，访问类型切换为 <strong>「公网访问」</strong>。将以下完整地址粘贴到「镜像地址」。</p>
+<pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2
 </code></pre>
-<p><strong>「配置用户名和密码」不勾选</strong>。</p>
+<p><strong>「配置用户名和密码」不勾选</strong>。下图仅用于定位输入框，镜像版本请用上面的 <code>v0.0.2</code>。</p>
 <p><img src="images/experience/sandbox-image.png" alt="Sandbox 公网镜像地址"></p>
 <h3 id="填写启动命令和就绪检查">填写启动命令和就绪检查</h3>
 <p>在「模板构建配置」中，<strong>启动命令</strong>填入</p>
@@ -209,17 +209,23 @@
 <p><img src="images/experience/fc-http-trigger.png" alt="FC HTTP 触发器：编辑 defaultTrigger，选择无需认证"></p>
 <p>复制触发器的 <strong>HTTPS 公网访问地址</strong>，下一步使用。这个体验入口允许访问者创建计费 Sandbox，仅向体验人员分享，结束后关闭入口或删除函数。</p>
 <h2 id="第七步取得并打开体验网址">第七步：取得并打开体验网址</h2>
-<p>在本机 Bash、macOS 终端或 WSL 执行下面的命令，将第一行替换为刚复制的函数公网地址：</p>
-<pre><code class="language-bash">export AGENTS_API_URL=&#39;https://替换为函数实际公网地址&#39;
-curl --fail-with-body --silent --show-error &quot;$AGENTS_API_URL/ui/config&quot;
+<p><strong>网页和终端任选一种。</strong> 临时域名仅供本次活动体验，有效期 <strong>24 小时</strong>。</p>
+<h3 id="用活动网页申请">用活动网页申请</h3>
+<ol>
+<li>打开<a href="http://event.serverless-sandbox.com/">活动域名申请页</a>，粘贴第六步复制的 HTTPS 公网访问地址。</li>
+<li>点击 <strong>「生成体验域名」</strong>。仅支持杭州 Qoder 的免认证公网触发器。活动页通过 HTTP 接收地址，请勿填写密钥。</li>
+<li>点击 <strong>「打开体验页」</strong> 进入第八步，或点 <strong>「复制网址」</strong> 保存链接。</li>
+</ol>
+<h3 id="用终端直接申请">用终端直接申请</h3>
+<p>把命令中的 <code>TRIGGER_URL</code> 替换为第六步复制的完整地址，保留 <code>https://</code>，去掉末尾的 <code>/</code>。只执行对应系统的一行。</p>
+<p><strong>Windows（PowerShell 或 CMD）</strong></p>
+<pre><code class="language-powershell">curl.exe -sS -m 120 -H &quot;Content-Type: application/json&quot; -d &quot;{}&quot; &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
-<p>返回的 JSON 中，<code>agent</code> 应为 <code>qoder</code>，<code>model</code> 应为第五步填写的模型 ID。然后执行：</p>
-<pre><code class="language-bash">curl --fail-with-body --silent --show-error --max-time 120 \
-  -X POST &quot;$AGENTS_API_URL/v1/agents/preview-domain&quot; \
-  -H &#39;Content-Type: application/json&#39; --data &#39;{}&#39;
+<p><strong>Linux / macOS</strong></p>
+<pre><code class="language-bash">curl -sS -m 120 -H &quot;Content-Type: application/json&quot; -d &quot;{}&quot; &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
-<p>复制返回 JSON 中的完整 <strong><code>url</code></strong>，粘贴到浏览器打开。地址已经包含 <code>/ui</code>，保留返回的 <code>http://</code>。如果请求超时，先到 FC「域名管理」核对是否已创建绑定。</p>
-<p>临时体验域名有效期为一天，过期后可再次执行第二条命令申请；域名到期不会自动释放云资源。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
+<p>复制返回 JSON 中的完整 <strong><code>url</code></strong> 到浏览器打开，保留返回的 <code>http://</code> 和 <code>/ui</code>。</p>
+<p>申请超时时，先到 FC「域名管理」核对绑定。域名到期后可重新申请，云资源需手动释放。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
 <h2 id="第八步完成两轮-qoder-对话">第八步：完成两轮 Qoder 对话</h2>
 <p>打开网页后，进入 <strong>「在线体验」</strong>，确认显示 <strong>「已连接」</strong>，点击 <strong>「试试：分析销售数据」</strong>。页面会准备 <code>sales.csv</code>；在「保存产物」填写 <code>summary.json, report.md, chart.svg</code>。</p>
 <p>在任务框粘贴以下内容，点击 <strong>「发送」</strong>：</p>

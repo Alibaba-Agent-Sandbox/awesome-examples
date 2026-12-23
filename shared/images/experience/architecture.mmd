@@ -1,8 +1,8 @@
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Noto Sans CJK SC, sans-serif","fontSize":"16px","lineColor":"#658579","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":24,"rankSpacing":48,"diagramPadding":12,"curve":"basis","useMaxWidth":false}}}%%
 flowchart TB
-    SI("Sandbox 镜像<br/>qoder-agents-apis:v0.0.1") --> T("① 创建 Sandbox 模板<br/>记下模板名和 Team ID")
+    SI("Sandbox 镜像<br/>qoder-agents-apis:v0.0.2") --> T("① 创建 Sandbox 模板<br/>记下模板名和 Team ID")
     FI("FC 自定义镜像<br/>cap-app/qoder") --> F("② 部署 FC Web 函数<br/>监听 8080 端口<br/>配置 HTTP 触发器")
-    C("③ 本机 cURL<br/>申请临时域名") --> F
+    C("③ 活动网页或 cURL<br/>申请 24 小时体验域名") --> F
     B("④ 浏览器体验<br/>发送任务 · 下载结果") <--> F
     T -.->|"提供运行环境"| S("每个会话独享 Sandbox<br/>Qoder 执行 Python 脚本<br/>保存会话、文件和产物")
     F <-->|"首条消息创建实例<br/>提交任务时传入 PAT<br/>查询进度与结果"| S

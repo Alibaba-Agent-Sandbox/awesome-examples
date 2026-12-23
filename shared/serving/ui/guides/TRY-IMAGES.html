@@ -8,7 +8,7 @@
 <a href="#3-部署-sandbox-模板">3. 部署 Sandbox 模板</a>
 <a href="#4-为模板查询和临时域名准备函数角色">4. 为模板查询和临时域名准备函数角色</a>
 <a href="#5-部署-serving-web-函数">5. 部署 Serving Web 函数</a>
-<a href="#6-用-curl-取得临时体验域名">6. 用 cURL 取得临时体验域名</a>
+<a href="#6-取得临时体验域名">6. 取得临时体验域名</a>
 <a href="#7-在网页完成一次完整体验">7. 在网页完成一次完整体验</a>
 <a href="#8-用-curl-调用同一套-agents-api">8. 用 cURL 调用同一套 Agents API</a>
 <a href="#9-常见问题与检查位置">9. 常见问题与检查位置</a>
@@ -39,14 +39,14 @@
 <p>当前体验的会话记录使用 <strong>Sandbox 内的 SQLite</strong>，输入和产物也保存在该 Sandbox。实例释放或到期后，这些内容不可再读取。本教程中的 OSS 下载链接只用于分发空白配置模板。部署者无需购买数据库或挂载 OSS。</p>
 <h2 id="2-开始前准备好这些值">2. 开始前准备好这些值</h2>
 <h3 id="21-两个镜像">2.1 两个镜像</h3>
-<p>直接复制下面两个完整地址，无需安装 Docker、构建源码或在 ACR 镜像列表中选择：</p>
+<p>待镜像提供方发布 Sandbox 镜像 <code>v0.0.2</code> 后，按下面两个地址部署。无需安装 Docker、构建源码或在 ACR 镜像列表中选择。</p>
 <p><strong>Sandbox 镜像：</strong></p>
-<pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.1
+<pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2
 </code></pre>
 <p><strong>Serving 镜像：</strong></p>
 <pre><code class="language-text">cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
 </code></pre>
-<p>Sandbox 镜像可通过公网直接拉取，创建模板时无需填写仓库用户名和密码。FC 需要有权拉取上面的 Serving 镜像。若创建时提示 <code>request to registry is unauthorized</code>，请镜像提供方确认该标签存在并为体验账号开放拉取。Sandbox API Key 和 Qoder PAT 都不能用作仓库凭据。</p>
+<p>本教程使用公网拉取 Sandbox 镜像，创建模板时无需填写仓库用户名和密码。FC 需要有权拉取上面的 Serving 镜像。若创建时提示 <code>request to registry is unauthorized</code>，请镜像提供方确认该标签存在并为体验账号开放拉取。Sandbox API Key 和 Qoder PAT 都不能用作仓库凭据。</p>
 <p>以下配置适用于这两个镜像：</p>
 <div class="guide-table"><table>
 <thead>
@@ -206,6 +206,7 @@ unset QODER_PERSONAL_ACCESS_TOKEN
 <h3 id="32-填写基础配置和镜像">3.2 填写基础配置和镜像</h3>
 <p>选择「自定义创建」，填写下面的配置。截图展示的是界面位置；本文体验规格以表格为准。</p>
 <p><img src="images/experience/sandbox-basic.png" alt="Sandbox 自定义创建：名称与 15 GB 磁盘"></p>
+<p>下图仅用于定位「镜像地址」输入框。请复制第 2.1 节以 <strong><code>v0.0.2</code></strong> 结尾的 Sandbox 镜像地址。</p>
 <p><img src="images/experience/sandbox-image.png" alt="直接填写 Sandbox 镜像地址"></p>
 <div class="guide-table"><table>
 <thead>
@@ -747,25 +748,29 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 </tbody></table></div>
 <p>匿名入口用于当前体验：访问者可以创建计费 Sandbox，持有 Session ID 的人可以访问相应会话。按你的体验范围分享地址，体验结束后关闭入口或删除函数。</p>
 <p><img src="images/experience/fc-http-trigger.png" alt="编辑默认 HTTP 触发器并启用无需认证"></p>
-<p>复制图中「公网访问地址」的 <strong>HTTPS 完整地址</strong>。下文称它为 <code>AGENTS_API_URL</code>，例如 <code>https://你的函数地址.cn-hangzhou.fcapp.run</code>。它是本机终端变量，不需要再填回本文 PAT 路径的函数环境变量。</p>
-<h2 id="6-用-curl-取得临时体验域名">6. 用 cURL 取得临时体验域名</h2>
-<h3 id="61-先确认-serving-已启动">6.1 先确认 Serving 已启动</h3>
-<p>在本机 Bash、macOS 终端或 WSL 中执行，替换成刚复制的实际地址：</p>
-<pre><code class="language-bash">export AGENTS_API_URL=&#39;https://你的函数实际公网地址&#39;
-curl --fail-with-body --silent --show-error \
-  &quot;$AGENTS_API_URL/ui/config&quot;
-</code></pre>
-<p>成功返回 HTTP 200，JSON 中的 <code>agent</code> 为 <code>qoder</code>，<code>model</code> 为你配置的实际模型 ID：</p>
-<pre><code class="language-json">{&quot;agent&quot;:&quot;qoder&quot;,&quot;model&quot;:&quot;你配置的实际模型ID&quot;}
-</code></pre>
-<p>这是成功结构示例，不是固定输出。该检查只确认 Serving 和配置可读取；首次真实任务才会验证 Team Key、模板和 Qoder 推理。</p>
+<p>在自己的控制台复制「公网访问地址」下的 <strong>HTTPS 完整地址</strong>，格式如 <code>https://你的函数地址.cn-hangzhou.fcapp.run</code>。不要复制下方带 <code>-vpc</code> 的内网地址。无需把这个地址填回本文 PAT 路径的函数环境变量。</p>
+<h2 id="6-取得临时体验域名">6. 取得临时体验域名</h2>
+<p><strong>网页和终端任选一种。</strong> 本次活动的临时体验域名自签发起有效 <strong>24 小时</strong>。两种方式都由你部署的 Serving 使用第 4 节的执行角色申请并绑定域名。</p>
+<h3 id="61-用活动网页申请">6.1 用活动网页申请</h3>
+<p>活动页仅限本次活动使用，支持杭州地域、无需认证的 Qoder FC 公网触发器。活动页使用 HTTP。你提交的地址会经新加坡的活动服务转发申请，传输时未加密。若要通过 HTTPS 直接请求自己的函数，请按第 6.2 节操作。</p>
+<ol>
+<li>打开<a href="http://event.serverless-sandbox.com/">活动域名申请页</a>，粘贴刚复制的 HTTPS 公网访问地址。只填触发器地址，不附加 <code>/ui</code>、接口路径、签名参数或密钥。</li>
+<li>点击 <strong>「生成体验域名」</strong>，等待申请完成。无需修改触发器的 CORS 配置。</li>
+<li>点击 <strong>「打开体验页」</strong> 继续第 7 节，或点击 <strong>「复制网址」</strong> 保存链接。网页申请成功后无需再运行命令。</li>
+</ol>
+<p><img src="images/experience/event-domain.png" alt="粘贴杭州函数的公网地址，生成体验域名"></p>
 <h3 id="62-申请并绑定域名">6.2 申请并绑定域名</h3>
-<pre><code class="language-bash">curl --fail-with-body --silent --show-error --max-time 120 \
-  -X POST &quot;$AGENTS_API_URL/v1/agents/preview-domain&quot; \
-  -H &#39;Content-Type: application/json&#39; \
-  --data &#39;{}&#39;
+<p>如需直接从终端申请，按操作系统选择下面一组命令。将两行中的 <code>TRIGGER_URL</code> 都换成第 5 节复制的地址，保留 <code>https://</code>，去掉地址末尾的 <code>/</code>。保留命令中自带的路径和双引号。</p>
+<p>先执行第一行检查 Serving。看到 <code>{&quot;agent&quot;:&quot;qoder&quot;,&quot;model&quot;:&quot;你配置的实际模型ID&quot;}</code> 后再执行第二行申请域名。第一行只检查服务和配置，首次真实任务才会验证 Team Key、模板和 Qoder 推理。</p>
+<p><strong>Windows（PowerShell 或 CMD）</strong> 使用 <code>curl.exe</code>。</p>
+<pre><code class="language-powershell">curl.exe -sS -m 120 &quot;TRIGGER_URL/ui/config&quot;
+curl.exe -sS -m 120 -H &quot;Content-Type: application/json&quot; -d &quot;{}&quot; &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
-<p>请求参数说明：</p>
+<p><strong>Linux / macOS</strong> 在终端使用 <code>curl</code>。</p>
+<pre><code class="language-bash">curl -sS -m 120 &quot;TRIGGER_URL/ui/config&quot;
+curl -sS -m 120 -H &quot;Content-Type: application/json&quot; -d &quot;{}&quot; &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
+</code></pre>
+<p>第二行中的 <code>-d &quot;{}&quot;</code> 会发送 POST 请求。成功后，复制返回 JSON 中的 <strong><code>url</code></strong> 到浏览器打开。若申请超时，先到 FC「域名管理」核对绑定，再决定是否重试。</p>
 <div class="guide-table"><table>
 <thead>
 <tr>
@@ -841,8 +846,8 @@ curl --fail-with-body --silent --show-error \
 <td>临时测试用途和续期提示</td>
 </tr>
 </tbody></table></div>
-<p>临时域名目前有效期为 <strong>一天</strong>，过期后可再次显式调用同一路由申请。它不会自动续期，也不会因为过期而释放 Sandbox 或删除函数。<a href="https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day">临时域名有效期说明</a></p>
-<p>FC 默认触发器地址可能把 HTML 作为附件下载。因此本教程用它执行 cURL，再用返回的 devs 域名打开网页。需要长期使用或 HTTPS 时，使用自己的域名并在 FC 配置证书。</p>
+<p>临时域名有效期为 <strong>24 小时</strong>，过期后可重新申请。它不会自动续期，也不会因为过期而释放 Sandbox 或删除函数。<a href="https://help.aliyun.com/en/functioncompute/the-temporary-domain-name-devsapp-net-provided-by-the-serverless-devs-community-has-been-changed-from-30-days-to-1-day">临时域名有效期说明</a></p>
+<p>直接在浏览器打开 FC 默认触发器地址时，网页可能会作为附件下载。请打开申请成功后返回的完整体验网址，保留 <code>http://</code> 和结尾的 <code>/ui</code>。需要长期使用或 HTTPS 时，使用自己的域名并在 FC 配置证书。</p>
 <h2 id="7-在网页完成一次完整体验">7. 在网页完成一次完整体验</h2>
 <h3 id="71-首轮分析-csv-并生成文件">7.1 首轮：分析 CSV 并生成文件</h3>
 <p>打开第 6 节返回的 <code>url</code>，确认右上角显示「已连接」。进入「在线体验」，点击 <strong>试试：分析销售数据</strong>。也可以从「最佳实践 → 数据分析与报告 → 试用示例」进入。</p>
@@ -935,9 +940,10 @@ curl --fail-with-body --silent --show-error \
 </tbody></table></div>
 <p>会话入口、草稿和 HTTP 请求记录只保存在当前页面内存。刷新页面后若需要继续，请先保存完整 Session ID；可以在请求抽屉的会话创建响应中复制 <code>id</code>。手机通过「文件与进度 / 返回对话」切换区域。</p>
 <h2 id="8-用-curl-调用同一套-agents-api">8. 用 cURL 调用同一套 Agents API</h2>
-<p>需要本机安装 <code>curl</code> 和 <code>jq</code>，沿用第 6 节的 <code>AGENTS_API_URL</code>。下例会额外创建一个独立 Sandbox，与网页中的会话无关；结束后按本节最后一步释放它。</p>
+<p>本节是可选的 Bash 示例，需要安装 <code>curl</code> 和 <code>jq</code>。在 Linux、macOS 或 Windows 的 WSL 终端中，将下面的地址替换为第 5 节复制的 HTTPS 触发器公网地址。下例会额外创建一个独立 Sandbox，与网页中的会话无关。结束后按第 10 节释放它。</p>
 <h3 id="81-创建会话上传文件">8.1 创建会话、上传文件</h3>
-<pre><code class="language-bash">api_root=&quot;${AGENTS_API_URL%/}/v1/agents/sessions&quot;
+<pre><code class="language-bash">export AGENTS_API_URL=&#39;https://你的函数地址.cn-hangzhou.fcapp.run&#39;
+api_root=&quot;${AGENTS_API_URL%/}/v1/agents/sessions&quot;
 curl --fail-with-body --silent --show-error -X POST &quot;$api_root&quot; \
   -H &#39;Content-Type: application/json&#39; --data &#39;{}&#39; -o session.json
 session_id=$(jq -er &#39;.id&#39; session.json)
