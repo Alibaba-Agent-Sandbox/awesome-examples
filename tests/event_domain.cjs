@@ -34,14 +34,20 @@ const { chromium } = require("playwright");
     assert.equal(posts.length, 0);
 
     await input.fill(endpoint);
-    answer = { status: 400, json: { error: "请核对 HTTP 触发器的认证方式。" } };
+    const message = "请确认函数角色和 EXAMPLE_NAME。\n申请域名 · HTTP 502 · serving_request_failed\nFC Request ID  1-01234567-89abcd-0123456789ab";
+    answer = { status: 502, json: { error: message } };
     await submit.click();
-    await page.getByText(answer.json.error).waitFor();
+    const error = page.getByRole("alert");
+    await page.getByText("serving_request_failed").waitFor();
+    assert.equal(await error.textContent(), message);
+    assert(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth));
+    assert.equal(posts.length, 1);
     assert(await submit.isEnabled());
 
     answer = { json: { url, domain_name: domain } };
     await page.locator("form").evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
     await page.locator("#result").waitFor();
+    assert.equal(await error.textContent(), "");
     assert.deepEqual(posts, Array(2).fill(["POST", { endpoint }]));
     assert.equal(await page.getAttribute("#open", "href"), url);
     assert(await page.isVisible("#http-notice"));

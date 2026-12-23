@@ -47,6 +47,8 @@ API 文档注明本例与 OpenAI Agents API 的兼容范围；下载的 OpenAPI 
 
 设置 `AGENTS_API_DOMAIN_ENABLED=true`，并为 Serving 配置具备下表权限的 FC 执行角色。在控制台中选择函数角色，使用 Serverless Devs 时将角色 ARN 填入 `props.role`。接口不接收客户端提交的 AK/SK、账号、地域或函数名。它只为当前 `EXAMPLE_NAME` 和 `SANDBOX_REGION` 申请域名。
 
+保存部署后，打开 FC 函数详情，确认「函数角色」已绑定授权的执行角色，`EXAMPLE_NAME` 与「函数名称」完全一致。若函数名称自动加了后缀，例如 `qoder-workshop-1`，请保留 `-1`。不要填触发器网址前缀或其他函数的名称，以免绑定到错误的函数。
+
 在 FC 函数详情的「触发器」中复制 HTTP 触发器的 **HTTPS 公网访问地址**。以下方式任选一种。
 
 ### 活动网页
@@ -55,21 +57,23 @@ API 文档注明本例与 OpenAI Agents API 的兼容范围；下载的 OpenAPI 
 
 ### 本机 cURL
 
-将命令中的 `TRIGGER_URL` 替换为完整的 HTTPS 公网地址，去掉末尾的 `/`。示例使用无需认证的 HTTP 触发器，直接向你的函数发起请求。
+将命令中的 `TRIGGER_URL` 替换为完整的 HTTPS 公网地址，去掉末尾的 `/`。示例使用无需认证的 HTTP 触发器，直接向你的函数发起请求。整行粘贴，只在末尾按一次回车。
 
 **Windows（PowerShell 或 CMD）**
 
 ```powershell
-curl.exe -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+curl.exe -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
 **Linux / macOS**
 
 ```bash
-curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+curl -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
-复制返回 JSON 中的完整 **`url`** 到浏览器打开。若申请超时，先在 FC「域名管理」核对绑定，再决定是否重试。
+请求体可省略，也可传空 JSON 对象 `{}`。如需查看响应头，在申请前将 `-sS` 改为 `-i -sS`，记录 `x-fc-request-id` 和返回的错误码（如有）。
+
+复制返回 JSON 中的完整 **`url`** 到浏览器打开。若申请超时或结果未确认，先在 FC「域名管理」核对绑定，再决定是否重试。
 
 ### 有效期和绑定
 
@@ -83,20 +87,20 @@ Serving 按 `fc3-domain` 的流程获取验证挑战，创建临时验证函数�
 
 ## 域名申请权限
 
-这些权限用于可选的域名申请，不替代原部署指南中的 Sandbox Team Key、模板、函数部署和模型认证。RAM 管理员将策略附加到 Serving 的实际执行角色，信任主体为 `fc.aliyuncs.com`，然后在 FC 中把该角色赋给本函数。不要给浏览器或 Sandbox 传入角色凭据。
+在 RAM 创建信任 `fc.aliyuncs.com` 的执行角色并授予下列权限。在 FC 的「配置 → 高级配置 → 权限 → 函数角色」选择该角色，部署后重新核对。部署者需有该角色 ARN 上的 `ram:PassRole` 权限。[创建、授权、绑定和撤权步骤](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色)
 
-| 功能 | RAM Action | 资源范围 |
+| 功能 | RAM Action | 杭州最小权限策略的资源范围 |
 | --- | --- | --- |
-| 检查当前 Serving，创建和删除验证函数 | `fc:GetFunction`、`fc:CreateFunction`、`fc:DeleteFunction` | 策略使用 `*`；代码目标固定为本 Serving 与挑战验证函数 |
-| 查询、按需创建验证服务 | `fc:GetService`、`fc:CreateService` | `*`；旧 FC 接口中的 `serverless-devs-check` 服务 |
-| 创建和删除验证函数 HTTP 触发器 | `fc:CreateTrigger`、`fc:DeleteTrigger` | `*`；本次验证函数 |
-| 查询并绑定体验域名 | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | `*`；当前部署对应域名 |
+| 确认目标函数 | `fc:GetFunction` | `functions/实际函数名` |
+| 查询和创建验证服务 | `fc:GetService`、`fc:CreateService` | `serverless-devs-check` |
+| 管理验证函数 | `fc:GetFunction`、`fc:CreateFunction`、`fc:DeleteFunction` | 该服务下的 `functions/domain*` |
+| 创建和删除验证触发器 | `fc:CreateTrigger`、`fc:DeleteTrigger` | 上述验证函数的 `triggers/httpTrigger` |
+| 查询和绑定域名 | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | 该函数对应的完整体验域名 |
+| 按模板名称创建会话 | `sandbox:ListTemplates` | `*`，仅按名称查询时需要，与域名签发无关 |
 
-```json
-{"Version":"1","Statement":[{"Effect":"Allow","Action":["fc:GetFunction","fc:CreateFunction","fc:DeleteFunction","fc:GetService","fc:CreateService","fc:CreateTrigger","fc:DeleteTrigger","fc:GetCustomDomain","fc:CreateCustomDomain"],"Resource":"*"}]}
-```
+使用[最小权限策略](qoder-role-minimal.json)时，替换全部 `REPLACE_ACCOUNT_ID` 和 `REPLACE_FUNCTION_NAME`。**修改函数名后同步修改 `EXAMPLE_NAME` 和策略中的函数、域名**。域名中的函数名用小写，且将下划线改为连字符。策略中的阿里云账号 ID 与环境变量 `SANDBOX_TEAM_ID` 分开填写。后者从 Sandbox「管理 Team」复制，必须与 API Key 和模板属于同一 Team。
 
-这是一份按操作收窄的策略，仍具有表中列出的账号级资源范围。代码的固定目标不等于 RAM 已按单函数限制权限。已有角色缺少这些授权时，域名申请会失败。
+[活动临时策略](qoder-role-workshop.json)允许读取杭州其他函数的配置并为其他符合条件的体验域名创建绑定。仅在隔离的活动账号中临时选用，结束后撤销授权。域名到期不会撤销权限。
 
 ## 本机运行与存储
 

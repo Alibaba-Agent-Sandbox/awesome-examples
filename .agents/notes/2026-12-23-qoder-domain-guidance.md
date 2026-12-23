@@ -1,0 +1,11 @@
+# Qoder workshop domain requests and function roles
+
+[Issue 26](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues/26) tracks a shell paste failure and a domain request that failed after the page configuration check. The public HTTP trigger, the FC function name, the function role and the Sandbox Team each identify different parts of this deployment. A successful UI configuration read establishes only that the page can load.
+
+Keep the existing Serving image, API and challenge protocol. Document the request as a single bodyless POST, which also avoids a manual line break before a data argument. Continue accepting an empty JSON object. The event page keeps the existing error string contract, identifies which call failed, and displays only known error codes and identifiers with recognized formats. It does not pass upstream error messages through or repeat uncertain requests.
+
+The guides pair the function name with EXAMPLE_NAME at setup and after deployment. They separate RAM role trust, execution permissions, the deployer's PassRole permission and the Team credentials. Provide a scoped Hangzhou role template and a separate, broader template for isolated workshop accounts. Both restrict verification writes to the helper paths. Template listing still has a wildcard resource. Operators should remove domain permissions when issuance is disabled. Changing the deployment identity can affect access to existing sessions.
+
+Package both policy files next to the environment sample. HTML downloads work offline. PDF links use public locations. Check for matching source, download and archive bytes, single-line commands, failure recovery without replay, domain routing and verification-resource cleanup. Cloud deployment of the new page and publishing replacement images are separate operations.
+
+For the field locations requested during [PR 27](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/pull/27), use annotated console captures beside the step that needs them. Distinguish the lower Team ID copy control, the API key copy control, the account segment of a role ARN, the full role reference and the public trigger URL. Give existing deployments a field-by-field edit path so their other settings survive.

@@ -85,6 +85,10 @@ const {chromium} = require('playwright');
     const env = readFileSync('shared/qoder-env.json', 'utf8');
     const [envDownload] = await Promise.all([reading.waitForEvent('download'), reading.locator('a[href="qoder-env.json"]').first().click()]);
     assert.equal(readFileSync(await envDownload.path(), 'utf8'), env);
+    for (const name of ['qoder-role-minimal.json', 'qoder-role-workshop.json']) {
+      const [policy] = await Promise.all([reading.waitForEvent('download'), reading.locator(`a[download][href="${name}"]`).click()]);
+      assert.deepEqual(readFileSync(await policy.path()), readFileSync(`shared/${name}`));
+    }
     await reading.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
       value: {writeText: async value => { window.copied = value; }}
     }));

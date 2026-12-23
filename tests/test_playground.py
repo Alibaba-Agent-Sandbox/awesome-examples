@@ -51,6 +51,18 @@ class PlaygroundTests(unittest.TestCase):
                     self.assertEqual(archive.read(name + ".md"), (root / "shared" / (name + ".md")).read_bytes())
                 self.assertEqual(archive.read("images/experience/qoder-pat.webp"), (root / "shared/images/experience/qoder-pat.webp").read_bytes())
                 self.assertEqual(archive.read("qoder-env.json"), (root / "shared/qoder-env.json").read_bytes())
+                for name in ("qoder-role-minimal.json", "qoder-role-workshop.json"):
+                    policy = (root / "shared" / name).read_bytes()
+                    result = self.call("/ui/guides/" + name)
+                    self.assertEqual(result["statusCode"], 200)
+                    self.assertEqual(result["headers"]["Content-Type"], "application/json")
+                    self.assertEqual(base64.b64decode(result["body"]), policy)
+                    self.assertEqual(archive.read(name), policy)
+                    self.assertIn(b"```json\n" + policy + b"```", archive.read("TRY-IMAGES.md"))
+                    for statement in json.loads(policy)["Statement"]:
+                        if "fc:DeleteFunction" in statement["Action"]:
+                            self.assertEqual(len(statement["Resource"]), 1)
+                            self.assertTrue(statement["Resource"][0].endswith(":services/serverless-devs-check/functions/domain*"))
                 self.assertEqual(archive.read("copy-env.js"), (root / "scripts/copy-env.js").read_bytes())
                 env = json.loads(archive.read("qoder-env.json"))
                 self.assertEqual(set(env), {
