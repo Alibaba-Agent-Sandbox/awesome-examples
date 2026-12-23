@@ -223,152 +223,68 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 
 ## 4. 为模板查询和临时域名准备函数角色
 
-**RAM 管理员**创建执行角色、授予权限，并允许部署者把角色分配给函数。**部署者**在 FC 控制台把这个角色绑定到自己的 Serving 函数。已创建函数的读者也可以从这里补配，无需重新创建函数。
+先在杭州 FC 看清「函数名称」。已有函数打开 **「配置 → 基础配置 → 函数名称」**，新建函数使用计划填写的名称。不要从触发器网址猜函数名。
+
+**按同一行走完授权流程**。管理员将所选策略授给同一行的角色，部署者在 FC 选中该角色，并将第一列的函数名填入 `EXAMPLE_NAME`。角色名和策略名可以自定。
+
+| FC 函数名称与 `EXAMPLE_NAME` | RAM 角色 | 执行策略取法 | RAM 策略名 |
+| --- | --- | --- | --- |
+| `agents-api-demo` | `AgentsApiDemoRole` | 隔离活动账号可直接复制默认名策略 | `AgentsApiDemoPolicy` |
+| `agents-api-demo-1` | `AgentsApiDemo1Role` | 粘贴新角色 ARN，输入带后缀的函数名 | `AgentsApiDemo1Policy` |
+
+管理员完成 4.1 至 4.3，部署者按 4.5 绑定。已有部署权限可跳过 4.4。若函数已创建，直接补配角色，无需重建。
 
 ### 4.1 RAM 管理员创建函数执行角色
 
 1. 登录 [RAM 控制台](https://ram.console.aliyun.com/)，选择 **「身份管理」→「角色」→「创建角色」**。
 2. 「信任主体类型」选 **「云服务」**，「信任主体名称」选 **「函数计算/FC」**，点击 **「确定」**。使用普通角色，无需创建服务关联角色。
-3. 输入角色名称 `AgentsApiDemoRole`，点击 **「确定」**。进入角色详情，在基本信息中复制 **角色 ARN**，例如 `acs:ram::1234567890123456:role/agentsapidemorole`。将实际 ARN 交给部署者。
+3. 输入本节开头所选行的角色名，带 `-1` 的例子填 `AgentsApiDemo1Role`，点击 **「确定」**。进入角色详情，在基本信息中复制 **角色 ARN**，例如 `acs:ram::1234567890123456:role/agentsapidemo1role`。将实际 ARN 交给部署者。
 4. 在「信任策略」中核对受信任服务为 `fc.aliyuncs.com`。若已有本次活动专用角色，可从这一步开始核对。
 
 ![RAM 角色详情的 ARN 行，区分账号 ID 与完整角色 ARN](images/experience/ram-arn.png)
 
-在 **RAM → 身份管理 → 角色 → 专用角色 → 基本信息** 找到「ARN」这一行。点最右边的「复制」可取得整串。请按用途选择复制范围。
+在 **RAM → 身份管理 → 角色 → 专用角色 → 基本信息** 找到「ARN」这一行。点最右边的「复制」可取得整串，推荐直接粘贴给第 4.2 节的生成器。图中「策略 A」指手工填写的最小权限模板。
 
 | 要粘贴到哪里 | 使用 ARN 的哪一段 |
 | --- | --- |
 | FC「函数角色」、第 4.4 节 `ram:PassRole` 的 `Resource` | 完整 ARN，从 `acs:ram::` 开始，一直到角色名末尾 |
-| 第 4.2 节方案 A 的 `REPLACE_ACCOUNT_ID` | 仅取 `acs:ram::` 和 `:role/` 之间的账号数字 |
+| 第 4.2 节手工填写时的 `REPLACE_ACCOUNT_ID` | 仅取 `acs:ram::` 和 `:role/` 之间的账号数字 |
 | FC 环境变量 `SANDBOX_TEAM_ID` | 请返回第 2.3 节的「管理 Team」单独复制，这里没有 Team ID |
 
-选择云服务后，RAM 会生成信任策略。下方 JSON 只用于核对谁能扮演角色。下一步还需要为角色授权。
+选择「函数计算/FC」后 RAM 自动生成信任策略。保留这份信任策略，下一步的 JSON 用于另外创建**权限策略**。[创建云服务角色](https://help.aliyun.com/zh/ram/user-guide/create-a-ram-role-for-a-trusted-alibaba-cloud-service/)
 
-```json
-{
-  "Version": "1",
-  "Statement": [{
-    "Effect": "Allow",
-    "Principal": {"Service": ["fc.aliyuncs.com"]},
-    "Action": "sts:AssumeRole"
-  }]
-}
-```
+### 4.2 复制函数执行策略
 
-[RAM 创建云服务角色说明](https://help.aliyun.com/zh/ram/user-guide/create-a-ram-role-for-a-trusted-alibaba-cloud-service/)
+**隔离活动账号，函数名正好是 `agents-api-demo`**。打开[默认名策略 JSON](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-demo.json)，用文本编辑器全选复制，直接前往 4.3。文件无需修改。它将 FC 地域固定在杭州，业务函数名固定为 `agents-api-demo`，对应域名为 `agents-api-demo.fcv3.*.cn-hangzhou.fc.devsapp.net`。账号位 `*` 匹配任意账号，未限定到你的账号 ID。[FC 资源范围说明](https://help.aliyun.com/zh/functioncompute/api-fc-2023-03-30-ram)
 
-### 4.2 RAM 管理员选择一份执行权限策略
+**自定义名字或共用账号，推荐专用策略**。在网页指南中填写实际函数名，粘贴 4.1 复制的完整角色 ARN，点击「复制专用策略」。也可[下载离线指南](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/raw/refs/heads/main/shared/serving/ui/guides/agents-api-guides.zip)，解压后打开 `TRY-IMAGES.html` 的本节。浏览器只在本地处理这两项，ARN 仅用于提取账号 ID。不要输入 PAT、API Key 或 AK/SK。
 
-两种方案使用相同的 10 个操作。单个函数推荐方案 A。集中体验时，如果还没有确定最终函数名，可临时使用方案 B。**只挂一份**，无需授予管理员权限或 FC 全部管理权限。
+<!-- qoder-role -->
 
-请使用下方下载链接，或解压离线包后打开 `qoder-role-minimal.json` 或 `qoder-role-workshop.json`。PDF 中较长的资源路径会折行。不要把权限策略粘贴到函数环境变量中。
+**手工填写方法**　下载[最小权限策略模板](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-minimal.json)，用文本编辑器将全部 `REPLACE_ACCOUNT_ID` 替换为角色 ARN 中的账号数字，将全部 `REPLACE_FUNCTION_NAME` 替换为完整函数名。最后搜索 `REPLACE_`，确认没有遗留占位值。域名部分要转小写，并把下划线换成连字符。例如 `Demo_A` 的函数路径保留 `functions/Demo_A`，域名以 `demo-a.fcv3.` 开头。PDF 中长路径会折行，请从 JSON 文件复制。
 
-#### 方案 A · 最小权限（推荐）
-
-[下载最小权限策略 JSON](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-minimal.json)。用文本编辑器打开，替换以下两种占位值的所有出现位置。保留 ARN 中的标点、路径和通配符。
-
-| 占位值 | 从哪里取得 | 填写示例 |
-| --- | --- | --- |
-| `REPLACE_ACCOUNT_ID` | 第 4.1 节角色 ARN 中 `acs:ram::` 与 `:role/` 之间的数字，即函数所属阿里云账号 ID | `1234567890123456` |
-| `REPLACE_FUNCTION_NAME` | 杭州 FC 函数详情的「函数名称」。新建时用第 5 节准备填写的完整名称，与 `EXAMPLE_NAME` 一致 | `qoder-workshop-1` |
-
-本页提供的策略 A 中，`REPLACE_ACCOUNT_ID` 共 7 处，`REPLACE_FUNCTION_NAME` 共 2 处。在文本编辑器使用「全部替换」，最后搜索 `REPLACE_`，应为 0 处。把完整策略粘贴到 **RAM → 权限策略 → 创建权限策略 → 脚本编辑**，不要粘贴到 FC 环境变量。
-
-建议函数名只用小写字母、数字和连字符，以字母开头。若函数名含大写字母或下划线，`functions/` 后仍填原名，仅在域名里将字母转为小写、把 `_` 换为 `-`。若控制台给函数名加了后缀，必须同时更新策略里的函数名、域名和函数环境变量 `EXAMPLE_NAME`。
-
-以杭州函数 `qoder-workshop-1` 为例，策略允许以下操作。表中 FC 资源位于示例账号的 `cn-hangzhou` 地域。
+**专用策略核对示例**　假设角色 ARN 为 `acs:ram::1234567890123456:role/agentsapidemo1role`，函数为 `agents-api-demo-1`，下表列出 10 个操作及其范围。示例账号数字仅供对照。默认名策略也使用这些操作，区别在于账号范围和业务函数名。
 
 | 功能 | RAM Action | 资源范围 |
 | --- | --- | --- |
 | 创建会话时按名称查找模板 | `sandbox:ListTemplates` | `*`。Serving 查询 `SANDBOX_TEAM_ID` 指定的 Team，策略本身未限定 Team |
-| 确认目标 Serving 函数存在（FC 3.0） | `fc:GetFunction` | 仅 `functions/qoder-workshop-1` |
+| 确认目标 Serving 函数存在（FC 3.0） | `fc:GetFunction` | 仅 `functions/agents-api-demo-1` |
 | 查询验证服务，首次使用时创建（FC 2.0） | `fc:GetService`、`fc:CreateService` | 仅 `serverless-devs-check` 服务 |
 | 查询、创建和删除验证函数（FC 2.0） | `fc:GetFunction`、`fc:CreateFunction`、`fc:DeleteFunction` | 仅 `serverless-devs-check` 服务下的 `functions/domain*` |
 | 创建和删除验证用 HTTP 触发器（FC 2.0） | `fc:CreateTrigger`、`fc:DeleteTrigger` | 仅该服务下的 `functions/domain*/triggers/httpTrigger` |
-| 查询和创建临时域名绑定（FC 3.0） | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | 仅 `qoder-workshop-1.fcv3.1234567890123456.cn-hangzhou.fc.devsapp.net` |
+| 查询和创建临时域名绑定（FC 3.0） | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | 仅 `agents-api-demo-1.fcv3.1234567890123456.cn-hangzhou.fc.devsapp.net` |
 
-```json
-{
-  "Version": "1",
-  "Statement": [
-    {"Effect": "Allow", "Action": ["sandbox:ListTemplates"],
-     "Resource": "*"},
-    {"Effect": "Allow", "Action": ["fc:GetFunction"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:functions/REPLACE_FUNCTION_NAME",
-       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:CreateFunction", "fc:DeleteFunction"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:GetService", "fc:CreateService"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:CreateTrigger", "fc:DeleteTrigger"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*/triggers/httpTrigger"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:GetCustomDomain", "fc:CreateCustomDomain"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:custom-domains/REPLACE_FUNCTION_NAME.fcv3.REPLACE_ACCOUNT_ID.cn-hangzhou.fc.devsapp.net"
-     ]}
-  ]
-}
-```
-
-#### 方案 B · 仅供活动临时使用
-
-[下载活动策略 JSON](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-workshop.json)。这份策略可直接粘贴，无需替换账号 ID 和函数名。它放宽了以下两项 FC 资源范围。
-
-| 功能 | RAM Action | 活动策略的资源范围 |
-| --- | --- | --- |
-| 读取目标函数配置 | `fc:GetFunction` | 本账号杭州地域的 `functions/*`，包括其他业务函数 |
-| 查询和创建临时域名绑定 | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | 杭州地域符合 `*.fcv3.*.cn-hangzhou.fc.devsapp.net` 的临时域名 |
-
-模板查询和验证资源仍使用相同的操作与路径限制，账号 ID 改用通配符。**仅在隔离的活动账号中临时使用**，此角色可以读取同地域其他函数的配置，其中可能包含敏感环境变量。
-
-```json
-{
-  "Version": "1",
-  "Statement": [
-    {"Effect": "Allow", "Action": ["sandbox:ListTemplates"],
-     "Resource": "*"},
-    {"Effect": "Allow", "Action": ["fc:GetFunction"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:*:functions/*",
-       "acs:fc:cn-hangzhou:*:services/serverless-devs-check/functions/domain*"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:CreateFunction", "fc:DeleteFunction"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:*:services/serverless-devs-check/functions/domain*"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:GetService", "fc:CreateService"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:*:services/serverless-devs-check"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:CreateTrigger", "fc:DeleteTrigger"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:*:services/serverless-devs-check/functions/domain*/triggers/httpTrigger"
-     ]},
-    {"Effect": "Allow", "Action": ["fc:GetCustomDomain", "fc:CreateCustomDomain"],
-     "Resource": [
-       "acs:fc:cn-hangzhou:*:custom-domains/*.fcv3.*.cn-hangzhou.fc.devsapp.net"
-     ]}
-  ]
-}
-```
+**仅供管理员集中组织活动**　原[通用活动策略](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-workshop.json)也能整份粘贴，支持不同函数名。它允许读取杭州 `functions/*` 的配置，可能包含其他函数的敏感环境变量，还可为 `*.fcv3.*.cn-hangzhou.fc.devsapp.net` 创建绑定。仅限隔离账号、无法提前确定函数名时短期使用。单个函数请选上方策略，只挂一份。
 
 **临时域名在 24 小时后失效，RAM 授权仍然有效。** 不再申请域名时，部署者将 `AGENTS_API_DOMAIN_ENABLED` 改为 `false` 并部署。若继续按模板名称创建会话，管理员给专用角色换成仅含 `sandbox:ListTemplates`（资源 `*`）的策略，解除原策略授权。若停用体验，先关闭公网入口或删除函数，再撤销专用角色的授权。保留其他应用依赖的角色和策略。
 
 ### 4.3 RAM 管理员创建策略并授权给角色
 
 1. 在 [RAM 控制台](https://ram.console.aliyun.com/) 选择 **「权限管理」→「权限策略」→「创建权限策略」→「脚本编辑」**。
-2. 全选并替换编辑器中的默认内容，粘贴第 4.2 节选好的权限 JSON，点击 **「确定」**。方案 A 可命名为 `AgentsApiDemoMinimal`，方案 B 可命名为 `AgentsApiDemoWorkshop`。再次点击 **「确定」**。
-3. 返回 **「身份管理」→「角色」**，点击 `AgentsApiDemoRole`，进入 **「权限管理」→「新增授权」**。
+2. 全选并替换编辑器中的默认内容，粘贴第 4.2 节选好的权限 JSON，点击 **「确定」**。输入同一行的策略名，带 `-1` 的例子填 `AgentsApiDemo1Policy`，再次点击 **「确定」**。不要将这段权限 JSON 粘贴到角色的「信任策略」或 FC 的环境变量。
+3. 返回 **「身份管理」→「角色」**，点击第 4.1 节创建的角色，进入 **「权限管理」→「新增授权」**。
 4. 资源范围选择 **「账号级别」**，核对授权主体是这个执行角色。在「权限策略」中筛选 **「自定义策略」**，搜索上一步的策略名称，勾选并点击 **「确认新增授权」**。
-5. 回到角色「权限管理」页，确认列表中出现所选策略。若从方案 B 切换到方案 A，还要解除方案 B 的授权，否则较大的权限依然有效。
+5. 回到角色「权限管理」页，确认列表中出现所选策略。若专用角色从默认名策略或通用活动策略切换到专用策略，请解除旧策略的授权。保留其他函数正在使用的角色和策略。
 
 [RAM 自定义策略说明](https://help.aliyun.com/zh/ram/create-a-custom-policy) · [角色授权说明](https://help.aliyun.com/zh/ram/create-a-ram-role-and-authorize-it)
 
@@ -384,7 +300,21 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 | 管理 HTTP 触发器 | `fc:CreateTrigger`、`fc:GetTrigger`、`fc:ListTriggers`、`fc:UpdateTrigger`、`fc:DeleteTrigger` | 本部署示例使用 `*` |
 | 把指定执行角色赋给函数 | `ram:PassRole` | 第 4.1 节复制的实际角色 ARN |
 
-下方策略只给登录控制台的部署者使用。将 `REPLACE_ROLE_ARN` 替换为第 4.1 节复制的**完整角色 ARN**，包括 `acs:ram::` 开头、账号 ID 和 `:role/角色名`。仅填写中间的账号数字会导致角色绑定失败。
+**仅缺少 `ram:PassRole` 时**，管理员单独创建下面这份策略，将 `REPLACE_ROLE_ARN` 换成 4.1 的整串 ARN。只授权给绑定角色的登录用户或登录角色。已有其他权限时，无需重复授予下方整套部署权限。
+
+```json
+{
+  "Version": "1",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["ram:PassRole"],
+    "Resource": "REPLACE_ROLE_ARN",
+    "Condition": {"StringEquals": {"acs:Service": "fc.aliyuncs.com"}}
+  }]
+}
+```
+
+**同时需要模板和函数管理权限时**，下方示例还包括函数、触发器、模板管理以及读取 Team Key 的权限，范围较大，仅用于隔离体验账号的部署者。将 `REPLACE_ROLE_ARN` 替换为第 4.1 节复制的**完整角色 ARN**，包括 `acs:ram::` 开头、账号 ID 和 `:role/角色名`。仅填写中间的账号数字会导致角色绑定失败。
 
 ```json
 {
@@ -392,7 +322,7 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
   "Statement": [
     {"Effect": "Allow", "Action": ["sandbox:ListTeams", "sandbox:CreateTemplate", "sandbox:ListTemplates", "sandbox:GetTemplate", "sandbox:DeleteTemplate", "sandbox:ListApiKeys", "sandbox:DescribeApiKey"], "Resource": "*"},
     {"Effect": "Allow", "Action": ["fc:CreateFunction", "fc:GetFunction", "fc:ListFunctions", "fc:UpdateFunction", "fc:DeleteFunction", "fc:CreateTrigger", "fc:GetTrigger", "fc:ListTriggers", "fc:UpdateTrigger", "fc:DeleteTrigger"], "Resource": "*"},
-    {"Effect": "Allow", "Action": ["ram:PassRole"], "Resource": "REPLACE_ROLE_ARN"}
+    {"Effect": "Allow", "Action": ["ram:PassRole"], "Resource": "REPLACE_ROLE_ARN", "Condition": {"StringEquals": {"acs:Service": "fc.aliyuncs.com"}}}
   ]
 }
 ```
@@ -414,6 +344,10 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 
 部署后重新打开该函数的「配置」，确认「函数角色」显示第 4.1 节的角色，环境变量 `EXAMPLE_NAME` 与函数详情中的名称一致。若提示无权传递角色，请管理员核对部署者的 `ram:PassRole` 是否覆盖所选角色 ARN。已完成其余配置的读者可直接前往第 6 节。
 
+**验证绑定**　完成第 5 节后，用当前函数的公网触发器地址按第 6.1 节或第 6.2 节申请一次，任选一种方式。打开返回的 `/ui`，再去杭州 FC「域名管理」核对域名路由指向这个函数的 `LATEST`。域名申请成功只验证了签发和绑定流程，模板权限在创建会话时才会用到。
+
+**常见错误**　假如 `agents-api-demo` 误选了 `AgentsApiDemo1Role`，即使环境变量完全正确，角色也只允许读取带 `-1` 的业务函数。请把当前函数的角色改为 `AgentsApiDemoRole` 并部署，保留另一台函数的授权。先查「域名管理」有无绑定，再决定是否重试。
+
 [FC 函数角色绑定说明](https://help.aliyun.com/zh/functioncompute/grant-function-compute-permissions-to-access-other-alibaba-cloud-services)
 
 ## 5. 部署 Serving Web 函数
@@ -433,7 +367,7 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 | 页面配置项 | 本教程填写值 | 说明 |
 | --- | --- | --- |
 | 地域 | 华东 1（杭州），`cn-hangzhou` | 与 Sandbox 模板保持一致 |
-| 函数名称 | `agents-api-demo`，或你的独立函数名 | **修改函数名时必须同步修改 `EXAMPLE_NAME`**。使用方案 A 时也要更新策略里的函数和域名 |
+| 函数名称 | `agents-api-demo`，或你的独立函数名 | **修改函数名时必须同步修改 `EXAMPLE_NAME`**。同时按第 4 节为实际函数名准备相应的策略和角色 |
 | 实例类型 | 弹性实例 | 使用普通 CPU Web 函数 |
 | vCPU | `1 vCPU` | 体验起点，非最低配置承诺 |
 | 内存 | `1 GB` / `1024 MB` | Serving 提供 HTTP 与 UI，Agent 实际运行在 Sandbox |
@@ -465,7 +399,7 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 
 | 页面位置 | 本教程选择或填写值 | 说明 |
 | --- | --- | --- |
-| 权限 → 函数角色 | 第 4 节已授权的执行角色，例如 `AgentsApiDemoRole` | 选择该角色，或粘贴完整角色 ARN 并按 Enter。创建后按第 4.5 节核实绑定 |
+| 权限 → 函数角色 | 与实际函数名对应的第 4 节执行角色 | 选择该角色，或粘贴完整角色 ARN 并按 Enter。创建后按第 4.5 节核实绑定 |
 | 网络 → 允许访问 VPC | **关闭** | 不填写 VPC、交换机或安全组 |
 | 网络 → 允许默认网卡访问公网 | **开启** | Serving 需要访问 Sandbox API、实例业务地址及域名签发服务 |
 | 存储 → 挂载 NAS 文件系统 | **关闭** | 不创建或挂载 NAS |
@@ -501,7 +435,7 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 **新建函数**　展开「高级配置 → 更多配置 → 环境变量」，选「使用 JSON 格式编辑」。
 
 1. 阅读网页指南时点击「复制环境变量 JSON」。若浏览器禁止自动复制，使用快捷键复制已选中的整段内容。
-2. 阅读 PDF 或 Markdown 时，请[下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。离线包根目录也有 `qoder-env.json`。避免从截图、PDF 表格或分页文字中拼接配置。
+2. 阅读 PDF 或 Markdown 时，请[下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。离线包根目录也有 `qoder-env.json`。**下载文件使用默认函数名。刷新网页、切换指南或使用下载文件后，请重新核对 `EXAMPLE_NAME`。**避免从截图、PDF 表格或分页文字中拼接配置。
 3. 将整段配置粘贴到编辑器中，点击右上角「格式化」，按下图核对 **10 个字段**。
 
 ```json
@@ -531,11 +465,11 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 | 第 7 行 `SANDBOX_API_KEY` | 选回同一 Team →「API Keys」→ 有效 Key 那一行 → 点「Access Key」旁的复制图标 | 替换 `REPLACE_TEAM_API_KEY`。不要复制 Key ID、星号掩码或云账号 AK/SK |
 | 第 9 行 `QODER_PAT` | Qoder → Account → Integrations → 创建个人访问令牌成功后复制完整令牌 | 替换 `REPLACE_YOUR_QODER_PAT`。不要填令牌名称或 Sandbox Key |
 
-**函数改名示例**　如果函数名称是 `qoder-workshop-1`，第 3 行必须改为 `"EXAMPLE_NAME": "qoder-workshop-1",`。使用最小权限策略时，同步修改策略里的函数名和域名。修改后重新部署，原有域名绑定不会自动迁移。
+**函数改名示例**　如果 FC 显示 `agents-api-demo-1`，将第 3 行改为 `"EXAMPLE_NAME": "agents-api-demo-1",`。给这个函数绑定覆盖 `agents-api-demo-1` 及其域名的专用角色，再部署。原有域名绑定不会自动迁移。
 
 这 5 个字段在本教程中均必填。保存前搜索 `REPLACE_`，确认没有遗留占位符。填入其他函数的名称可能把体验域名绑定到那个函数。
 
-**环境变量无需手填账号 ID 或云 AK/SK。** 第 4.2 节方案 A 中的 `REPLACE_ACCOUNT_ID` 只用于 RAM 策略，不能填到 `SANDBOX_TEAM_ID`。FC 自动提供 `FC_ACCOUNT_ID`，并根据你选中的函数角色提供临时凭据；本镜像直接读取这些值，不需要在 JSON 中添加 `FC_ACCOUNT_ID` 或 `ALIBABA_CLOUD_ACCOUNT_ID`。[FC 系统环境变量](https://help.aliyun.com/zh/functioncompute/environment-variables)
+**环境变量无需手填账号 ID 或云 AK/SK。** 第 4.2 节最小权限模板中的 `REPLACE_ACCOUNT_ID` 只用于 RAM 策略，不能填到 `SANDBOX_TEAM_ID`。FC 自动提供 `FC_ACCOUNT_ID`，并根据你选中的函数角色提供临时凭据；本镜像直接读取这些值，不需要在 JSON 中添加 `FC_ACCOUNT_ID` 或 `ALIBABA_CLOUD_ACCOUNT_ID`。[FC 系统环境变量](https://help.aliyun.com/zh/functioncompute/environment-variables)
 
 按名称创建需要第 4 节的 `sandbox:ListTemplates` 权限。同一 Team 中找不到唯一匹配名称时，创建会失败。已有部署也可以继续使用 `SANDBOX_TEMPLATE_ID`：删除 `SANDBOX_TEMPLATE_NAME`，从模板详情的「模板 ID」旁复制真实 ID 并填入 `SANDBOX_TEMPLATE_ID`，两项不能同时填写。
 
@@ -544,7 +478,7 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 新建函数点击「创建」，已有函数点击「部署」。重新进入当前函数详情页，确认以下三项后再配置触发器。
 
 1. 在「配置 → 高级配置 → 权限 → 函数角色」中确认已绑定第 4 节授权的执行角色。若为空或选错角色，编辑函数配置，选择正确角色并保存。只在 RAM 中创建角色或给登录用户授权，函数运行时仍可能没有权限。
-2. 在「环境变量」中确认 `EXAMPLE_NAME` 与详情页的「函数名称」完全一致。若有差异，修改后保存并部署，再重新打开配置核对。使用方案 A 时同步核对策略里的函数和域名。
+2. 在「环境变量」中确认 `EXAMPLE_NAME` 与详情页的「函数名称」完全一致。若有差异，修改后保存并部署，再重新打开配置核对。同步核对策略里的函数和域名。
 3. 在 Sandbox「管理 Team」核对 `SANDBOX_TEAM_ID`，确认该 Team 下既有 `SANDBOX_TEMPLATE_NAME` 对应的就绪模板，也有 `SANDBOX_API_KEY` 对应的有效 Key。
 
 不要把填写过真实凭据的 JSON、配置截图或终端输出提交到代码仓库。

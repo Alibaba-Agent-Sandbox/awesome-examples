@@ -96,7 +96,9 @@ Create an execution role in RAM that trusts `fc.aliyuncs.com` and grant the perm
 | Inspect and bind the domain | `fc:GetCustomDomain`, `fc:CreateCustomDomain` | The exact preview domain for this function |
 | Resolve a template name during session creation | `sandbox:ListTemplates` | `*`. Only needed for lookup by name, independent of domain issuance |
 
-In the [minimal policy](qoder-role-minimal.json), replace every `REPLACE_ACCOUNT_ID` and `REPLACE_FUNCTION_NAME`. **Whenever the function name changes, update `EXAMPLE_NAME` and both the function and domain in the policy.** Lowercase the name and replace underscores with hyphens only in the domain. The policy uses the Alibaba Cloud account ID. For `SANDBOX_TEAM_ID`, copy the ID from Manage Teams in Sandbox. The template and API key must belong to that Team.
+For an isolated workshop account using exactly `agents-api-demo`, paste the [default-name policy](qoder-role-demo.json) as supplied. The account field is a wildcard. The Hangzhou business function name is fixed, so it excludes `agents-api-demo-1`. For a shared account or a different name, [download the guides](serving/ui/guides/agents-api-guides.zip), extract the ZIP and open step 4 of `QUICKSTART.html` in a browser. Provide the role ARN and actual function name to copy a locally generated, scoped policy.
+
+To fill in the [minimal policy](qoder-role-minimal.json) manually, replace every `REPLACE_ACCOUNT_ID` and `REPLACE_FUNCTION_NAME`. **Whenever the function name changes, update `EXAMPLE_NAME` and both the function and domain in the policy.** Lowercase the name and replace underscores with hyphens only in the domain. The policy uses the Alibaba Cloud account ID. For `SANDBOX_TEAM_ID`, copy the ID from Manage Teams in Sandbox. The template and API key must belong to that Team.
 
 The [temporary workshop policy](qoder-role-workshop.json) can read other Hangzhou functions' configurations and create bindings for other matching preview domains. Use it only in an isolated event account. Revoke the grant afterwards. Domain expiry leaves grants in place.
 

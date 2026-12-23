@@ -99,15 +99,84 @@
 <p>若创建时出现 <code>request to registry is unauthorized</code>，请镜像提供方确认该标签存在并为体验账号开放拉取。</p>
 <p>启动命令选择 <strong>「默认模式」</strong>，监听端口填 <strong><code>8080</code></strong>，执行超时时间填 <strong><code>120</code> 秒</strong>。</p>
 <p><img src="images/experience/fc-image.png" alt="FC 容器镜像配置：粘贴 Serving 镜像并选择默认启动模式"></p>
-<h3 id="配置函数角色和网络">配置函数角色和网络</h3>
+<h3 id="给函数授权">给函数授权</h3>
+<p>先看创建页的「函数名称」。已有函数从 <strong>「配置 → 基础配置 → 函数名称」</strong> 复制。选定下表一行，按这一行的名称完成后面 4 步。其他函数名也可自定一组角色名和策略名。</p>
+<div class="guide-table"><table>
+<thead>
+<tr>
+<th>FC 函数名称与 <code>EXAMPLE_NAME</code></th>
+<th>RAM 角色名</th>
+<th>RAM 策略名</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>agents-api-demo</code></td>
+<td><code>AgentsApiDemoRole</code></td>
+<td><code>AgentsApiDemoPolicy</code></td>
+</tr>
+<tr>
+<td><code>agents-api-demo-1</code></td>
+<td><code>AgentsApiDemo1Role</code></td>
+<td><code>AgentsApiDemo1Policy</code></td>
+</tr>
+</tbody></table></div>
+<p>已有两个函数时，给它们分别绑定各自的角色。请勿把带 <code>-1</code> 的专用策略挂到原角色上。</p>
+<h4 id="1-在-ram-创建角色">1. 在 RAM 创建角色</h4>
+<p>请有权限的管理员打开 <a href="https://ram.console.aliyun.com/">RAM 控制台</a> →「身份管理」→「角色」→「创建角色」。信任主体类型选 <strong>「云服务」</strong>，名称选 <strong>「函数计算/FC」</strong>，点击「确定」。角色名称填上表第二列的名字，再点「确定」。</p>
+<p><img src="images/experience/ram-arn.png" alt="在 RAM 角色基本信息中复制完整 ARN"></p>
+<p>图中「策略 A」的账号数字供手工填写模板时使用。网页生成策略时，建议点右侧「复制」获取<strong>完整 ARN</strong>。</p>
+<h4 id="2-复制一份权限策略">2. 复制一份权限策略</h4>
+<ul>
+<li><strong>隔离的活动账号，函数名正好是 <code>agents-api-demo</code></strong>。打开<a href="qoder-role-demo.json" download>默认名策略 JSON</a>，全选复制，内容无需修改。账号位 <code>*</code> 匹配任意账号。此策略不包含 <code>agents-api-demo-1</code>。</li>
+<li><strong>函数改过名，或账号里有其他业务</strong>。用网页版或<a href="https://github.com/Alibaba-Agent-Sandbox/awesome-examples/raw/refs/heads/main/shared/serving/ui/guides/agents-api-guides.zip">下载离线指南</a>，解压后打开 <code>QUICKSTART.html</code> 第四步。输入实际函数名，粘贴上图的完整角色 ARN，点击「复制专用策略」。只需这两项，切勿填密钥。<a href="TRY-IMAGES.html#42-%E5%A4%8D%E5%88%B6%E5%87%BD%E6%95%B0%E6%89%A7%E8%A1%8C%E7%AD%96%E7%95%A5">手工填写方法</a></li>
+</ul>
+<section class="role-builder" id="role-builder" hidden aria-label="生成函数执行策略">
+  <strong>杭州 · FC 函数执行策略</strong>
+  <div class="role-fields">
+    <label>函数名称<input id="role-function" value="agents-api-demo" autocomplete="off" spellcheck="false"></label>
+    <label>完整角色 ARN 或账号 ID<input id="role-account" placeholder="粘贴 RAM 角色详情中的 ARN" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <p id="role-scope" aria-live="polite"></p>
+  <div class="env-actions"><button id="copy-role" type="button">复制默认名策略</button><span id="role-status" role="status"></span></div>
+  <details id="role-preview"><summary>查看权限策略 JSON</summary><pre><code id="role-json"></code></pre></details>
+  <template id="role-minimal">{
+  &quot;Version&quot;: &quot;1&quot;,
+  &quot;Statement&quot;: [
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;sandbox:ListTemplates&quot;],
+     &quot;Resource&quot;: &quot;*&quot;},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;fc:GetFunction&quot;],
+     &quot;Resource&quot;: [
+       &quot;acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:functions/REPLACE_FUNCTION_NAME&quot;,
+       &quot;acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*&quot;
+     ]},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;fc:CreateFunction&quot;, &quot;fc:DeleteFunction&quot;],
+     &quot;Resource&quot;: [
+       &quot;acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*&quot;
+     ]},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;fc:GetService&quot;, &quot;fc:CreateService&quot;],
+     &quot;Resource&quot;: [
+       &quot;acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check&quot;
+     ]},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;fc:CreateTrigger&quot;, &quot;fc:DeleteTrigger&quot;],
+     &quot;Resource&quot;: [
+       &quot;acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*/triggers/httpTrigger&quot;
+     ]},
+    {&quot;Effect&quot;: &quot;Allow&quot;, &quot;Action&quot;: [&quot;fc:GetCustomDomain&quot;, &quot;fc:CreateCustomDomain&quot;],
+     &quot;Resource&quot;: [
+       &quot;acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:custom-domains/REPLACE_FUNCTION_NAME.fcv3.REPLACE_ACCOUNT_ID.cn-hangzhou.fc.devsapp.net&quot;
+     ]}
+  ]
+}</template>
+</section><h4 id="3-把策略授给角色">3. 把策略授给角色</h4>
 <ol>
-<li>请 RAM 管理员按<a href="TRY-IMAGES.html#4-%E4%B8%BA%E6%A8%A1%E6%9D%BF%E6%9F%A5%E8%AF%A2%E5%92%8C%E4%B8%B4%E6%97%B6%E5%9F%9F%E5%90%8D%E5%87%86%E5%A4%87%E5%87%BD%E6%95%B0%E8%A7%92%E8%89%B2">函数角色准备步骤</a>创建信任「函数计算/FC」的角色，优先使用最小权限策略。只有隔离的活动账号才考虑临时策略。请管理员完成授权，并把角色 ARN 交给你。</li>
-<li>新建函数时，展开 <strong>「高级配置」→「权限」→「函数角色」</strong>，选择该角色，或粘贴完整 ARN 并按 Enter。</li>
-<li>若函数已创建，进入目标函数 <strong>「配置」→「高级配置」右侧的「编辑」→「权限」→「函数角色」</strong>，选好角色后点击 <strong>「部署」</strong>，重新打开配置确认已绑定。</li>
+<li>RAM →「权限管理」→「权限策略」→「创建权限策略」→ <strong>「脚本编辑」</strong>。全选替换默认内容，粘贴上一步的 JSON，点「确定」。策略名填上表第三列的名字，再点「确定」。</li>
+<li>RAM →「身份管理」→「角色」→ 刚创建的角色 →「权限管理」→ <strong>「新增授权」</strong>。选「账号级别」，确认授权主体是该角色。在「自定义策略」中搜索并勾选刚创建的策略，点击「确认新增授权」。返回角色页面，检查策略已在列表中。</li>
 </ol>
+<h4 id="4-在-fc-绑定角色">4. 在 FC 绑定角色</h4>
+<p>新建函数在 <strong>「高级配置 → 权限 → 函数角色」</strong> 选上表第二列对应的角色。已有函数进入「配置」→「高级配置」右侧「编辑」→「权限」→「函数角色」，选好后点「部署」。若提示缺少 <code>ram:PassRole</code>，请管理员<a href="TRY-IMAGES.html#44-%E7%AE%A1%E7%90%86%E5%91%98%E7%A1%AE%E8%AE%A4%E9%83%A8%E7%BD%B2%E8%80%85%E5%8F%AF%E4%BB%A5%E5%88%9B%E5%BB%BA%E8%B5%84%E6%BA%90%E5%B9%B6%E7%BB%91%E5%AE%9A%E8%A7%92%E8%89%B2">给操作控制台的身份授权</a>。</p>
 <p><img src="images/experience/fc-role.png" alt="FC 高级配置内展开权限，选中函数角色，核对下方权限策略"></p>
 <p><strong>「函数角色」填整串 ARN</strong>，从 <code>acs:ram::</code> 一直复制到角色名末尾。请勿填账号数字或粘贴策略 JSON。</p>
-<p>其余选项按下表配置。</p>
+<h3 id="配置网络和其他选项">配置网络和其他选项</h3>
 <div class="guide-table"><table>
 <thead>
 <tr>
@@ -153,10 +222,10 @@
 <p><strong>新建函数</strong></p>
 <ol>
 <li>打开 <strong>「高级配置」→「更多配置」→「环境变量」→「使用 JSON 格式编辑」</strong>。</li>
-<li><a href="qoder-env.json" download>下载环境变量 JSON</a>，用文本编辑器打开并全选复制。阅读网页指南时也可点击下方「复制环境变量 JSON」。</li>
+<li>网页版优先点击下方「复制环境变量 JSON」。PDF 或 Markdown 读者可<a href="qoder-env.json" download>下载环境变量 JSON</a>，用文本编辑器打开并全选复制。<strong>下载文件使用默认函数名。刷新网页、切换指南或使用下载文件后，请重新核对 <code>EXAMPLE_NAME</code>。</strong></li>
 <li>粘贴整段 JSON，点击右上角 <strong>「格式化」</strong>，核对 10 个字段。</li>
 </ol>
-<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="copy-status" role="status"></span></div>
+<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="env-name"></span><span id="copy-status" role="status"></span></div>
 <pre><code id="qoder-env">{
   &quot;AGENT_ID&quot;: &quot;qoder&quot;,
   &quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo&quot;,
@@ -205,7 +274,7 @@
 <td>替换 <code>REPLACE_YOUR_QODER_PAT</code>。不要填令牌名称或 Sandbox Key</td>
 </tr>
 </tbody></table></div>
-<p><strong>函数改名示例</strong>　如果函数名称是 <code>qoder-workshop-1</code>，第 3 行必须改为 <code>&quot;EXAMPLE_NAME&quot;: &quot;qoder-workshop-1&quot;,</code>。使用最小权限策略时，同步修改策略里的函数名和域名。修改后重新部署，原有域名绑定不会自动迁移。</p>
+<p><strong>函数改名示例</strong>　如果 FC 显示 <code>agents-api-demo-1</code>，将第 3 行改为 <code>&quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo-1&quot;,</code>。给这个函数绑定覆盖 <code>agents-api-demo-1</code> 及其域名的专用角色，再部署。原有域名绑定不会自动迁移。</p>
 <p>确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">模型查询方法</a>取得可用模型的 <code>value</code>，填入 <code>MODEL_NAME</code>。</p>
 <p>搜索 <code>REPLACE_</code>，确认没有遗留占位符。角色 ARN 只填在第四步的「函数角色」，环境变量无需添加阿里云账号 ID 或云 AK/SK。本例使用 <code>QODER_PAT</code>，不要同时配置 <code>QODER_SERVICE_ACCOUNT_KEY</code>。点击 <strong>「创建」</strong>。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 <code>EXAMPLE_NAME</code> 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。</p>
 <h2 id="第六步开启-http-访问">第六步：开启 HTTP 访问</h2>
@@ -257,7 +326,7 @@
 <pre><code class="language-bash">curl -sS -m 120 -X POST &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
 <p>复制返回 JSON 中的完整 <strong><code>url</code></strong> 到浏览器打开，保留返回的 <code>http://</code> 和 <code>/ui</code>。</p>
-<p>申请超时时，先到 FC「域名管理」核对绑定。域名到期后可重新申请，云资源需手动释放。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
+<p>打开链接应看到 Qoder 在线体验页。在杭州 FC「域名管理」核对路由的函数名和版本 <code>LATEST</code>。若申请失败，先查有无绑定，再检查第四步中<strong>实际绑定的角色及其策略里的函数名</strong>。域名到期后可重新申请，云资源需手动释放。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
 <h2 id="第八步完成两轮-qoder-对话">第八步：完成两轮 Qoder 对话</h2>
 <p>打开网页后，进入 <strong>「在线体验」</strong>，确认显示 <strong>「已连接」</strong>，点击 <strong>「试试：分析销售数据」</strong>。页面会准备 <code>sales.csv</code>；在「保存产物」填写 <code>summary.json, report.md, chart.svg</code>。</p>
 <p>在任务框粘贴以下内容，点击 <strong>「发送」</strong>：</p>

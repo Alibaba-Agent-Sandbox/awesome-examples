@@ -98,7 +98,9 @@ Serving 按 `fc3-domain` 的流程获取验证挑战，创建临时验证函数�
 | 查询和绑定域名 | `fc:GetCustomDomain`、`fc:CreateCustomDomain` | 该函数对应的完整体验域名 |
 | 按模板名称创建会话 | `sandbox:ListTemplates` | `*`，仅按名称查询时需要，与域名签发无关 |
 
-使用[最小权限策略](qoder-role-minimal.json)时，替换全部 `REPLACE_ACCOUNT_ID` 和 `REPLACE_FUNCTION_NAME`。**修改函数名后同步修改 `EXAMPLE_NAME` 和策略中的函数、域名**。域名中的函数名用小写，且将下划线改为连字符。策略中的阿里云账号 ID 与环境变量 `SANDBOX_TEAM_ID` 分开填写。后者从 Sandbox「管理 Team」复制，必须与 API Key 和模板属于同一 Team。
+隔离活动账号使用默认函数名 `agents-api-demo` 时，可直接复制[默认名策略 JSON](qoder-role-demo.json)。账号位为 `*`，杭州业务函数名固定，不覆盖 `agents-api-demo-1`。共用账号或自定义名称请[下载指南](serving/ui/guides/agents-api-guides.zip)，解压后用浏览器打开 `QUICKSTART.html` 第四步，粘贴角色 ARN 并填写函数名，在本地复制专用策略。
+
+手工使用[最小权限策略](qoder-role-minimal.json)时，替换全部 `REPLACE_ACCOUNT_ID` 和 `REPLACE_FUNCTION_NAME`。**修改函数名后同步修改 `EXAMPLE_NAME` 和策略中的函数、域名**。域名中的函数名用小写，且将下划线改为连字符。策略中的阿里云账号 ID 与环境变量 `SANDBOX_TEAM_ID` 分开填写。后者从 Sandbox「管理 Team」复制，必须与 API Key 和模板属于同一 Team。
 
 [活动临时策略](qoder-role-workshop.json)允许读取杭州其他函数的配置并为其他符合条件的体验域名创建绑定。仅在隔离的活动账号中临时选用，结束后撤销授权。域名到期不会撤销权限。
 

@@ -20,6 +20,33 @@ class PlaygroundTests(unittest.TestCase):
         return index.handler(json.dumps({"rawPath": path, "headers": headers,
             "requestContext": {"http": {"method": method}}, "body": "{}"}), None)
 
+    def test_paste_ready_policy_limits_the_business_function_and_domain(self):
+        directory = Path(__file__).resolve().parents[1] / "shared"
+        demo = (directory / "qoder-role-demo.json").read_text()
+        minimal = (directory / "qoder-role-minimal.json").read_text()
+        self.assertEqual(demo, minimal.replace("REPLACE_ACCOUNT_ID", "*").replace(
+            "REPLACE_FUNCTION_NAME", "agents-api-demo"))
+        self.assertNotIn("REPLACE_", demo)
+        actions = {}
+        for statement in json.loads(demo)["Statement"]:
+            for action in statement["Action"]:
+                self.assertNotIn(action, actions)
+                actions[action] = statement["Resource"]
+        self.assertEqual(set(actions), {
+            "sandbox:ListTemplates", "fc:GetFunction", "fc:CreateFunction", "fc:DeleteFunction",
+            "fc:GetService", "fc:CreateService", "fc:CreateTrigger", "fc:DeleteTrigger",
+            "fc:GetCustomDomain", "fc:CreateCustomDomain",
+        })
+        prefix = "acs:fc:cn-hangzhou:*:"
+        self.assertEqual(actions["fc:GetFunction"], [
+            prefix + "functions/agents-api-demo",
+            prefix + "services/serverless-devs-check/functions/domain*",
+        ])
+        for action in ("fc:GetCustomDomain", "fc:CreateCustomDomain"):
+            self.assertEqual(actions[action], [
+                prefix + "custom-domains/agents-api-demo.fcv3.*.cn-hangzhou.fc.devsapp.net",
+            ])
+
     def test_disabled_has_no_public_routes_or_cloud_side_effects(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(index, "cloud") as cloud:
             for value in ("", "false", "0", "yes"):
@@ -51,14 +78,14 @@ class PlaygroundTests(unittest.TestCase):
                     self.assertEqual(archive.read(name + ".md"), (root / "shared" / (name + ".md")).read_bytes())
                 self.assertEqual(archive.read("images/experience/qoder-pat.webp"), (root / "shared/images/experience/qoder-pat.webp").read_bytes())
                 self.assertEqual(archive.read("qoder-env.json"), (root / "shared/qoder-env.json").read_bytes())
-                for name in ("qoder-role-minimal.json", "qoder-role-workshop.json"):
+                for name in ("qoder-role-minimal.json", "qoder-role-demo.json", "qoder-role-workshop.json"):
                     policy = (root / "shared" / name).read_bytes()
                     result = self.call("/ui/guides/" + name)
                     self.assertEqual(result["statusCode"], 200)
                     self.assertEqual(result["headers"]["Content-Type"], "application/json")
                     self.assertEqual(base64.b64decode(result["body"]), policy)
                     self.assertEqual(archive.read(name), policy)
-                    self.assertIn(b"```json\n" + policy + b"```", archive.read("TRY-IMAGES.md"))
+                    self.assertIn(name.encode(), archive.read("TRY-IMAGES.md"))
                     for statement in json.loads(policy)["Statement"]:
                         if "fc:DeleteFunction" in statement["Action"]:
                             self.assertEqual(len(statement["Resource"]), 1)

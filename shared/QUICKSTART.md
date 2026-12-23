@@ -118,17 +118,46 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 ![FC 容器镜像配置：粘贴 Serving 镜像并选择默认启动模式](images/experience/fc-image.png)
 
-### 配置函数角色和网络
+### 给函数授权
 
-1. 请 RAM 管理员按[函数角色准备步骤](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色)创建信任「函数计算/FC」的角色，优先使用最小权限策略。只有隔离的活动账号才考虑临时策略。请管理员完成授权，并把角色 ARN 交给你。
-2. 新建函数时，展开 **「高级配置」→「权限」→「函数角色」**，选择该角色，或粘贴完整 ARN 并按 Enter。
-3. 若函数已创建，进入目标函数 **「配置」→「高级配置」右侧的「编辑」→「权限」→「函数角色」**，选好角色后点击 **「部署」**，重新打开配置确认已绑定。
+先看创建页的「函数名称」。已有函数从 **「配置 → 基础配置 → 函数名称」** 复制。选定下表一行，按这一行的名称完成后面 4 步。其他函数名也可自定一组角色名和策略名。
+
+| FC 函数名称与 `EXAMPLE_NAME` | RAM 角色名 | RAM 策略名 |
+| --- | --- | --- |
+| `agents-api-demo` | `AgentsApiDemoRole` | `AgentsApiDemoPolicy` |
+| `agents-api-demo-1` | `AgentsApiDemo1Role` | `AgentsApiDemo1Policy` |
+
+已有两个函数时，给它们分别绑定各自的角色。请勿把带 `-1` 的专用策略挂到原角色上。
+
+#### 1. 在 RAM 创建角色
+
+请有权限的管理员打开 [RAM 控制台](https://ram.console.aliyun.com/) →「身份管理」→「角色」→「创建角色」。信任主体类型选 **「云服务」**，名称选 **「函数计算/FC」**，点击「确定」。角色名称填上表第二列的名字，再点「确定」。
+
+![在 RAM 角色基本信息中复制完整 ARN](images/experience/ram-arn.png)
+
+图中「策略 A」的账号数字供手工填写模板时使用。网页生成策略时，建议点右侧「复制」获取**完整 ARN**。
+
+#### 2. 复制一份权限策略
+
+- **隔离的活动账号，函数名正好是 `agents-api-demo`**。打开[默认名策略 JSON](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-demo.json)，全选复制，内容无需修改。账号位 `*` 匹配任意账号。此策略不包含 `agents-api-demo-1`。
+- **函数改过名，或账号里有其他业务**。用网页版或[下载离线指南](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/raw/refs/heads/main/shared/serving/ui/guides/agents-api-guides.zip)，解压后打开 `QUICKSTART.html` 第四步。输入实际函数名，粘贴上图的完整角色 ARN，点击「复制专用策略」。只需这两项，切勿填密钥。[手工填写方法](TRY-IMAGES.md#42-复制函数执行策略)
+
+<!-- qoder-role -->
+
+#### 3. 把策略授给角色
+
+1. RAM →「权限管理」→「权限策略」→「创建权限策略」→ **「脚本编辑」**。全选替换默认内容，粘贴上一步的 JSON，点「确定」。策略名填上表第三列的名字，再点「确定」。
+2. RAM →「身份管理」→「角色」→ 刚创建的角色 →「权限管理」→ **「新增授权」**。选「账号级别」，确认授权主体是该角色。在「自定义策略」中搜索并勾选刚创建的策略，点击「确认新增授权」。返回角色页面，检查策略已在列表中。
+
+#### 4. 在 FC 绑定角色
+
+新建函数在 **「高级配置 → 权限 → 函数角色」** 选上表第二列对应的角色。已有函数进入「配置」→「高级配置」右侧「编辑」→「权限」→「函数角色」，选好后点「部署」。若提示缺少 `ram:PassRole`，请管理员[给操作控制台的身份授权](TRY-IMAGES.md#44-管理员确认部署者可以创建资源并绑定角色)。
 
 ![FC 高级配置内展开权限，选中函数角色，核对下方权限策略](images/experience/fc-role.png)
 
 **「函数角色」填整串 ARN**，从 `acs:ram::` 一直复制到角色名末尾。请勿填账号数字或粘贴策略 JSON。
 
-其余选项按下表配置。
+### 配置网络和其他选项
 
 | 配置项 | 选择值 |
 | --- | --- |
@@ -155,7 +184,7 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 **新建函数**
 
 1. 打开 **「高级配置」→「更多配置」→「环境变量」→「使用 JSON 格式编辑」**。
-2. [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。阅读网页指南时也可点击下方「复制环境变量 JSON」。
+2. 网页版优先点击下方「复制环境变量 JSON」。PDF 或 Markdown 读者可[下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。**下载文件使用默认函数名。刷新网页、切换指南或使用下载文件后，请重新核对 `EXAMPLE_NAME`。**
 3. 粘贴整段 JSON，点击右上角 **「格式化」**，核对 10 个字段。
 
 ```json
@@ -185,7 +214,7 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 | 第 7 行 `SANDBOX_API_KEY` | 选回同一 Team →「API Keys」→ 有效 Key 那一行 → 点「Access Key」旁的复制图标 | 替换 `REPLACE_TEAM_API_KEY`。不要复制 Key ID、星号掩码或云账号 AK/SK |
 | 第 9 行 `QODER_PAT` | Qoder → Account → Integrations → 创建个人访问令牌成功后复制完整令牌 | 替换 `REPLACE_YOUR_QODER_PAT`。不要填令牌名称或 Sandbox Key |
 
-**函数改名示例**　如果函数名称是 `qoder-workshop-1`，第 3 行必须改为 `"EXAMPLE_NAME": "qoder-workshop-1",`。使用最小权限策略时，同步修改策略里的函数名和域名。修改后重新部署，原有域名绑定不会自动迁移。
+**函数改名示例**　如果 FC 显示 `agents-api-demo-1`，将第 3 行改为 `"EXAMPLE_NAME": "agents-api-demo-1",`。给这个函数绑定覆盖 `agents-api-demo-1` 及其域名的专用角色，再部署。原有域名绑定不会自动迁移。
 
 确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按[模型查询方法](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
 
@@ -235,7 +264,7 @@ curl -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 
 复制返回 JSON 中的完整 **`url`** 到浏览器打开，保留返回的 `http://` 和 `/ui`。
 
-申请超时时，先到 FC「域名管理」核对绑定。域名到期后可重新申请，云资源需手动释放。[域名与 HTTPS 说明](TRY-IMAGES.md#62-申请并绑定域名)
+打开链接应看到 Qoder 在线体验页。在杭州 FC「域名管理」核对路由的函数名和版本 `LATEST`。若申请失败，先查有无绑定，再检查第四步中**实际绑定的角色及其策略里的函数名**。域名到期后可重新申请，云资源需手动释放。[域名与 HTTPS 说明](TRY-IMAGES.md#62-申请并绑定域名)
 
 ## 第八步：完成两轮 Qoder 对话
 

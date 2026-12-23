@@ -20,6 +20,7 @@ function source(name) {
 const envTemplate = source('shared/qoder-env.json');
 const downloads = {
   'qoder-env.json': 'https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json',
+  'qoder-role-demo.json': 'https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-demo.json',
   'qoder-role-minimal.json': 'https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-minimal.json',
   'qoder-role-workshop.json': 'https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-workshop.json',
 };
@@ -30,7 +31,7 @@ function render(markdown, prefix = '') {
   const defaultCode = renderer.code;
   renderer.code = function(token) {
     if (token.lang !== 'json' || token.text !== envText) return defaultCode.call(this, token);
-    return `<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="copy-status" role="status"></span></div>
+    return `<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="env-name"></span><span id="copy-status" role="status"></span></div>
 <pre><code id="qoder-env">${escape(envText)}</code></pre>\n`;
   };
   renderer.heading = function(token) {
@@ -52,6 +53,18 @@ files.set('guide.css', source('scripts/guide.css'));
 files.set('copy-env.js', source('scripts/copy-env.js'));
 for (const name of Object.keys(downloads)) files.set(name, name === 'qoder-env.json' ? envTemplate : source(`shared/${name}`));
 source('scripts/build_ui_guides.cjs');
+const roleBuilder = `<section class="role-builder" id="role-builder" hidden aria-label="生成函数执行策略">
+  <strong>杭州 · FC 函数执行策略</strong>
+  <div class="role-fields">
+    <label>函数名称<input id="role-function" value="agents-api-demo" autocomplete="off" spellcheck="false"></label>
+    <label>完整角色 ARN 或账号 ID<input id="role-account" placeholder="粘贴 RAM 角色详情中的 ARN" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <p id="role-scope" aria-live="polite"></p>
+  <div class="env-actions"><button id="copy-role" type="button">复制默认名策略</button><span id="role-status" role="status"></span></div>
+  <details id="role-preview"><summary>查看权限策略 JSON</summary><pre><code id="role-json"></code></pre></details>
+  <template id="role-minimal">${escape(files.get('qoder-role-minimal.json').toString('utf8').trimEnd())}</template>
+</section>`;
+
 for (const name of guides) {
   const bytes = source(`shared/${name}.md`), markdown = bytes.toString('utf8');
   files.set(`${name}.md`, bytes);
@@ -66,8 +79,9 @@ for (const name of guides) {
   const content = body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '');
   const start = content.indexOf('<h2'), intro = content.slice(0, start), chapters = content.slice(start);
   const style = name === 'QUICKSTART' ? 'quickstart' : name === 'TRY-IMAGES' ? 'long-guide full-guide' : 'long-guide';
+  if (deploy && chapters.split('<!-- qoder-role -->').length !== 2) throw new Error(`${name} needs one policy builder`);
   const script = deploy ? '<script defer src="copy-env.js"></script>' : '';
-  const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="stylesheet" href="guide.css">${script}</head><body class="${style}"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>${escape(title)}</h1>${intro}</header>${toc}<main>${chapters}</main></body></html>\n`;
+  const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="stylesheet" href="guide.css">${script}</head><body class="${style}"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>${escape(title)}</h1>${intro}</header>${toc}<main>${chapters.replace('<!-- qoder-role -->', roleBuilder)}</main></body></html>\n`;
   files.set(`${name}.html`, Buffer.from(html));
   for (const match of markdown.matchAll(/!\[[^\]]*\]\((images\/[^)]+)\)/g)) files.set(match[1], source(`shared/${match[1]}`));
 }
