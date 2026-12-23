@@ -19,8 +19,9 @@ CONFIG = {"agent": "qoder", "model": "fixture"}
 ORIGIN = "https://workshop.example.org"
 
 
-def response(status, data):
+def response(status, data, headers=None):
     result = Mock(status=status)
+    result.getheader.side_effect = (headers or {}).get
     result.read.return_value = data if isinstance(data, bytes) else json.dumps(data).encode()
     return result
 
@@ -89,6 +90,59 @@ class EventDomainTests(unittest.TestCase):
 
     def test_another_agent_never_receives_an_issuance_request(self):
         self.assert_error(self.invoke({"endpoint": ENDPOINT}, response(200, {"agent": "codex"})))
+        self.assertEqual([call.args[0] for call in self.requests], ["GET"])
+
+    def test_serving_failure_identifies_the_failed_request_and_possible_checks(self):
+        fc_id = "1-654321ab-012345-6789abcdef01"
+        serving_id = "req_" + "a" * 32
+        failure = response(502, {"error": {"code": "serving_request_failed", "message": "private-marker"}},
+                           {"X-Fc-Request-Id": fc_id, "X-Request-ID": serving_id})
+        status, data = self.invoke({"endpoint": ENDPOINT}, response(200, CONFIG), failure)
+        self.assert_error((status, data))
+        self.assertEqual(status, 502)
+        for expected in ("域名管理", "执行角色", "权限", "EXAMPLE_NAME", "后缀", "HTTP 502",
+                         "serving_request_failed", "FC Request ID", fc_id):
+            self.assertIn(expected, data["error"])
+        self.assertNotIn(serving_id, data["error"])
+        self.assertEqual([call.args[0] for call in self.requests], ["GET", "POST"])
+
+    def test_domain_error_hints_preserve_only_known_codes(self):
+        for code, hint in (("domain_binding_pending", "签发"), ("domain_binding_conflict", "其他绑定"),
+                           ("domain_helper_cleanup_pending", "serverless-devs-check"),
+                           ("domain_issuer_unavailable", "签发服务"), ("domain_account_not_configured", "FC_ACCOUNT_ID"),
+                           ("invalid_domain_target", "SANDBOX_REGION")):
+            with self.subTest(code=code):
+                failure = response(502, {"error": {"code": code}, "helper_function": "private-marker"})
+                status, data = self.invoke({"endpoint": ENDPOINT}, response(200, CONFIG), failure)
+                self.assert_error((status, data))
+                self.assertEqual(status, 409 if code == "domain_binding_conflict" else 502)
+                self.assertIn(hint, data["error"])
+                self.assertIn(code, data["error"])
+                self.assertEqual(len(self.requests), 2)
+
+    def test_unknown_codes_and_untrusted_identifiers_are_not_reflected(self):
+        for code in ("private-marker", ["serving_request_failed"], {"code": "private-marker"}, None):
+            with self.subTest(code=code):
+                failure = response(503, {"error": {"code": code, "message": "private-marker"}},
+                                   {"X-Fc-Request-Id": "1-654321ab-012345-6789abcdef01,private-marker",
+                                    "X-Request-ID": "req_" + "a" * 32 + "\nprivate-marker"})
+                result = self.invoke({"endpoint": ENDPOINT}, response(200, CONFIG), failure)
+                self.assert_error(result)
+                text = result[1]["error"]
+                self.assertIn("HTTP 503", text)
+                self.assertIn("域名管理", text)
+                self.assertNotIn("Request ID", text)
+                self.assertNotIn("serving_request_failed", text)
+                self.assertEqual(len(self.requests), 2)
+
+    def test_config_failure_uses_valid_serving_request_id_as_fallback(self):
+        serving_id = "req_" + "c" * 32
+        failure = response(403, {}, {"X-Fc-Request-Id": "private-marker", "X-Request-ID": serving_id})
+        result = self.invoke({"endpoint": ENDPOINT}, failure)
+        self.assert_error(result)
+        self.assertIn("检查配置 · HTTP 403", result[1]["error"])
+        self.assertIn("Serving Request ID", result[1]["error"])
+        self.assertIn(serving_id, result[1]["error"])
         self.assertEqual([call.args[0] for call in self.requests], ["GET"])
 
     def test_failed_config_never_issues_and_failed_issuance_never_replays(self):

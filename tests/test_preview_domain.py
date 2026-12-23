@@ -47,6 +47,15 @@ class DomainTests(unittest.TestCase):
             self.assertEqual(self.call("/v1/agents/preview-domain", "POST")["statusCode"], 200)
             provision.assert_called_once_with(None)
 
+    def test_post_without_body_or_content_type(self):
+        for payload in ({}, {"body": "", "isBase64Encoded": True}):
+            with self.subTest(payload=payload), patch.object(preview_domain, "provision", return_value={}) as provision:
+                event = {"rawPath": "/v1/agents/preview-domain", "headers": {},
+                         "requestContext": {"http": {"method": "POST"}}, **payload}
+                result = index.handler(json.dumps(event), None)
+                self.assertEqual(result["statusCode"], 200)
+                provision.assert_called_once_with(None)
+
     def test_no_credentials_go_to_issuer_and_cleanup_is_observable(self):
         import fc2
         from alibabacloud_fc20230330.client import Client

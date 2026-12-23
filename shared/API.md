@@ -139,4 +139,4 @@ File 字段：`id`、`object:"agent.session.file"`、`path:"inputs/文件名"`�
 
 ## 可选 UI 与域名路由
 
-设置 `AGENTS_API_UI_ENABLED=true` 后访问 `/ui`。`POST /v1/agents/preview-domain` 接受空 JSON 对象，需要 `AGENTS_API_DOMAIN_ENABLED=true` 以及 Serving 执行角色的授权。它为当前部署签发并绑定临时域名，不创建会话。[配置、返回字段与限制](PLAYGROUND.md)。
+设置 `AGENTS_API_UI_ENABLED=true` 后访问 `/ui`。`POST /v1/agents/preview-domain` 可省略请求体，也可发送空 JSON 对象 `{}`。申请域名需要 `AGENTS_API_DOMAIN_ENABLED=true` 以及 Serving 执行角色的授权。域名将绑定到 `EXAMPLE_NAME` 指定的函数。请先确认它与当前函数的完整名称一致。申请域名不会创建会话。[配置、返回字段与限制](PLAYGROUND.md)。

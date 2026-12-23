@@ -1,0 +1,28 @@
+{
+  "Version": "1",
+  "Statement": [
+    {"Effect": "Allow", "Action": ["sandbox:ListTemplates"],
+     "Resource": "*"},
+    {"Effect": "Allow", "Action": ["fc:GetFunction"],
+     "Resource": [
+       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:functions/REPLACE_FUNCTION_NAME",
+       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*"
+     ]},
+    {"Effect": "Allow", "Action": ["fc:CreateFunction", "fc:DeleteFunction"],
+     "Resource": [
+       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*"
+     ]},
+    {"Effect": "Allow", "Action": ["fc:GetService", "fc:CreateService"],
+     "Resource": [
+       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check"
+     ]},
+    {"Effect": "Allow", "Action": ["fc:CreateTrigger", "fc:DeleteTrigger"],
+     "Resource": [
+       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:services/serverless-devs-check/functions/domain*/triggers/httpTrigger"
+     ]},
+    {"Effect": "Allow", "Action": ["fc:GetCustomDomain", "fc:CreateCustomDomain"],
+     "Resource": [
+       "acs:fc:cn-hangzhou:REPLACE_ACCOUNT_ID:custom-domains/REPLACE_FUNCTION_NAME.fcv3.REPLACE_ACCOUNT_ID.cn-hangzhou.fc.devsapp.net"
+     ]}
+  ]
+}

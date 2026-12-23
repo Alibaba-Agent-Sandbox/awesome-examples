@@ -11,6 +11,8 @@ import re
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 TRIGGER = re.compile(rf"https://({LABEL}\.cn-hangzhou\.fcapp\.run)/?", re.I | re.ASCII)
 PREVIEW = re.compile(rf"{LABEL}\.fcv3\.[0-9]{{8,20}}\.cn-hangzhou\.fc\.devsapp\.net")
+FC_REQUEST_ID = re.compile(r"1-[0-9a-f]{8}-[0-9a-f]{6}-[0-9a-f]{12}", re.I | re.ASCII)
+SERVING_REQUEST_ID = re.compile(r"req_[0-9a-f]{32}")
 ASSETS = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
@@ -18,6 +20,24 @@ ASSETS = {
 }
 UNCERTAIN = "未能确认申请结果。请先到杭州 FC「域名管理」核对绑定，再决定是否重新申请。"
 CONFIG_ERROR = "未找到 Qoder 体验页面。请检查函数地址、镜像和 AGENTS_API_UI_ENABLED=true。"
+DOMAIN_HINTS = {
+    "serving_request_failed": (
+        "函数处理申请时出错。请先在杭州 FC「域名管理」核对绑定。\n"
+        "若未绑定，请检查函数是否已绑定有域名申请权限的执行角色，"
+        "并确认 EXAMPLE_NAME 与实际函数名完全一致（含后缀）。"
+    ),
+    "domain_account_not_configured": "函数未获取账号 ID。请检查 FC 运行环境中的 FC_ACCOUNT_ID。",
+    "invalid_domain_target": "请核对 FC 账号 ID、SANDBOX_REGION 和 EXAMPLE_NAME 与实际部署是否一致。",
+    "domain_binding_conflict": "域名已有其他绑定，请在 FC「域名管理」核对函数和路径。",
+    "domain_binding_pending": "域名已签发，尚未确认绑定。请在杭州 FC「域名管理」核对绑定和函数角色的创建域名权限。",
+    "domain_helper_create_uncertain": "无法确认验证函数是否已创建。请核对 serverless-devs-check 服务和域名绑定。",
+    "domain_helper_cleanup_pending": "验证资源可能尚未清理。请核对 serverless-devs-check 服务和域名绑定。",
+    "domain_challenge_conflict": "验证函数已存在。请核对 serverless-devs-check 服务中是否有其他申请正在进行。",
+    "invalid_domain_challenge": "域名验证信息无效。请检查函数名和地域配置。",
+    "domain_issuer_unavailable": "域名签发服务暂不可用。请先在杭州 FC「域名管理」核对绑定。",
+    "domain_issuer_rejected": "签发服务拒绝了申请。请核对函数名、地域和域名绑定。",
+    "invalid_domain_issuer_response": "签发服务返回异常。请先在杭州 FC「域名管理」核对绑定。",
+}
 
 
 def reply(status, data, mime="application/json"):
@@ -40,6 +60,17 @@ def error(status, message):
     return reply(status, {"error": message})
 
 
+def request_id(response):
+    # The participant controls the response. Only expose recognized identifier formats.
+    fc_id = response.getheader("X-Fc-Request-Id")
+    if isinstance(fc_id, str) and FC_REQUEST_ID.fullmatch(fc_id):
+        return f"FC Request ID  {fc_id}"
+    serving_id = response.getheader("X-Request-ID")
+    if isinstance(serving_id, str) and SERVING_REQUEST_ID.fullmatch(serving_id):
+        return f"Serving Request ID  {serving_id}"
+    return ""
+
+
 def request(host, *, issue):
     # A fresh connection per step. Do not relay browser headers, follow redirects or retry writes.
     conn = http.client.HTTPSConnection(host, timeout=110 if issue else 10)
@@ -55,7 +86,7 @@ def request(host, *, issue):
             data = json.loads(raw) if len(raw) <= 8192 else {}
         except (ValueError, RecursionError):
             data = {}
-        return response.status, data if isinstance(data, dict) else {}
+        return response.status, data if isinstance(data, dict) else {}, request_id(response)
     finally:
         conn.close()
 
@@ -63,31 +94,35 @@ def request(host, *, issue):
 def apply(host):
     for issue in (False, True):
         try:
-            status, data = request(host, issue=issue)
+            status, data, trace = request(host, issue=issue)
         except (OSError, http.client.HTTPException):
             return error(502, UNCERTAIN if issue else "无法连接函数。请检查公网地址和函数运行状态。")
+
+        def failed(result_status, message, code=None):
+            stage = "申请域名" if issue else "检查配置"
+            details = f"{stage} · HTTP {status}" + (f" · {code}" if code else "")
+            return error(result_status, f"{message}\n{details}" + (f"\n{trace}" if trace else ""))
+
         if status == 400 and data.get("Code") == "MissingRequiredHeader":
-            return error(400, "函数提示缺少必需的请求头。请核对 HTTP 触发器的认证方式。活动页仅支持无需认证的公网触发器。")
+            return failed(400, "请核对 HTTP 触发器的认证方式。活动页仅支持无需认证的公网触发器。", "MissingRequiredHeader")
         if status in (401, 403):
-            return error(403, "函数拒绝访问。活动仅支持已开启公网访问、无需认证的 HTTP 触发器。")
+            return failed(403, "函数拒绝访问。活动仅支持已开启公网访问、无需认证的 HTTP 触发器。")
         if not issue:
             if status != 200 or data.get("agent") != "qoder":
-                return error(400, CONFIG_ERROR)
+                return failed(400, CONFIG_ERROR)
             continue
         if status in (404, 405):
-            return error(400, "请确认已允许 POST，并在函数中设置 AGENTS_API_DOMAIN_ENABLED=true。")
+            return failed(400, "请确认已允许 POST，并在函数中设置 AGENTS_API_DOMAIN_ENABLED=true。")
         if status != 200:
             reason = data.get("error")
             code = reason.get("code") if isinstance(reason, dict) else None
-            if code == "domain_binding_conflict":
-                return error(409, "域名已有其他绑定，请在 FC「域名管理」核对函数和路径。")
-            if code in ("domain_helper_create_uncertain", "domain_helper_cleanup_pending"):
-                return error(502, "未确认验证资源状态。请检查 serverless-devs-check 服务及域名绑定。")
-            return error(502, UNCERTAIN + "请同时检查函数角色权限和 EXAMPLE_NAME。")
+            if isinstance(code, str) and code in DOMAIN_HINTS:
+                return failed(409 if code == "domain_binding_conflict" else 502, DOMAIN_HINTS[code], code)
+            return failed(502, UNCERTAIN)
         domain, url = data.get("domain_name"), data.get("url")
         if not isinstance(domain, str) or not PREVIEW.fullmatch(domain) or url not in (
                 f"http://{domain}/ui", f"https://{domain}/ui"):
-            return error(502, UNCERTAIN)
+            return failed(502, UNCERTAIN)
         return reply(200, {"url": url, "domain_name": domain})
 
 

@@ -107,11 +107,11 @@
       </section>
 
       <section class="help" aria-labelledby="guide">
-        <h2 id="guide">在哪里复制地址？</h2>
+        <h2 id="guide">申请前核对函数配置</h2>
         <ol>
-          <li>打开杭州 FC 控制台，选择已部署的 Web 函数。</li>
-          <li>在「触发器」中找到 <code>defaultTrigger</code>，确认已开启公网访问并选择「无需认证」。</li>
-          <li>复制「公网访问地址」，粘贴到上方输入框。</li>
+          <li>在杭州 FC 打开已部署的 Web 函数，确认已绑定有域名申请权限的函数角色。</li>
+          <li>核对环境变量 <code>EXAMPLE_NAME</code> 和函数名称完全一致，包括 <code>-1</code> 等后缀。</li>
+          <li>在「触发器」中确认已开启公网访问并选择「无需认证」，复制 HTTPS 公网地址。</li>
         </ol>
       </section>
     </div>

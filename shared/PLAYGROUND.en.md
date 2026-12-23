@@ -45,6 +45,8 @@ In an FC custom container, the account ID is read from the platform-provided `FC
 
 Set `AGENTS_API_DOMAIN_ENABLED=true` and assign an FC execution role with the permissions below. Choose the role in the console or set `props.role` to the role ARN in Serverless Devs. The route accepts no caller-supplied cloud credentials, account, region or function. Its target is the deployment's `EXAMPLE_NAME` in `SANDBOX_REGION`.
 
+After deployment, open the function details in FC. Verify that the execution role with the required permissions is assigned to this function and that `EXAMPLE_NAME` exactly matches the function name. Include any suffix added by FC, such as `-1` in `qoder-workshop-1`. Do not infer the name from the trigger URL or use another function's name. The domain could point to the wrong function.
+
 Open the function's **Triggers** tab in FC. Copy the HTTP trigger's **public HTTPS URL** and choose one of the following methods.
 
 ### Event page
@@ -53,21 +55,23 @@ The [event page](https://event.serverless-sandbox.com/) is for this event only. 
 
 ### Local cURL
 
-Replace `TRIGGER_URL` with the full public HTTPS URL without a trailing slash. These commands call your function directly and assume a trigger with authentication disabled.
+Replace `TRIGGER_URL` with the full public HTTPS URL without a trailing slash. These commands call your function directly and assume a trigger with authentication disabled. Paste the entire command and press Enter once at the end.
 
 **Windows (PowerShell or Command Prompt)**
 
 ```powershell
-curl.exe -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+curl.exe -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
 **Linux / macOS**
 
 ```bash
-curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+curl -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
-Open the full **`url`** from the JSON response in your browser. If the request times out, check the domain binding in FC before retrying.
+You can omit the request body or send an empty JSON object `{}`. To see response headers, replace `-sS` with `-i -sS` before submitting. Record the `x-fc-request-id` header and any error code.
+
+Open the full **`url`** from the JSON response in your browser. If the request times out or the result is uncertain, check the domain binding in FC before retrying.
 
 ### Validity and binding
 
@@ -81,20 +85,20 @@ Failed helper cleanup returns `domain_helper_cleanup_pending` with the remaining
 
 ## Domain permissions
 
-These permissions apply to optional domain issuance. Original Sandbox Team Key, template, deployment and model permissions remain separate. A RAM administrator attaches the policy to the actual execution role, trusts `fc.aliyuncs.com`, and assigns that role to Serving. Never pass its credentials to the browser or Sandbox.
+Create an execution role in RAM that trusts `fc.aliyuncs.com` and grant the permissions below. In the FC console, select it under **Configuration → Advanced Settings → Permissions → Function Role**, deploy, and verify the saved role. The deployer needs `ram:PassRole` on that role's ARN. See the [role setup and removal instructions in Chinese](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色).
 
-| Function | RAM Action | Resource scope |
+| Purpose | RAM action | Scope of the minimal Hangzhou policy |
 | --- | --- | --- |
-| Inspect Serving; create/delete the verification function | `fc:GetFunction`, `fc:CreateFunction`, `fc:DeleteFunction` | Policy uses `*`; code targets Serving and the challenge function |
-| Inspect/create the verification service | `fc:GetService`, `fc:CreateService` | `*`; legacy FC `serverless-devs-check` service |
-| Create/delete the helper HTTP trigger | `fc:CreateTrigger`, `fc:DeleteTrigger` | `*`; this request's verification function |
-| Inspect/bind the domain | `fc:GetCustomDomain`, `fc:CreateCustomDomain` | `*`; current deployment's domain |
+| Check the target function | `fc:GetFunction` | The exact Serving function |
+| Inspect and create the verification service | `fc:GetService`, `fc:CreateService` | `serverless-devs-check` |
+| Manage verification functions | `fc:GetFunction`, `fc:CreateFunction`, `fc:DeleteFunction` | `functions/domain*` in that service |
+| Create and remove verification triggers | `fc:CreateTrigger`, `fc:DeleteTrigger` | `triggers/httpTrigger` on those verification functions |
+| Inspect and bind the domain | `fc:GetCustomDomain`, `fc:CreateCustomDomain` | The exact preview domain for this function |
+| Resolve a template name during session creation | `sandbox:ListTemplates` | `*`. Only needed for lookup by name, independent of domain issuance |
 
-```json
-{"Version":"1","Statement":[{"Effect":"Allow","Action":["fc:GetFunction","fc:CreateFunction","fc:DeleteFunction","fc:GetService","fc:CreateService","fc:CreateTrigger","fc:DeleteTrigger","fc:GetCustomDomain","fc:CreateCustomDomain"],"Resource":"*"}]}
-```
+In the [minimal policy](qoder-role-minimal.json), replace every `REPLACE_ACCOUNT_ID` and `REPLACE_FUNCTION_NAME`. **Whenever the function name changes, update `EXAMPLE_NAME` and both the function and domain in the policy.** Lowercase the name and replace underscores with hyphens only in the domain. The policy uses the Alibaba Cloud account ID. For `SANDBOX_TEAM_ID`, copy the ID from Manage Teams in Sandbox. The template and API key must belong to that Team.
 
-The policy limits actions but retains the listed account-wide resource scope. A fixed target in code is not a single-function RAM grant. Domain issuance fails if the execution role lacks these permissions.
+The [temporary workshop policy](qoder-role-workshop.json) can read other Hangzhou functions' configurations and create bindings for other matching preview domains. Use it only in an isolated event account. Revoke the grant afterwards. Domain expiry leaves grants in place.
 
 ## Local Serving and storage
 

@@ -68,7 +68,7 @@ curl -fsS http://127.0.0.1:8080/health
 
 ## 第三步：获取这个 Team 的 ID 和 API Key
 
-在 Sandbox 控制台左侧的 Team 下拉框中点击 **「管理 Team」**，复制刚才所选 Team **名称下方的完整 ID**，保存为 `SANDBOX_TEAM_ID`。
+在 Sandbox 控制台左侧的 Team 下拉框中点击 **「管理 Team」**，复制刚才所选 Team **名称下方的完整 ID**，保存为 `SANDBOX_TEAM_ID`。**不要填阿里云账号 ID、Team 名称或模板 ID。**
 
 回到左侧，选中同一个 Team，打开 **「API Keys」**。找到已启用、未过期的 Key，点击「Access Key」旁的 **复制按钮**，保存为 `SANDBOX_API_KEY`。复制按钮取得的是完整值；不要手工复制页面显示的 `e2b_…****…` 掩码。
 
@@ -82,7 +82,7 @@ curl -fsS http://127.0.0.1:8080/health
 
 | 配置项 | 填写值 |
 | --- | --- |
-| 函数名称 | `agents-api-demo` |
+| 函数名称 | `agents-api-demo`。**如果修改了函数名，第五步必须同步修改 `EXAMPLE_NAME`**，包括控制台自动添加的后缀 |
 | 实例类型 | 弹性实例 |
 | vCPU / 内存 / 磁盘 | `1 vCPU` / `1 GB` / `512 MB` |
 
@@ -108,7 +108,9 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 ### 配置函数角色和网络
 
-展开「高级配置」。在「权限 → 函数角色」中，选择用于查询 Sandbox 模板和申请临时域名的执行角色。已有合适角色可以复用；没有时，请管理员按[函数角色准备步骤](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色)创建并授权，将完整角色 ARN 粘贴到输入框后按 Enter。该说明包含可复制的权限策略，以及实际部署者所需的授权。
+1. 请 RAM 管理员按[函数角色准备步骤](TRY-IMAGES.md#4-为模板查询和临时域名准备函数角色)创建信任「函数计算/FC」的角色，优先使用最小权限策略。只有隔离的活动账号才考虑临时策略。请管理员完成授权，并把角色 ARN 交给你。
+2. 新建函数时，展开 **「高级配置」→「权限」→「函数角色」**，选择该角色，或粘贴完整 ARN 并按 Enter。
+3. 若函数已创建，进入目标函数 **「配置」→「高级配置」右侧的「编辑」→「权限」→「函数角色」**，选好角色后点击 **「部署」**，重新打开配置确认已绑定。
 
 其余选项按下表配置：
 
@@ -152,12 +154,14 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 | 要替换的值 | 填入什么 |
 | --- | --- |
 | `REPLACE_YOUR_QODER_PAT` | 第一步取得的完整 Qoder PAT |
-| `REPLACE_TEAM_ID` | 第三步取得的完整 Team ID |
+| `REPLACE_TEAM_ID` | 第三步「管理 Team」中名称下方的完整 ID，不能填阿里云账号 ID |
 | `REPLACE_TEAM_API_KEY` | 第三步取得的完整 Sandbox API Key |
 
-如果改过模板名称或函数名称，同时修改 `SANDBOX_TEMPLATE_NAME` 和 `EXAMPLE_NAME`。确认自己的 Qoder 账号支持这里的基础（Standard）模型；需要换模型时，按[模型查询方法](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
+将 `SANDBOX_TEMPLATE_NAME` 填为第二步的模板名称。将 `EXAMPLE_NAME` 填为第四步的完整函数名称，包括自动添加的后缀。例如函数名为 `qoder-workshop-1` 时，这里也填 `qoder-workshop-1`。请勿填触发器地址前缀或其他函数名。使用最小权限策略时，请管理员同步修改策略中的函数名和域名。
 
-FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 `QODER_PAT`，不要同时配置 `QODER_SERVICE_ACCOUNT_KEY`。核对后点击页面底部 **「创建」**。
+确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按[模型查询方法](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
+
+FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 `QODER_PAT`，不要同时配置 `QODER_SERVICE_ACCOUNT_KEY`。点击 **「创建」**。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 `EXAMPLE_NAME` 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。
 
 ## 第六步：开启 HTTP 访问
 
@@ -187,18 +191,18 @@ FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账�
 
 ### 用终端直接申请
 
-把命令中的 `TRIGGER_URL` 替换为第六步复制的完整地址，保留 `https://`，去掉末尾的 `/`。只执行对应系统的一行。
+把命令中的 `TRIGGER_URL` 替换为第六步复制的完整地址，保留 `https://`，去掉末尾的 `/`。选对应系统，整行粘贴，只在末尾按一次回车。
 
 **Windows（PowerShell 或 CMD）**
 
 ```powershell
-curl.exe -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+curl.exe -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
 **Linux / macOS**
 
 ```bash
-curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agents/preview-domain"
+curl -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 ```
 
 复制返回 JSON 中的完整 **`url`** 到浏览器打开，保留返回的 `http://` 和 `/ui`。
@@ -218,6 +222,8 @@ curl -sS -m 120 -H "Content-Type: application/json" -d "{}" "TRIGGER_URL/v1/agen
 写入 outputs/chart.svg，生成包含合计文字的柱状图。
 实际执行代码并保存三个文件，最终用 Markdown 表格展示结果。
 ```
+
+若发送时提示 `502 · sandbox_control_failed`，按第三步核对 Team ID、Key 和模板，再检查第四步的角色权限。[查看排查步骤](TRY-IMAGES.md#9-常见问题与检查位置)
 
 等待完成，下载右侧的三个产物：JSON 应为 `total=38`、`days=3`，报告与图表的合计应为 `38`。
 

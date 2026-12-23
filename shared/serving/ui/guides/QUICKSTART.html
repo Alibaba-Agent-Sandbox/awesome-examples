@@ -57,7 +57,7 @@
 <p><img src="images/experience/sandbox-advanced.png" alt="Sandbox 高级配置：日志、网络和存储选项"></p>
 <p>点击 <strong>「创建」</strong>，等待模板状态变为 <strong>「就绪」</strong>。记住模板名称和所选 Team。到这里模板已准备好，网页发送第一条消息时会自动创建沙箱实例。</p>
 <h2 id="第三步获取这个-team-的-id-和-api-key">第三步：获取这个 Team 的 ID 和 API Key</h2>
-<p>在 Sandbox 控制台左侧的 Team 下拉框中点击 <strong>「管理 Team」</strong>，复制刚才所选 Team <strong>名称下方的完整 ID</strong>，保存为 <code>SANDBOX_TEAM_ID</code>。</p>
+<p>在 Sandbox 控制台左侧的 Team 下拉框中点击 <strong>「管理 Team」</strong>，复制刚才所选 Team <strong>名称下方的完整 ID</strong>，保存为 <code>SANDBOX_TEAM_ID</code>。<strong>不要填阿里云账号 ID、Team 名称或模板 ID。</strong></p>
 <p>回到左侧，选中同一个 Team，打开 <strong>「API Keys」</strong>。找到已启用、未过期的 Key，点击「Access Key」旁的 <strong>复制按钮</strong>，保存为 <code>SANDBOX_API_KEY</code>。复制按钮取得的是完整值；不要手工复制页面显示的 <code>e2b_…****…</code> 掩码。</p>
 <p>如果没有可用 Key，请有权限的管理员按<a href="TRY-IMAGES.html#23-%E8%8E%B7%E5%8F%96-team-id-%E5%92%8C-sandbox-api-key">创建 API Key 的说明</a>创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。</p>
 <h2 id="第四步创建-fc-web-函数">第四步：创建 FC Web 函数</h2>
@@ -72,7 +72,7 @@
 </thead>
 <tbody><tr>
 <td>函数名称</td>
-<td><code>agents-api-demo</code></td>
+<td><code>agents-api-demo</code>。<strong>如果修改了函数名，第五步必须同步修改 <code>EXAMPLE_NAME</code></strong>，包括控制台自动添加的后缀</td>
 </tr>
 <tr>
 <td>实例类型</td>
@@ -94,7 +94,11 @@
 <p>启动命令选择 <strong>「默认模式」</strong>，监听端口填 <strong><code>8080</code></strong>，执行超时时间填 <strong><code>120</code> 秒</strong>。</p>
 <p><img src="images/experience/fc-image.png" alt="FC 容器镜像配置：粘贴 Serving 镜像并选择默认启动模式"></p>
 <h3 id="配置函数角色和网络">配置函数角色和网络</h3>
-<p>展开「高级配置」。在「权限 → 函数角色」中，选择用于查询 Sandbox 模板和申请临时域名的执行角色。已有合适角色可以复用；没有时，请管理员按<a href="TRY-IMAGES.html#4-%E4%B8%BA%E6%A8%A1%E6%9D%BF%E6%9F%A5%E8%AF%A2%E5%92%8C%E4%B8%B4%E6%97%B6%E5%9F%9F%E5%90%8D%E5%87%86%E5%A4%87%E5%87%BD%E6%95%B0%E8%A7%92%E8%89%B2">函数角色准备步骤</a>创建并授权，将完整角色 ARN 粘贴到输入框后按 Enter。该说明包含可复制的权限策略，以及实际部署者所需的授权。</p>
+<ol>
+<li>请 RAM 管理员按<a href="TRY-IMAGES.html#4-%E4%B8%BA%E6%A8%A1%E6%9D%BF%E6%9F%A5%E8%AF%A2%E5%92%8C%E4%B8%B4%E6%97%B6%E5%9F%9F%E5%90%8D%E5%87%86%E5%A4%87%E5%87%BD%E6%95%B0%E8%A7%92%E8%89%B2">函数角色准备步骤</a>创建信任「函数计算/FC」的角色，优先使用最小权限策略。只有隔离的活动账号才考虑临时策略。请管理员完成授权，并把角色 ARN 交给你。</li>
+<li>新建函数时，展开 <strong>「高级配置」→「权限」→「函数角色」</strong>，选择该角色，或粘贴完整 ARN 并按 Enter。</li>
+<li>若函数已创建，进入目标函数 <strong>「配置」→「高级配置」右侧的「编辑」→「权限」→「函数角色」</strong>，选好角色后点击 <strong>「部署」</strong>，重新打开配置确认已绑定。</li>
+</ol>
 <p>其余选项按下表配置：</p>
 <div class="guide-table"><table>
 <thead>
@@ -167,15 +171,16 @@
 </tr>
 <tr>
 <td><code>REPLACE_TEAM_ID</code></td>
-<td>第三步取得的完整 Team ID</td>
+<td>第三步「管理 Team」中名称下方的完整 ID，不能填阿里云账号 ID</td>
 </tr>
 <tr>
 <td><code>REPLACE_TEAM_API_KEY</code></td>
 <td>第三步取得的完整 Sandbox API Key</td>
 </tr>
 </tbody></table></div>
-<p>如果改过模板名称或函数名称，同时修改 <code>SANDBOX_TEMPLATE_NAME</code> 和 <code>EXAMPLE_NAME</code>。确认自己的 Qoder 账号支持这里的基础（Standard）模型；需要换模型时，按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">模型查询方法</a>取得可用模型的 <code>value</code>，填入 <code>MODEL_NAME</code>。</p>
-<p>FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 <code>QODER_PAT</code>，不要同时配置 <code>QODER_SERVICE_ACCOUNT_KEY</code>。核对后点击页面底部 <strong>「创建」</strong>。</p>
+<p>将 <code>SANDBOX_TEMPLATE_NAME</code> 填为第二步的模板名称。将 <code>EXAMPLE_NAME</code> 填为第四步的完整函数名称，包括自动添加的后缀。例如函数名为 <code>qoder-workshop-1</code> 时，这里也填 <code>qoder-workshop-1</code>。请勿填触发器地址前缀或其他函数名。使用最小权限策略时，请管理员同步修改策略中的函数名和域名。</p>
+<p>确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">模型查询方法</a>取得可用模型的 <code>value</code>，填入 <code>MODEL_NAME</code>。</p>
+<p>FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 <code>QODER_PAT</code>，不要同时配置 <code>QODER_SERVICE_ACCOUNT_KEY</code>。点击 <strong>「创建」</strong>。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 <code>EXAMPLE_NAME</code> 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。</p>
 <h2 id="第六步开启-http-访问">第六步：开启 HTTP 访问</h2>
 <p>进入函数详情的 <strong>「触发器」</strong> 页签，找到自动创建的 <strong><code>defaultTrigger</code></strong>，点击右侧 <strong>「编辑」</strong>，按下表修改并保存：</p>
 <div class="guide-table"><table>
@@ -217,12 +222,12 @@
 <li>点击 <strong>「打开体验页」</strong> 进入第八步，或点 <strong>「复制网址」</strong> 保存链接。</li>
 </ol>
 <h3 id="用终端直接申请">用终端直接申请</h3>
-<p>把命令中的 <code>TRIGGER_URL</code> 替换为第六步复制的完整地址，保留 <code>https://</code>，去掉末尾的 <code>/</code>。只执行对应系统的一行。</p>
+<p>把命令中的 <code>TRIGGER_URL</code> 替换为第六步复制的完整地址，保留 <code>https://</code>，去掉末尾的 <code>/</code>。选对应系统，整行粘贴，只在末尾按一次回车。</p>
 <p><strong>Windows（PowerShell 或 CMD）</strong></p>
-<pre><code class="language-powershell">curl.exe -sS -m 120 -H &quot;Content-Type: application/json&quot; -d &quot;{}&quot; &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
+<pre><code class="language-powershell">curl.exe -sS -m 120 -X POST &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
 <p><strong>Linux / macOS</strong></p>
-<pre><code class="language-bash">curl -sS -m 120 -H &quot;Content-Type: application/json&quot; -d &quot;{}&quot; &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
+<pre><code class="language-bash">curl -sS -m 120 -X POST &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
 <p>复制返回 JSON 中的完整 <strong><code>url</code></strong> 到浏览器打开，保留返回的 <code>http://</code> 和 <code>/ui</code>。</p>
 <p>申请超时时，先到 FC「域名管理」核对绑定。域名到期后可重新申请，云资源需手动释放。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
@@ -235,6 +240,7 @@
 写入 outputs/chart.svg，生成包含合计文字的柱状图。
 实际执行代码并保存三个文件，最终用 Markdown 表格展示结果。
 </code></pre>
+<p>若发送时提示 <code>502 · sandbox_control_failed</code>，按第三步核对 Team ID、Key 和模板，再检查第四步的角色权限。<a href="TRY-IMAGES.html#9-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98%E4%B8%8E%E6%A3%80%E6%9F%A5%E4%BD%8D%E7%BD%AE">查看排查步骤</a></p>
 <p>等待完成，下载右侧的三个产物：JSON 应为 <code>total=38</code>、<code>days=3</code>，报告与图表的合计应为 <code>38</code>。</p>
 <p>保持当前会话和「保存产物」，粘贴以下内容，再点击 <strong>「发送」</strong>：</p>
 <pre><code class="language-text">继续使用当前工作区。在 inputs/sales.csv 中新增第 4 天，units 为 5，

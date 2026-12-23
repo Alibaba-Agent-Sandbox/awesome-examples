@@ -3,8 +3,10 @@
     "shared/qoder-env.json": "b5583c0b57568aae833224d059df276be72d12830c340ea909269d32b245c109",
     "scripts/guide.css": "510197935b03b604606e9903a4b64cbf4b873699db1bed80015c382ad362774c",
     "scripts/copy-env.js": "07f4b998dbae8ea3ddff8bb94ed23f4f76acb5bd4c43ded484bb5319557145d3",
-    "scripts/build_ui_guides.cjs": "b48f59928200692400630d4439a775001a4212bc3a82ed18fbab0a91988ad950",
-    "shared/TRY-IMAGES.md": "75a6bfa6478dab344f46ae87cb798414b609dcdc1b671a392da39a593f715ed6",
+    "shared/qoder-role-minimal.json": "a71c1af752eb1e926f82fd06e0b64a7db076893388b0a79a56adcb0aa0e9715a",
+    "shared/qoder-role-workshop.json": "54b1a09ce464575332d1b1d4de97f592a660c27d9f8b563c96b4104d1c0e0390",
+    "scripts/build_ui_guides.cjs": "d0dff8f3c78c99dcdcc44455cc4f3e68a45a387077f3b25f788db1f09b700a6c",
+    "shared/TRY-IMAGES.md": "7fbcbad8b333470727af9a39b759eaabadd89c904851be0cc404ee69ea0bd76f",
     "shared/images/experience/architecture.png": "f79c0c03bbecbbc1465e107403530401ba1e5cf1fdad2a71a2f0673616074199",
     "shared/images/experience/qoder-pat.webp": "e3666deee6ed5c6876a0525aa08f48bb9eff97e6848cdc60f7bf1f8d5ce413ef",
     "shared/images/experience/sandbox-basic.png": "8fadca9824678adb60c44c2e37ab31c927c1b7c995e8bee31f8657a6824bc1ad",
@@ -19,14 +21,16 @@
     "shared/images/experience/event-domain.png": "3c2d674406268916d54924021fff5214ee7c718eef3ff2de2a974e91661584c3",
     "shared/images/experience/qoder-two-turns.png": "19de152c26b23177b9e3853e6afdb8ff8c1056290ddfef7b9c56d730ee24f97c",
     "shared/BEST-PRACTICES.md": "5be95cb26ae861d7fd867b1a10f8feed71131366f95fcf46d3f2b0fe84135734",
-    "shared/QUICKSTART.md": "c8517571677e3b1334c6c882d93e87b43268bc07a2483d576187f002d33b037c"
+    "shared/QUICKSTART.md": "9be6b9d9faa6876b560f63b43f8d1fe9624b5393863910f12c3f605a7d961868"
   },
   "files": {
     "guide.css": "510197935b03b604606e9903a4b64cbf4b873699db1bed80015c382ad362774c",
     "copy-env.js": "07f4b998dbae8ea3ddff8bb94ed23f4f76acb5bd4c43ded484bb5319557145d3",
     "qoder-env.json": "b5583c0b57568aae833224d059df276be72d12830c340ea909269d32b245c109",
-    "TRY-IMAGES.md": "75a6bfa6478dab344f46ae87cb798414b609dcdc1b671a392da39a593f715ed6",
-    "TRY-IMAGES.html": "8ecae5f66ca5da83f25b4c87c2af697b83ca3fbe820ea2290537be77dcfc1bba",
+    "qoder-role-minimal.json": "a71c1af752eb1e926f82fd06e0b64a7db076893388b0a79a56adcb0aa0e9715a",
+    "qoder-role-workshop.json": "54b1a09ce464575332d1b1d4de97f592a660c27d9f8b563c96b4104d1c0e0390",
+    "TRY-IMAGES.md": "7fbcbad8b333470727af9a39b759eaabadd89c904851be0cc404ee69ea0bd76f",
+    "TRY-IMAGES.html": "af478b88dece65486e02832b1d12b0e039fe94cada59f6be8a069915a46aaf59",
     "images/experience/architecture.png": "f79c0c03bbecbbc1465e107403530401ba1e5cf1fdad2a71a2f0673616074199",
     "images/experience/qoder-pat.webp": "e3666deee6ed5c6876a0525aa08f48bb9eff97e6848cdc60f7bf1f8d5ce413ef",
     "images/experience/sandbox-basic.png": "8fadca9824678adb60c44c2e37ab31c927c1b7c995e8bee31f8657a6824bc1ad",
@@ -42,11 +46,11 @@
     "images/experience/qoder-two-turns.png": "19de152c26b23177b9e3853e6afdb8ff8c1056290ddfef7b9c56d730ee24f97c",
     "BEST-PRACTICES.md": "5be95cb26ae861d7fd867b1a10f8feed71131366f95fcf46d3f2b0fe84135734",
     "BEST-PRACTICES.html": "6338c4b34cda9f74c023430ab58aa85a68150619fcadb446cc46ea99d944481f",
-    "QUICKSTART.md": "c8517571677e3b1334c6c882d93e87b43268bc07a2483d576187f002d33b037c",
-    "QUICKSTART.html": "fe8a12b4842030039bfd867da3829c205f0343792bce5128df5e0a3ec1a065da",
-    "agents-api-guides.zip": "49f57a7aa12862f5239be9abae0fbef4a77b035baf188f49432ffab5ba0e6b08",
-    "TRY-IMAGES.pdf": "14a3f10f443019de7c5121b0a4449fa5efc7a2cd996672808d9062d46c033f7e",
+    "QUICKSTART.md": "9be6b9d9faa6876b560f63b43f8d1fe9624b5393863910f12c3f605a7d961868",
+    "QUICKSTART.html": "77d57c490a3936ddedb2f11710b97bd4d32c3e87bf884343ac82fa1e3a347fba",
+    "agents-api-guides.zip": "ced2f02075cff8ef240c330ed93c4d965843f0b29315ddbcccf6ba904c34ccd1",
+    "TRY-IMAGES.pdf": "53950c392e3bf7ca7ed4a9393b79f3ce01a4ca70172c1da3ddc04e1b500e418d",
     "BEST-PRACTICES.pdf": "6a33c186a4c822bf45496346dadd997329ff14ed68f9fbbc7854845400a7833a",
-    "QUICKSTART.pdf": "f2f93a7b1417d56a2edd1d1cb1840df249e7e1438cddf971af65042a646bd58d"
+    "QUICKSTART.pdf": "bf76689cb6fd9970859641c02f179fc482cd328380dbd64e79ad970dea9d961c"
   }
 }

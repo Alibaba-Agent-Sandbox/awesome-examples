@@ -139,4 +139,4 @@ A turn has 180 seconds; instances expire after 600 seconds without calls. Reads 
 
 ## Optional UI and domain route
 
-Enable `AGENTS_API_UI_ENABLED=true` to open `/ui`. `POST /v1/agents/preview-domain` accepts an empty JSON object and requires `AGENTS_API_DOMAIN_ENABLED=true` and the Serving execution role permissions. It issues and binds a temporary domain for this deployment. It does not create a session. See [setup, response fields and limits](PLAYGROUND.en.md).
+Enable `AGENTS_API_UI_ENABLED=true` to open `/ui`. `POST /v1/agents/preview-domain` accepts either no body or an empty JSON object `{}`. The route requires `AGENTS_API_DOMAIN_ENABLED=true` and the Serving execution role permissions. It binds the domain to the function named by `EXAMPLE_NAME`. Verify that this value matches the full name of the deployed function first. It does not create a session. See [setup, response fields and limits](PLAYGROUND.en.md).
