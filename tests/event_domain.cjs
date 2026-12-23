@@ -6,7 +6,7 @@ const { chromium } = require("playwright");
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
     const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
-    const base = "http://event.example.invalid";
+    const base = "https://event.example.invalid";
     const endpoint = "https://demo.cn-hangzhou.fcapp.run";
     const domain = "demo.fcv3.1234567890123456.cn-hangzhou.fc.devsapp.net";
     const url = "http://" + domain + "/ui";
@@ -46,6 +46,11 @@ const { chromium } = require("playwright");
     assert.equal(await page.getAttribute("#open", "href"), url);
     assert(await page.isVisible("#http-notice"));
     assert(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth));
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    await page.click("#copy");
+    await page.getByText("网址已复制", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
+
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
       value: { writeText: async () => { throw new Error("denied"); } }
     }));
@@ -55,7 +60,7 @@ const { chromium } = require("playwright");
     assert(await page.isHidden("#result"));
     assert.equal(await page.getAttribute("#open", "href"), null);
     assert(await submit.isEnabled());
-    console.log("Event form PASS: local fixture, invalid URL, error recovery, single submission, narrow layout and manual copy.");
+    console.log("Event form PASS: local fixture, invalid URL, error recovery, single submission, narrow layout, HTTPS clipboard and manual copy.");
   } finally {
     await browser.close();
   }

@@ -752,9 +752,9 @@ SANDBOX_TEMPLATE_NAME = qoder-agents-demo（或你实际填写的模板名称）
 <h2 id="6-取得临时体验域名">6. 取得临时体验域名</h2>
 <p><strong>网页和终端任选一种。</strong> 本次活动的临时体验域名自签发起有效 <strong>24 小时</strong>。两种方式都由你部署的 Serving 使用第 4 节的执行角色申请并绑定域名。</p>
 <h3 id="61-用活动网页申请">6.1 用活动网页申请</h3>
-<p>活动页仅限本次活动使用，支持杭州地域、无需认证的 Qoder FC 公网触发器。活动页使用 HTTP。你提交的地址会经新加坡的活动服务转发申请，传输时未加密。若要通过 HTTPS 直接请求自己的函数，请按第 6.2 节操作。</p>
+<p>活动页仅限本次活动使用，支持杭州地域、无需认证的 Qoder FC 公网触发器。新加坡的活动服务通过 HTTPS 接收触发器地址，再向你的函数申请临时域名。如果想在本机直接请求自己的函数，请按第 6.2 节操作。</p>
 <ol>
-<li>打开<a href="http://event.serverless-sandbox.com/">活动域名申请页</a>，粘贴刚复制的 HTTPS 公网访问地址。只填触发器地址，不附加 <code>/ui</code>、接口路径、签名参数或密钥。</li>
+<li>打开<a href="https://event.serverless-sandbox.com/">活动域名申请页</a>，粘贴刚复制的 HTTPS 公网访问地址。只填触发器地址，不附加 <code>/ui</code>、接口路径、签名参数或密钥。</li>
 <li>点击 <strong>「生成体验域名」</strong>，等待申请完成。无需修改触发器的 CORS 配置。</li>
 <li>点击 <strong>「打开体验页」</strong> 继续第 7 节，或点击 <strong>「复制网址」</strong> 保存链接。网页申请成功后无需再运行命令。</li>
 </ol>
