@@ -68,9 +68,21 @@ curl -fsS http://127.0.0.1:8080/health
 
 ## 第三步：获取这个 Team 的 ID 和 API Key
 
-在 Sandbox 控制台左侧的 Team 下拉框中点击 **「管理 Team」**，复制刚才所选 Team **名称下方的完整 ID**，保存为 `SANDBOX_TEAM_ID`。**不要填阿里云账号 ID、Team 名称或模板 ID。**
+在 [杭州 Sandbox 控制台](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates)，点击左侧「极速版」下方的 Team 下拉框，再点击 **「管理 Team」**。下图中的名称、ID 和凭据已遮挡，请在自己的控制台复制。
 
-回到左侧，选中同一个 Team，打开 **「API Keys」**。找到已启用、未过期的 Key，点击「Access Key」旁的 **复制按钮**，保存为 `SANDBOX_API_KEY`。复制按钮取得的是完整值；不要手工复制页面显示的 `e2b_…****…` 掩码。
+![展开极速版 Team 下拉框，点击管理 Team](images/experience/team-menu.png)
+
+**复制 Team ID → 填入 FC 的 `SANDBOX_TEAM_ID`**
+
+在「Team 管理」列表中找到创建模板时选中的 Team。看第一列「Team 名称」，鼠标移到**第二行 ID** 上，点击它右侧的复制图标。不要点上方名称旁的复制图标，也不要填阿里云账号 ID、模板 ID 或角色 ARN。
+
+![复制目标 Team 名称下方的 ID](images/experience/team-id.png)
+
+**复制 Sandbox API Key → 填入 FC 的 `SANDBOX_API_KEY`**
+
+回到左侧下拉框，选中同一个 Team → **「API Keys」**。找到已启用且未过期的 Key，鼠标移到第一列「Access Key」，点击旁边的复制图标取得完整值。若图标未显示，可用 Tab 键移到复制按钮。不要手工选中带星号的掩码。
+
+![复制同一个 Team 下 Access Key 旁的完整值](images/experience/team-key.png)
 
 如果没有可用 Key，请有权限的管理员按[创建 API Key 的说明](TRY-IMAGES.md#23-获取-team-id-和-sandbox-api-key)创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。
 
@@ -112,7 +124,11 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 2. 新建函数时，展开 **「高级配置」→「权限」→「函数角色」**，选择该角色，或粘贴完整 ARN 并按 Enter。
 3. 若函数已创建，进入目标函数 **「配置」→「高级配置」右侧的「编辑」→「权限」→「函数角色」**，选好角色后点击 **「部署」**，重新打开配置确认已绑定。
 
-其余选项按下表配置：
+![FC 高级配置内展开权限，选中函数角色，核对下方权限策略](images/experience/fc-role.png)
+
+**「函数角色」填整串 ARN**，从 `acs:ram::` 一直复制到角色名末尾。请勿填账号数字或粘贴策略 JSON。
+
+其余选项按下表配置。
 
 | 配置项 | 选择值 |
 | --- | --- |
@@ -128,9 +144,19 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 ## 第五步：填写环境变量并创建函数
 
-1. 打开 **「更多配置」→「环境变量」→「使用 JSON 格式编辑」**。
+**已有函数**　打开 [杭州 FC 函数列表](https://fcnext.console.aliyun.com/cn-hangzhou/functions) → 目标函数 →「配置」。在 **「基础配置 → 函数名称」** 复制完整函数名，粘贴到下方 `EXAMPLE_NAME`。请勿使用触发器网址或 `defaultTrigger`。
+
+![在配置页的基础配置中复制真实函数名称，填入 EXAMPLE_NAME](images/experience/fc-name.png)
+
+点击 **「高级配置」右侧的「编辑」→ 展开「环境变量」→「使用 JSON 格式编辑」**。只改对应字段，保留其他设置。核对后点击「部署」。
+
+![已创建函数的环境变量入口和 JSON 编辑模式](images/experience/fc-env-path.png)
+
+**新建函数**
+
+1. 打开 **「高级配置」→「更多配置」→「环境变量」→「使用 JSON 格式编辑」**。
 2. [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)，用文本编辑器打开并全选复制。阅读网页指南时也可点击下方「复制环境变量 JSON」。
-3. 整段粘贴到 FC 编辑器，点击右上角 **「格式化」**，核对 10 个字段。
+3. 粘贴整段 JSON，点击右上角 **「格式化」**，核对 10 个字段。
 
 ```json
 {
@@ -147,25 +173,27 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 }
 ```
 
-![FC 环境变量编辑器的格式化结果](images/experience/fc-env.png)
+**对照下图，只改右侧英文双引号里的值，保留左侧字段名。** 第 5、7、9 行必须替换，第 3、6 行核对实际名称。行号按图中顺序标注，实际编辑时以字段名为准。
 
-在 FC 编辑器内替换下面三处，保留英文双引号。
+![FC 环境变量编辑器，按左侧字段名找到要替换的值](images/experience/fc-env.png)
 
-| 要替换的值 | 填入什么 |
-| --- | --- |
-| `REPLACE_YOUR_QODER_PAT` | 第一步取得的完整 Qoder PAT |
-| `REPLACE_TEAM_ID` | 第三步「管理 Team」中名称下方的完整 ID，不能填阿里云账号 ID |
-| `REPLACE_TEAM_API_KEY` | 第三步取得的完整 Sandbox API Key |
+| FC 环境变量 | 从哪里复制 | 在 JSON 右侧替换什么 |
+| --- | --- | --- |
+| 第 3 行 `EXAMPLE_NAME` | 杭州 FC → 当前 Web 函数 → 「函数名称」。新建时看页面顶部同名输入框 | 核对 `agents-api-demo`，改为实际完整名称，保留后缀。不要用触发器网址前缀 |
+| 第 5 行 `SANDBOX_TEAM_ID` | Sandbox → 极速版 → Team 下拉框 → 「管理 Team」→ 模板所属 Team 那一行，复制**名称下方的完整 ID** | 替换 `REPLACE_TEAM_ID`。不要填阿里云账号 ID、Team 名称或模板 ID |
+| 第 6 行 `SANDBOX_TEMPLATE_NAME` | 同一 Team → 「沙箱模板」→ 已就绪模板的名称 | 核对 `qoder-agents-demo`，改为实际模板名称。不要填镜像地址或模板 ID |
+| 第 7 行 `SANDBOX_API_KEY` | 选回同一 Team →「API Keys」→ 有效 Key 那一行 → 点「Access Key」旁的复制图标 | 替换 `REPLACE_TEAM_API_KEY`。不要复制 Key ID、星号掩码或云账号 AK/SK |
+| 第 9 行 `QODER_PAT` | Qoder → Account → Integrations → 创建个人访问令牌成功后复制完整令牌 | 替换 `REPLACE_YOUR_QODER_PAT`。不要填令牌名称或 Sandbox Key |
 
-将 `SANDBOX_TEMPLATE_NAME` 填为第二步的模板名称。将 `EXAMPLE_NAME` 填为第四步的完整函数名称，包括自动添加的后缀。例如函数名为 `qoder-workshop-1` 时，这里也填 `qoder-workshop-1`。请勿填触发器地址前缀或其他函数名。使用最小权限策略时，请管理员同步修改策略中的函数名和域名。
+**函数改名示例**　如果函数名称是 `qoder-workshop-1`，第 3 行必须改为 `"EXAMPLE_NAME": "qoder-workshop-1",`。使用最小权限策略时，同步修改策略里的函数名和域名。修改后重新部署，原有域名绑定不会自动迁移。
 
 确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按[模型查询方法](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
 
-FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账号 ID 或云 AK/SK。本例使用 `QODER_PAT`，不要同时配置 `QODER_SERVICE_ACCOUNT_KEY`。点击 **「创建」**。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 `EXAMPLE_NAME` 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。
+搜索 `REPLACE_`，确认没有遗留占位符。角色 ARN 只填在第四步的「函数角色」，环境变量无需添加阿里云账号 ID 或云 AK/SK。本例使用 `QODER_PAT`，不要同时配置 `QODER_SERVICE_ACCOUNT_KEY`。点击 **「创建」**。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 `EXAMPLE_NAME` 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。
 
 ## 第六步：开启 HTTP 访问
 
-进入函数详情的 **「触发器」** 页签，找到自动创建的 **`defaultTrigger`**，点击右侧 **「编辑」**，按下表修改并保存：
+进入函数详情的 **「触发器」** 页签，找到自动创建的 **`defaultTrigger`**，点击右侧 **「编辑」**，按下表修改，**先复制公网地址，再点击「确定」**。
 
 | 配置项 | 选择值 |
 | --- | --- |
@@ -177,7 +205,7 @@ FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账�
 
 ![FC HTTP 触发器：编辑 defaultTrigger，选择无需认证](images/experience/fc-http-trigger.png)
 
-复制触发器的 **HTTPS 公网访问地址**，下一步使用。这个体验入口允许访问者创建计费 Sandbox，仅向体验人员分享，结束后关闭入口或删除函数。
+在上图「公网访问地址」一栏复制以 `https://` 开头、以 `.cn-hangzhou.fcapp.run` 结尾的完整地址。不要复制图中的示例、下方带 `-vpc` 的「内网访问地址」或浏览器地址栏。复制完成后点击「确定」保存。这个体验入口允许访问者创建计费 Sandbox，仅向体验人员分享，结束后关闭入口或删除函数。
 
 ## 第七步：取得并打开体验网址
 
@@ -185,13 +213,13 @@ FC 会根据所选角色自动提供云访问凭据，无需手填阿里云账�
 
 ### 用活动网页申请
 
-1. 打开[活动域名申请页](https://event.serverless-sandbox.com/)，粘贴第六步复制的 HTTPS 公网访问地址。
+1. 打开[活动域名申请页](https://event.serverless-sandbox.com/)，把第六步复制的地址原样粘贴到「HTTP 触发器公网地址」，不要加 `/ui` 或 API 路径。
 2. 点击 **「生成体验域名」**。仅支持杭州 Qoder 的免认证公网触发器。请勿填写密钥或带签名的链接。
 3. 点击 **「打开体验页」** 进入第八步，或点 **「复制网址」** 保存链接。
 
 ### 用终端直接申请
 
-把命令中的 `TRIGGER_URL` 替换为第六步复制的完整地址，保留 `https://`，去掉末尾的 `/`。选对应系统，整行粘贴，只在末尾按一次回车。
+只替换命令中的 `TRIGGER_URL`。粘贴第六步的完整地址，保留 `https://`，去掉地址末尾的 `/`，保留命令中的双引号和 `/v1/agents/preview-domain`。选对应系统，整行粘贴，只在末尾按一次回车。
 
 **Windows（PowerShell 或 CMD）**
 
