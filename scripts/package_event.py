@@ -4,18 +4,34 @@ import argparse
 from base64 import b64encode
 from pathlib import Path
 import re
+import runpy
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ROOT / "shared/serving/ui/guides/agents-api-guides.zip"
-EVENT_FILES = ("index.html", "app.js", "style.css", "event_page.py")
+EVENT_FILES = ("index.html", "app.js", "play.js", "style.css", "event_page.py")
 STYLE = b'<link rel="stylesheet" href="guide.css">'
 SCRIPT = b'<script defer src="copy-env.js"></script>'
 
 
 def package(output):
     files = {name: (ROOT / "event-domain" / name).read_bytes() for name in EVENT_FILES}
+    # Ship the same Playground as Serving. Only the workshop loads the trigger transport.
+    serving = ROOT / "shared/serving"
+    files["playground.py"] = (serving / "playground.py").read_bytes()
+    assets = runpy.run_path(str(serving / "playground.py"))["ASSETS"]
+    names = {name for name, _ in assets.values()} - {"index.html"}
+    names.update(("guides/manifest.json", "vendor/marked.LICENSE", "vendor/dompurify.LICENSE",
+                  "vendor/dompurify.LICENSE-MPL"))
+    for name in sorted(names):
+        files["ui/" + name] = (serving / "ui" / name).read_bytes()
+    play = (serving / "ui/index.html").read_bytes()
+    app = b'<script src="/ui/app.js" defer></script>'
+    if play.count(app) != 1:
+        raise ValueError("Unexpected Playground script layout")
+    files["play.html"] = play.replace(app, b'<script src="/play.js" defer></script>\n  ' + app)
+
     with ZipFile(GUIDES) as guides:
         # The offline guide already embeds both downloadable JSON files.
         html = guides.read("QUICKSTART.html")

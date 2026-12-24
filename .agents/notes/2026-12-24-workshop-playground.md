@@ -1,0 +1,9 @@
+# Open the Qoder Playground from a workshop trigger
+
+[Issue 47](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues/47) covers participants whose HTTP function works but whose temporary domain cannot be issued. The primary action opens a tab hosted on the workshop site. Domain creation remains a separate, explicit action on the same address. This changes no participant images, function roles or Agents API contracts.
+
+The event ZIP packages the existing Playground, its reference, guides, and vendored libraries with their licenses. The workshop script receives only the validated Hangzhou trigger origin from the opening tab and disconnects from it. A page opened without that handoff returns to the activity. The endpoint is kept in memory. The participant's deployment handles the session, files and model. No configuration form or PAT goes to the chat relay.
+
+The initial read of /ui/config checks cross-origin access with the headers needed for chat. A readable rejection or a non-Qoder response leaves actions disabled. If the browser cannot read the probe, a same-origin relay forwards the configuration read and subsequent session requests to that trigger. It accepts only the workshop methods, paths, query parameters and two application headers. It does not follow redirects, forward browser credentials, or retry writes. The UI reports the selected route, shows participant request IDs when available, and targets the participant in copied commands.
+
+The participant still needs a public anonymous Qoder trigger with GET, POST and DELETE, the UI enabled and a working Sandbox configuration. Custom CORS rules that permit the probe but deny a later method may still interrupt a session. Inspect the instance before repeating an uncertain write. Release the session after downloading results.

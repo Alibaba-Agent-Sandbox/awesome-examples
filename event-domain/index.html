@@ -30,7 +30,7 @@
       <div>
         <p class="kicker">现场实验 <span>/</span> 极速版</p>
         <h1 id="title">Qoder Agents API</h1>
-        <p>按图文指南部署 Qoder，生成配置并申请体验域名。</p>
+        <p>粘贴函数地址即可在线体验 Qoder，无需绑定域名。</p>
       </div>
       <svg class="diagram" viewBox="0 0 330 185" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <defs>
@@ -73,7 +73,7 @@
       </a>
       <a href="#video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 8 6 4-6 4Z"/></svg>演示视频</a>
       <a href="#config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7Q5 4 5 6v4l-2 2 2 2v4q0 2 2 2h2M15 4h2q2 0 2 2v4l2 2-2 2v4q0 2-2 2h-2"/></svg><span><span class="wide">生成</span>环境变量</span></a>
-      <a href="#domain" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span><span class="wide">申请</span>体验域名</span></a>
+      <a href="#domain" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>在线体验<span class="wide">与域名</span></span></a>
     </nav>
     <section id="reading" aria-label="在线图文指南" hidden>
       <nav class="chapters" aria-label="实验步骤">
@@ -164,7 +164,7 @@
             <label><input type="checkbox" id="ui-on" checked> 开启体验页</label>
             <label><input type="checkbox" id="domain-on" checked> 允许申请域名</label>
           </div>
-          <p class="hint" id="switch-warning" hidden>本次实验需要同时开启这两项才能通过活动页申请域名。</p>
+          <p class="hint" id="switch-warning" hidden>开启体验页即可使用在线体验。</p>
           <div class="actions">
             <button id="copy-json" type="button">复制环境变量 JSON</button>
             <button id="save-json" class="outline" type="button">下载 JSON</button>
@@ -177,7 +177,6 @@
     </div>
     <div id="issuance">
       <div class="panel">
-        <p class="notice">仅限本活动使用，域名有效期 <strong>24 小时</strong></p>
         <form id="domain-form" novalidate>
           <div class="row">
             <label for="endpoint">HTTP 触发器公网地址</label>
@@ -192,13 +191,21 @@
               <input id="endpoint" type="url" inputmode="url" required autocomplete="off" spellcheck="false" autocapitalize="none"
                      placeholder="https://xxx.cn-hangzhou.fcapp.run" aria-describedby="hint error">
             </div>
-            <button id="submit" type="submit" disabled>
-              <span>生成体验域名</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+            <button id="play" type="submit" disabled>
+              在线体验
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
             </button>
           </div>
-          <p id="hint">只填写自己函数的 HTTPS 公网地址。不要填写 API Key 或 PAT。</p>
-          <noscript>请启用 JavaScript 后再申请。</noscript>
+          <p id="hint">触发器选「无需认证」，允许 GET、POST 和 DELETE。请粘贴自己的 HTTPS 公网地址。</p>
+          <p class="hint">浏览器优先直连。若跨域受限，消息和文件将经新加坡活动服务转发。请使用示例数据。</p>
+          <noscript>请启用 JavaScript 后再体验。</noscript>
+          <div class="optional-domain">
+            <div>
+              <h2>临时体验域名 <span>可选</span></h2>
+              <p class="hint">仅限本活动使用，有效期 <strong>24 小时</strong>。</p>
+            </div>
+            <button id="submit" type="submit" disabled><span>生成体验域名</span></button>
+          </div>
           <p id="status" role="status"></p>
           <p id="error" role="alert"></p>
         </form>
@@ -216,18 +223,14 @@
           <p id="http-notice" hidden>此体验页使用 HTTP，请勿在页面上提交敏感数据。</p>
         </section>
 
-        <section class="help" aria-labelledby="checklist">
-          <h2 id="checklist">申请前核对函数配置</h2>
-          <ol>
-            <li>在杭州 FC 打开已部署的 Web 函数，确认已绑定有域名申请权限的函数角色。</li>
-            <li>核对环境变量 <code>EXAMPLE_NAME</code> 和函数名称完全一致，包括后缀。</li>
-            <li>在「触发器」中确认已开启公网访问并选择「无需认证」，复制 HTTPS 公网地址。</li>
-          </ol>
-        </section>
+        <details class="domain-help">
+          <summary>申请域名需要哪些配置？</summary>
+          <p class="hint">为函数绑定有域名申请权限的执行角色，开启 <code>AGENTS_API_DOMAIN_ENABLED</code>，并确保 <code>EXAMPLE_NAME</code> 与函数名完全一致，包括后缀。申请失败时仍可点击「在线体验」。</p>
+        </details>
       </div>
       <aside>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
-        <p>请仅向活动参与者分享链接。访问者可创建计费沙箱，域名到期后仍需手动释放资源。</p>
+        <p>首条消息会创建计费沙箱。体验结束后，请先点击「释放」再关闭页面。</p>
       </aside>
     </div>
   </main>

@@ -46,9 +46,15 @@ label { font-size: 18px; font-weight: 700; }
 .entry svg { width: 22px; height: 22px; }
 input { border: 0; outline: none !important; width: 100%; min-width: 0; padding: 0; height: 52px; font: inherit; color: var(--ink); background: transparent; }
 input::placeholder { color: #738198; }
-#submit { min-width: 176px; min-height: 50px; padding: 0 24px; font-size: 16px; gap: 14px; }
+#play { min-width: 158px; min-height: 50px; padding: 0 24px; font-size: 16px; gap: 14px; }
 #submit[aria-busy=true] { cursor: progress; }
-#submit:disabled svg { display: none; }
+#submit { min-width: 158px; min-height: 42px; border: 1px solid #becce0; color: var(--link); background: white; }
+#submit:enabled:hover { background: #f2f6fd; border-color: var(--link); }
+.optional-domain { display: flex; justify-content: space-between; align-items: center; gap: 14px; border-top: 1px solid var(--line); margin-top: 24px; padding-top: 22px; }
+.optional-domain h2 span { display: inline-block; padding: 1px 7px; margin-left: 4px; font-size: 12px; font-weight: 500; background: #edf2fa; color: var(--link); border-radius: 5px; vertical-align: 1px; }
+.domain-help { margin-top: 12px; color: var(--link); font-size: 14px; overflow-wrap: anywhere; }
+.domain-help summary { cursor: pointer; width: fit-content; }
+#issuance .hint { margin: 5px 0 0; color: var(--muted); font-size: 14px; }
 #hint, aside, .actions { font-size: 14px; color: var(--muted); }
 #status:not(:empty), #error:not(:empty) { margin-top: 14px; font-size: 15px; }
 #error { color: #932f19; overflow-wrap: anywhere; white-space: pre-line; }
@@ -61,7 +67,6 @@ input::placeholder { color: #738198; }
 .actions a { color: white; background: #19654d; }
 #result .actions button { color: #125039; background: white; }
 #result .actions button:hover { background: #deefe9; }
-.help { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 24px; }
 h2 { font-size: 16px; }
 ol { margin-top: 12px; padding-left: 21px; color: #47586f; font-size: 15px; }
 li { padding-left: 4px; }
@@ -78,6 +83,7 @@ aside svg { margin-top: 2px; }
   .intro { margin: 0 3px 22px; font-size: 15px; }
   h1 { font-size: 30px; }
   .diagram { display: none; }
+  .optional-domain { align-items: stretch; flex-direction: column; }
   .panel { padding: 22px 18px; border-radius: 16px; }
   label { font-size: 16px; }
   .row { gap: 4px; flex-wrap: wrap; }
@@ -86,7 +92,6 @@ aside svg { margin-top: 2px; }
   .entry { padding: 0 10px; gap: 6px; }
   .entry svg { width: 17px; }
   input::placeholder { font-size: 13px; }
-  .help { padding-top: 19px; margin-top: 21px; }
   #result { padding: 14px; }
   aside { margin: 16px 3px 0; }
 }
@@ -100,8 +105,6 @@ header a:last-child { background: white; border: 1px solid var(--line); padding:
 .steps a { color: var(--muted); padding: 12px 6px; border-bottom: 3px solid transparent; margin-bottom: -1px; font-size: 16px; }
 .steps a[aria-current] { border-color: #ff6900; color: var(--ink); }
 .steps a:hover { color: var(--ink); text-decoration: none; }
-.notice { font-size: 14px; color: #7e451d; background: #fff4e8; border-radius: 6px; padding: 6px 12px; display: inline-block; margin-bottom: 20px; }
-.notice strong { color: #a14200; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 68px; }
 .columns section { min-width: 0; }
 .columns section + section { position: relative; }
@@ -153,7 +156,6 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
   .steps a { font-size: 15px; padding: 10px 0; gap: 6px; }
   .intro { margin-bottom: 10px; }
   .intro p { font-size: 14px; }
-  .notice { font-size: 13px; margin-bottom: 15px; }
   .switches span { width: 100%; }
   #settings .actions { gap: 8px; }
   #settings .actions button:not(.text) { flex-grow: 1; padding: 8px; }

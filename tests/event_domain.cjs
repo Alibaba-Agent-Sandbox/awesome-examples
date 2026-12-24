@@ -86,7 +86,7 @@ async function checkGuideLinks(page, base) {
 async function checkVideo(page, base, requests) {
   await page.setViewportSize({ width: 320, height: 740 });
   const nav = page.locator(".steps a");
-  assert.deepEqual(await nav.allInnerTexts(), ["图文指南", "演示视频", "环境变量", "体验域名"]);
+  assert.deepEqual(await nav.allInnerTexts(), ["图文指南", "演示视频", "环境变量", "在线体验"]);
   const widths = await nav.evaluateAll(tabs => tabs.map(t => t.getBoundingClientRect().width));
   assert(Math.max(...widths) - Math.min(...widths) < 1);
   await page.click('.steps a[href="#guide"]');
@@ -325,7 +325,7 @@ async function checkEnvironment(page, queries) {
     assert(await submit.isEnabled());
 
     answer = { json: { url, domain_name: domain } };
-    await page.locator("#domain-form").evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
+    await page.locator("#domain-form").evaluate(form => { form.requestSubmit(form.querySelector("#submit")); form.requestSubmit(form.querySelector("#submit")); });
     await page.locator("#result").waitFor();
     assert.equal(await error.textContent(), "");
     assert.deepEqual(posts, Array(2).fill(["POST", { endpoint }]));

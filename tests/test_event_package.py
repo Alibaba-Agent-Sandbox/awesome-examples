@@ -24,13 +24,21 @@ class EventPackageTests(unittest.TestCase):
         self.page = output / "event-page.zip"
         self.guide = output / "QUICKSTART.html"
 
-    def test_reproducible_flat_package(self):
+    def test_reproducible_package(self):
         original = self.page.read_bytes(), self.guide.read_bytes()
         subprocess.run(self.command, check=True)
         self.assertEqual(original, (self.page.read_bytes(), self.guide.read_bytes()))
         with ZipFile(self.page) as fc, ZipFile(GUIDES) as src:
-            event = ["index.html", "app.js", "style.css", "event_page.py"]
-            self.assertCountEqual(fc.namelist(), event + ["guide.html", "guide.css", "copy-env.js"])
+            event = ["index.html", "app.js", "play.js", "style.css", "event_page.py"]
+            serving = ROOT / "shared/serving"
+            assets = runpy.run_path(str(serving / "playground.py"))["ASSETS"]
+            ui = {f"ui/{name}" for name, _ in assets.values() if name != "index.html"}
+            ui.update(("playground.py", "ui/guides/manifest.json", "ui/vendor/marked.LICENSE",
+                       "ui/vendor/dompurify.LICENSE", "ui/vendor/dompurify.LICENSE-MPL"))
+            self.assertCountEqual(fc.namelist(), event + ["guide.html", "guide.css", "copy-env.js", "play.html", *ui])
+            for name in ui:
+                self.assertEqual(fc.read(name), (serving / name).read_bytes())
+            self.assertLess(fc.read("play.html").index(b"/play.js"), fc.read("play.html").index(b"/ui/app.js"))
             for name in event:
                 self.assertEqual(fc.read(name), (ROOT / "event-domain" / name).read_bytes())
             for name in ("guide.css", "copy-env.js"):
@@ -43,6 +51,8 @@ class EventPackageTests(unittest.TestCase):
         handler = runpy.run_path(str(unpacked / "event_page.py"))["handler"]
         for path, name, mime in (
             ("/", "index.html", "text/html"),
+            ("/play", "play.html", "text/html"),
+            ("/play.js", "play.js", "text/javascript"),
             ("/guide", "guide.html", "text/html"),
             ("/guide.css", "guide.css", "text/css"),
             ("/copy-env.js", "copy-env.js", "text/javascript"),
@@ -54,6 +64,7 @@ class EventPackageTests(unittest.TestCase):
                 self.assertTrue(response["headers"]["Content-Type"].startswith(mime))
                 policy = response["headers"]["Content-Security-Policy"]
                 self.assertIn("img-src 'self' data:", policy)
+                self.assertEqual("https://*.cn-hangzhou.fcapp.run" in policy, path == "/play")
                 ancestors = "'self'" if path == "/guide" else "'none'"
                 self.assertIn(f"frame-ancestors {ancestors};", policy)
                 content = (unpacked / name).read_text(encoding="utf-8")
