@@ -27,7 +27,9 @@ function enableCopy(button, source, feedback, success) {
 const byId = id => document.getElementById(id);
 const env = byId('qoder-env');
 const envTemplate = env.textContent;
-enableCopy(byId('copy-env'), env, byId('copy-status'), '已复制，请在 FC 中替换占位值。');
+enableCopy(byId('copy-env'), env, byId('copy-status'), document.body.classList.contains('quickstart')
+  ? '已复制空白模板，请粘贴到本地文本编辑器，按步骤填写。'
+  : '已复制，请在 FC 中替换占位值。');
 
 const builder = byId('role-builder');
 if (builder) {
