@@ -67,10 +67,12 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
   .quickstart table { font-size: 9.5pt; }
   .quickstart th:first-child { width: 40%; }
   .quickstart a { font-weight: bold; }
-  .quickstart .env-actions + pre { display: none; }
-  .quickstart img[src$="sandbox-basic.png"] { max-height: 49mm; }
+  .quickstart .cover p, .quickstart main > p { margin-bottom: 2mm; }
+  .quickstart .cover pre { margin: 2mm 0; line-height: 1.35; }
+  .quickstart pre { padding: 2mm 3mm; }
+  .quickstart h2 { margin-top: 4mm; }
   .quickstart img[src$="team-menu.png"] { max-height: 38mm; }
-  .quickstart img[src$="fc-role.png"] { max-height: 42mm; }
+  .quickstart img[src$="fc-role.png"] { max-height: 55mm; }
   .quickstart img[src$="fc-http-trigger.png"] { max-height: 86mm; }
   .quickstart img[src$="event-domain.png"] { max-height: 70mm; }
 }

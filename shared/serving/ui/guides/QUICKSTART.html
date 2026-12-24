@@ -1,21 +1,35 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qoder Agents API 现场部署指南</title><link rel="stylesheet" href="guide.css"><script defer src="copy-env.js"></script></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Qoder Agents API 现场部署指南</h1></header><main><h2 id="第一步获取-qoder-个人访问令牌">第一步　获取 Qoder 个人访问令牌</h2>
-<p>登录 <a href="https://qoder.com/account/integrations">Qoder 服务集成</a>，点击 <strong>创建个人访问令牌</strong>。立即复制完整令牌，留作 <code>QODER_PAT</code>。</p>
-<p>请使用自己的令牌。运行任务时，Qoder 会在本次会话的 Sandbox 中使用它。</p>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qoder Agents API 现场部署指南</title><link rel="stylesheet" href="guide.css"><script defer src="copy-env.js"></script></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Qoder Agents API 现场部署指南</h1><p><strong><a href="qoder-env.json" download>先下载环境变量 JSON</a></strong>，用本地纯文本编辑器打开。接下来都在这份文件里填写环境变量。</p>
+<p>每拿到一个值，就替换对应字段右侧双引号里的内容。保留引号和逗号，第六步再整份粘贴到 FC。</p>
+<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="env-name"></span><span id="copy-status" role="status"></span></div>
+<pre><code id="qoder-env">{
+  &quot;AGENT_ID&quot;: &quot;qoder&quot;,
+  &quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo&quot;,
+  &quot;SANDBOX_REGION&quot;: &quot;cn-hangzhou&quot;,
+  &quot;SANDBOX_TEAM_ID&quot;: &quot;REPLACE_TEAM_ID&quot;,
+  &quot;SANDBOX_TEMPLATE_NAME&quot;: &quot;qoder-agents-demo&quot;,
+  &quot;SANDBOX_API_KEY&quot;: &quot;REPLACE_TEAM_API_KEY&quot;,
+  &quot;MODEL_NAME&quot;: &quot;mode-8c1e23a59a97435baf5fb5acd977e18e&quot;,
+  &quot;QODER_PAT&quot;: &quot;REPLACE_YOUR_QODER_PAT&quot;,
+  &quot;AGENTS_API_UI_ENABLED&quot;: &quot;true&quot;,
+  &quot;AGENTS_API_DOMAIN_ENABLED&quot;: &quot;true&quot;
+}</code></pre>
+</header><main><h2 id="第一步获取-qoder-个人访问令牌">第一步　获取 Qoder 个人访问令牌</h2>
+<p>登录 <a href="https://qoder.com/account/integrations">Qoder 服务集成</a>，点击 <strong>创建个人访问令牌</strong>。复制自己的完整令牌，供会话中的 Sandbox 使用。</p>
+<p><strong>填入本地 JSON</strong>　找到 <code>QODER_PAT</code>，将 <code>REPLACE_YOUR_QODER_PAT</code> 替换为刚复制的令牌。</p>
 <p><img src="images/experience/qoder-pat.webp" alt="在个人访问令牌区域点击创建个人访问令牌"></p>
 <h2 id="第二步创建-sandbox-模板">第二步　创建 Sandbox 模板</h2>
 <p><a href="https://account.aliyun.com/login/login.htm">登录阿里云</a>。没有账号请先<a href="https://account.aliyun.com/register/register.htm">注册</a>并完成<a href="https://help.aliyun.com/zh/account/real-name-authentication">实名认证</a>。本次活动使用独立体验账号，地域统一选 <strong>华东 1（杭州）</strong>。</p>
 <p>打开 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 模板</a>，首次使用按提示开通服务。选好 Team，点击 <strong>创建模板 → 自定义创建</strong>。</p>
 <p>模板名称填 <code>qoder-agents-demo</code>，规格选 <strong>2 核、4 GB 内存、15 GB 磁盘</strong>。</p>
-<p><img src="images/experience/sandbox-basic.png" alt="自定义创建模板并填写名称与规格"></p>
+<p><strong>核对本地 JSON</strong>　<code>SANDBOX_TEMPLATE_NAME</code> 已填 <code>qoder-agents-demo</code>。如有改名，填实际模板名。</p>
 <p>选 <strong>自定义镜像 → 公网访问</strong>，不勾选「配置用户名和密码」。将整行粘贴到「镜像地址」。</p>
 <pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2
 </code></pre>
-<p>在「模板构建配置」中分别填写以下两项。</p>
-<p><strong>启动命令</strong></p>
+<p><strong>模板构建配置 → 启动命令</strong></p>
 <pre><code class="language-bash">sudo -n systemctl start agent-api.service
 </code></pre>
-<p><strong>就绪检查</strong></p>
+<p><strong>模板构建配置 → 就绪检查</strong></p>
 <pre><code class="language-bash">curl -fsS http://127.0.0.1:8080/health
 </code></pre>
 <p>在「高级配置」中开启 <strong>使用平台默认公网出口</strong>，其余保持默认。点击 <strong>创建</strong>，等待模板显示 <strong>就绪</strong>。</p>
@@ -23,14 +37,17 @@
 <h2 id="第三步复制同一个-team-的-id-和-api-key">第三步　复制同一个 Team 的 ID 和 API Key</h2>
 <p>在 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 控制台</a> 左侧展开「极速版」的 Team 下拉框，点击 <strong>管理 Team</strong>。</p>
 <p><img src="images/experience/team-menu.png" alt="点击管理 Team"></p>
-<p><strong>Team ID</strong>　找到创建模板时选的 Team，复制 <strong>名称下方第二行的 ID</strong>，留作 <code>SANDBOX_TEAM_ID</code>。</p>
+<p><strong>Team ID</strong>　找到创建模板时选的 Team，复制 <strong>名称下方第二行的 ID</strong>。</p>
+<p><strong>填入本地 JSON</strong>　找到 <code>SANDBOX_TEAM_ID</code>，将 <code>REPLACE_TEAM_ID</code> 替换为刚复制的 ID。</p>
 <p><img src="images/experience/team-id.png" alt="点击名称下方 ID 右侧的复制图标"></p>
-<p><strong>API Key</strong>　选回同一 Team，打开 <strong>API Keys</strong>。点 <strong>Access Key</strong> 旁的复制图标，保存完整值。</p>
+<p><strong>API Key</strong>　选回同一 Team，打开 <strong>API Keys</strong>，点 <strong>Access Key</strong> 旁的复制图标。</p>
+<p>没有可用的 Key 时，点 <strong>创建 API Key</strong>，描述填 <code>Qoder 体验</code>，过期时间选活动结束后。</p>
+<p>创建时，来源 IP 和 VPC 均选「不限制」，点击 <strong>创建</strong> 并复制完整值。</p>
+<p><strong>填入本地 JSON</strong>　找到 <code>SANDBOX_API_KEY</code>，将 <code>REPLACE_TEAM_API_KEY</code> 替换为完整的 Key。</p>
 <p><img src="images/experience/team-key.png" alt="点击 Access Key 右侧的复制图标"></p>
-<p>没有可用的 Key 时，点 <strong>创建 API Key</strong>，描述填 <code>Qoder 体验</code>，过期时间选活动结束后。来源 IP 和 VPC 均选「不限制」，点击 <strong>创建</strong> 并复制完整值。</p>
 <h2 id="第四步创建函数角色">第四步　创建函数角色</h2>
-<p><strong><a href="qoder-role-event.json" download>下载活动权限 JSON</a></strong>，用文本编辑器打开，全选复制。函数改名后，权限文件无需修改。</p>
-<p>仅在独立活动账号使用。此策略可创建和删除账号内的函数与触发器。</p>
+<p><strong><a href="qoder-role-event.json" download>下载活动权限 JSON</a></strong>，在新窗口打开并全选复制。<strong>这份文件只用于 RAM，无需填入环境变量。</strong></p>
+<p>函数改名也可使用同一份权限。它可创建和删除账号内的函数与触发器，仅用于独立活动账号。</p>
 <ol>
 <li>打开 <a href="https://ram.console.aliyun.com/">RAM 控制台</a>，进入 <strong>权限管理 → 权限策略 → 创建权限策略 → 脚本编辑</strong>。全选替换为刚复制的 JSON，点「确定」，策略名填 <code>QoderEventPolicy</code>，再点「确定」。</li>
 <li>进入 <strong>身份管理 → 角色 → 创建角色</strong>。信任主体类型选 <strong>云服务</strong>，名称选 <strong>函数计算/FC</strong>，点「确定」。角色名称填 <code>QoderEventRole</code>，点「确定」。信任策略自动生成，无需编辑。</li>
@@ -67,49 +84,19 @@
 <td>默认模式 / <strong>8080</strong> / <strong>120 秒</strong></td>
 </tr>
 </tbody></table></div>
+<p><strong>核对本地 JSON</strong>　<code>EXAMPLE_NAME</code> 已填 <code>agents-api-demo</code>。若与页面顶部「函数名称」不同，复制实际函数名（含自动添加的后缀），替换 <code>EXAMPLE_NAME</code> 的值。</p>
 <p>在 <strong>容器镜像</strong> 输入框直接粘贴整行地址。</p>
 <pre><code class="language-text">cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
 </code></pre>
 <p>展开 <strong>高级配置 → 权限 → 函数角色</strong>，选择 <code>QoderEventRole</code>。在网络配置中开启 <strong>允许默认网卡访问公网</strong>。</p>
 <p><img src="images/experience/fc-role.png" alt="在高级配置中展开权限并选择函数角色"></p>
-<h2 id="第六步填入环境变量并创建">第六步　填入环境变量并创建</h2>
-<p>打开 <strong>高级配置 → 更多配置 → 环境变量 → 使用 JSON 格式编辑</strong>。</p>
-<p><strong><a href="qoder-env.json" download>下载环境变量 JSON</a></strong>，用文本编辑器打开，全选复制并粘贴到编辑框。点击 <strong>格式化</strong>。</p>
-<div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="env-name"></span><span id="copy-status" role="status"></span></div>
-<pre><code id="qoder-env">{
-  &quot;AGENT_ID&quot;: &quot;qoder&quot;,
-  &quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo&quot;,
-  &quot;SANDBOX_REGION&quot;: &quot;cn-hangzhou&quot;,
-  &quot;SANDBOX_TEAM_ID&quot;: &quot;REPLACE_TEAM_ID&quot;,
-  &quot;SANDBOX_TEMPLATE_NAME&quot;: &quot;qoder-agents-demo&quot;,
-  &quot;SANDBOX_API_KEY&quot;: &quot;REPLACE_TEAM_API_KEY&quot;,
-  &quot;MODEL_NAME&quot;: &quot;mode-8c1e23a59a97435baf5fb5acd977e18e&quot;,
-  &quot;QODER_PAT&quot;: &quot;REPLACE_YOUR_QODER_PAT&quot;,
-  &quot;AGENTS_API_UI_ENABLED&quot;: &quot;true&quot;,
-  &quot;AGENTS_API_DOMAIN_ENABLED&quot;: &quot;true&quot;
-}</code></pre>
-<div class="guide-table"><table>
-<thead>
-<tr>
-<th>替换这三个字段右侧的值</th>
-<th>填入内容</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>QODER_PAT</code></td>
-<td>第一步复制的 Qoder 个人访问令牌</td>
-</tr>
-<tr>
-<td><code>SANDBOX_TEAM_ID</code></td>
-<td>第三步复制的 Team ID</td>
-</tr>
-<tr>
-<td><code>SANDBOX_API_KEY</code></td>
-<td>第三步复制的完整 API Key</td>
-</tr>
-</tbody></table></div>
-<p><strong>函数改名时，将 <code>EXAMPLE_NAME</code> 改为页面顶部的完整函数名，含自动添加的后缀。</strong></p>
-<p>模板改名时，同步修改 <code>SANDBOX_TEMPLATE_NAME</code>。确认没有剩余的 <code>REPLACE_</code>，点击 <strong>创建</strong>。</p>
+<h2 id="第六步把填好的环境变量粘贴到-fc">第六步　把填好的环境变量粘贴到 FC</h2>
+<ol>
+<li>回到开头下载的 <strong>环境变量文件</strong>。搜索 <code>REPLACE_</code>，确认没有剩余占位符。</li>
+<li>在编辑器中全选复制整份 JSON，包含开头的 <code>{</code> 和结尾的 <code>}</code>。</li>
+<li>回到 FC 创建页，展开 <strong>高级配置 → 更多配置 → 环境变量 → 使用 JSON 格式编辑</strong>。</li>
+<li>粘贴刚复制的内容，点击 <strong>格式化</strong>。确认 <code>EXAMPLE_NAME</code> 和函数名称相同，点击 <strong>创建</strong>。</li>
+</ol>
 <hr>
 <h2 id="第七步复制-http-触发器公网地址">第七步　复制 HTTP 触发器公网地址</h2>
 <p>在函数详情页打开 <strong>触发器 → defaultTrigger → 编辑</strong>。版本选 <code>LATEST</code>，勾选全部请求方法。</p>

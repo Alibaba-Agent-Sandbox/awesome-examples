@@ -1,8 +1,8 @@
 {
   "inputs": {
     "shared/qoder-env.json": "b5583c0b57568aae833224d059df276be72d12830c340ea909269d32b245c109",
-    "scripts/guide.css": "24b793f4a40fafa15744a3f7ade02b4aed393c6d01365b8a8a7ad89258a4ddef",
-    "scripts/copy-env.js": "bd4604e07d4557aac716063df92347c35a6f1381ce21c77481e05672c60e0d90",
+    "scripts/guide.css": "8df9f6fa100a07dc84a413a7f85ce7dd4a96709a9dd549915721e73d97df338c",
+    "scripts/copy-env.js": "6c427fccae9d7b46804f22713b8138d6302d97707ba7ab0e767068bca452770a",
     "shared/qoder-role-trust.json": "b65529aeae0100de64066cfe4bdac9ee9ad6f5eb89164f4e1fd06c4b5a09941c",
     "shared/qoder-role-event.json": "1d0172b7513ab865c0e924c0231235b65af902bd3ca30d69895e9bd1a5612d04",
     "shared/qoder-role-demo.json": "c92f3af0fd39fcf742e30c35e89a26453e20a3c0deda823308056b716fb5a8fd",
@@ -31,11 +31,11 @@
     "shared/images/experience/event-domain.png": "3c2d674406268916d54924021fff5214ee7c718eef3ff2de2a974e91661584c3",
     "shared/images/experience/qoder-two-turns.png": "19de152c26b23177b9e3853e6afdb8ff8c1056290ddfef7b9c56d730ee24f97c",
     "shared/BEST-PRACTICES.md": "5be95cb26ae861d7fd867b1a10f8feed71131366f95fcf46d3f2b0fe84135734",
-    "shared/QUICKSTART.md": "f33d4b373b4b086acb43f465bdba935ee0472e247b70c847709059087fcbc69c"
+    "shared/QUICKSTART.md": "2cf520ab6d36f6ef7445d623a2219fdb05f46e1c5886cdc581c5cf8e4727a7d6"
   },
   "files": {
-    "guide.css": "24b793f4a40fafa15744a3f7ade02b4aed393c6d01365b8a8a7ad89258a4ddef",
-    "copy-env.js": "bd4604e07d4557aac716063df92347c35a6f1381ce21c77481e05672c60e0d90",
+    "guide.css": "8df9f6fa100a07dc84a413a7f85ce7dd4a96709a9dd549915721e73d97df338c",
+    "copy-env.js": "6c427fccae9d7b46804f22713b8138d6302d97707ba7ab0e767068bca452770a",
     "qoder-env.json": "b5583c0b57568aae833224d059df276be72d12830c340ea909269d32b245c109",
     "qoder-role-trust.json": "b65529aeae0100de64066cfe4bdac9ee9ad6f5eb89164f4e1fd06c4b5a09941c",
     "qoder-role-event.json": "1d0172b7513ab865c0e924c0231235b65af902bd3ca30d69895e9bd1a5612d04",
@@ -66,11 +66,11 @@
     "images/experience/qoder-two-turns.png": "19de152c26b23177b9e3853e6afdb8ff8c1056290ddfef7b9c56d730ee24f97c",
     "BEST-PRACTICES.md": "5be95cb26ae861d7fd867b1a10f8feed71131366f95fcf46d3f2b0fe84135734",
     "BEST-PRACTICES.html": "6338c4b34cda9f74c023430ab58aa85a68150619fcadb446cc46ea99d944481f",
-    "QUICKSTART.md": "f33d4b373b4b086acb43f465bdba935ee0472e247b70c847709059087fcbc69c",
-    "QUICKSTART.html": "47677cae26f16f92d221d606a3582bce20e5ecc9a4ac0e5c1be87491c3abafc9",
-    "agents-api-guides.zip": "2127680d04d5405a975db2882020ae6ad4fecf50135aed23f2d5329322a27832",
+    "QUICKSTART.md": "2cf520ab6d36f6ef7445d623a2219fdb05f46e1c5886cdc581c5cf8e4727a7d6",
+    "QUICKSTART.html": "ded3b202c3d5bbcaaa54ceb54ed626f781a7beebae883007b180e28bbc6b32c0",
+    "agents-api-guides.zip": "d1e20661a2429474ad85649de5e7a38858a14f6bfe09f303fdb1bb975ae68fec",
     "TRY-IMAGES.pdf": "9aa7d71cf5ccad6c5491d91af633eb682abb26923b0b69f5c2d433d906c9246d",
     "BEST-PRACTICES.pdf": "144c385178f4023fe008a8dbd005466f6b76939b62becad4a486380ce296b23d",
-    "QUICKSTART.pdf": "b6f5e0cf86b76bafd4cfd8edaf5caffe8b8556b8e372ae8f0fb78a038218fd0d"
+    "QUICKSTART.pdf": "7480e9bcc946e17b6b4ea5b3f463da1c62d1a87a2d68a7261e368ee48ea03caa"
   }
 }
