@@ -1,22 +1,76 @@
 // Exercise the workshop in Chromium without contacting FC, OSS or Qoder.
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
+const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright");
 const template = require("../shared/qoder-env.json");
 const pdf = "https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/QUICKSTART.pdf";
 const standard = { id: "mode-8c1e23a59a97435baf5fb5acd977e18e", name: "基础（Standard）" };
 const other = { id: "mode-" + "b".repeat(32), name: "Other model" };
 
+// Serve the actual packaged HTML and response policies, including the frame policy.
+function workshopPages() {
+  return JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", `
+import json, runpy, tempfile, zipfile
+from pathlib import Path
+from scripts.package_event import package
+
+with tempfile.TemporaryDirectory() as temp:
+    folder = Path(temp)
+    package(folder)
+    with zipfile.ZipFile(folder / "event-page.zip") as archive:
+        archive.extractall(folder)
+    page = runpy.run_path(str(folder / "event_page.py"))
+    event = {"requestContext": {"http": {"method": "GET"}}}
+    print(json.dumps({path: page["handler"](json.dumps(dict(event, rawPath=path)), None)
+                      for path in page["ASSETS"]}, ensure_ascii=False))
+`], { maxBuffer: 2 * 1024 * 1024 }));
+}
+
 async function checkGuideLinks(page, base) {
+  await page.click('.steps a[href="#guide"]');
+  const guide = page.frameLocator("#reader");
+  await guide.locator("#copy-env").waitFor();
+  const steps = guide.locator("main > h2");
+  assert.equal(await steps.count(), 10);
+  await guide.locator("body").evaluate(async () => Promise.all([...document.images].map(img => img.decode())));
+  const jump = page.locator("#jump");
+  await page.locator("#contents button[aria-current]").waitFor({state: "attached"});
+  assert.equal(await jump.inputValue(), "0");
+  await jump.selectOption("4");
+  await page.waitForFunction(() => document.querySelector("#contents button[aria-current]").textContent.includes("API Key"));
+  assert(await steps.nth(3).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
+  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   for (const href of ["/guide", pdf]) {
-    const link = page.locator('header a[href="' + href + '"]');
+    const link = page.locator('a[href="' + href + '"]');
     const [tab] = await Promise.all([page.waitForEvent("popup"), link.click()]);
     await tab.waitForLoadState();
     assert.equal(tab.url(), new URL(href, base).href);
     assert.equal(await tab.evaluate(() => window.opener), null);
     await tab.close();
-    assert.equal(page.url(), base + "/");
+    assert.equal(page.url(), base + "/#guide");
   }
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.waitForFunction(() => {
+    const doc = document.querySelector("#reader").contentDocument;
+    const headings = [...doc.querySelectorAll("main > h2")];
+    const visible = headings.filter(h => h.getBoundingClientRect().top <= 48);
+    return document.querySelector("#jump").selectedIndex === visible.length;
+  });
+  const menu = page.locator("#contents button");
+  assert.equal(await menu.count(), 11);
+  await menu.nth(7).click();
+  await page.waitForFunction(() => document.querySelector("#jump").value === "7");
+  assert(await steps.nth(6).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
+  await page.click('a[href="#config"]');
+  await page.fill("#team", "keep-my-team");
+  await page.click('a[href="#guide"]');
+  assert(await steps.nth(6).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
+  await menu.first().click();
+  await guide.locator('a[href$="#config"]').click();
+  await page.locator("#settings").waitFor();
+  assert.equal(await page.inputValue("#team"), "keep-my-team");
+  await page.setViewportSize({ width: 360, height: 800 });
 }
 
 async function checkEnvironment(page, queries) {
@@ -115,10 +169,11 @@ async function checkEnvironment(page, queries) {
     const posts = [];
     const queries = [];
     const unexpected = [];
+    const assets = workshopPages();
     let answer;
     await page.context().route("**/*", route => {
       const req = route.request();
-      if (req.url() === base + "/guide" || req.url() === pdf) {
+      if (req.url() === pdf) {
         return route.fulfill({ contentType: "text/html", body: "Guide fixture" });
       }
       if (req.url() === base + "/api/models") {
@@ -131,10 +186,10 @@ async function checkEnvironment(page, queries) {
         posts.push([req.method(), req.postDataJSON()]);
         return route.fulfill(answer);
       }
-      for (const name of ["index.html", "app.js", "style.css"]) {
-        if (req.url() === base + "/" + (name === "index.html" ? "" : name)) {
-          return route.fulfill({ path: "event-domain/" + name });
-        }
+      const url = new URL(req.url());
+      if (url.origin === base && Object.hasOwn(assets, url.pathname)) {
+        const { statusCode, body, headers } = assets[url.pathname];
+        return route.fulfill({ status: statusCode, body, headers });
       }
       unexpected.push(req.url());
       return route.abort();

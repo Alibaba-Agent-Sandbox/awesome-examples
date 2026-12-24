@@ -14,7 +14,7 @@ Each deployer provides their own Qoder credential. Create a personal PAT under A
 
 ## Try Qoder in the console
 
-[Illustrated steps (Chinese)](../shared/QUICKSTART.md) · [Full guide (Chinese)](../shared/TRY-IMAGES.md) · [Download environment JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)
+[Online workshop guide (Chinese)](https://event.serverless-sandbox.com/#guide) · [Illustrated steps (Chinese)](../shared/QUICKSTART.md) · [Full guide (Chinese)](../shared/TRY-IMAGES.md) · [Download environment JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)
 
 1. Once the image provider publishes `v0.0.2`, create a Sandbox template in Hangzhou using `fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2`. Follow the illustrated steps for the start command and readiness check.
 2. Create an FC web function using the container image `cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1`. Keep the default startup command and set the listening port to `8080`.

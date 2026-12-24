@@ -167,3 +167,38 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
   .settings-foot { margin-top: 14px; padding-top: 14px; }
   #settings .actions { margin-top: 12px; }
 }
+
+/* The guide scrolls separately so the workshop tools stay within reach. */
+.reading { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.reading .intro { display: none; }
+.reading main { width: min(1220px, 95%); display: flex; flex-direction: column; margin: 0 auto 16px; flex: 1; min-height: 0; }
+.reading header { width: min(1220px, 95%); padding: 16px 0; }
+#reading { flex: 1; display: grid; grid-template-columns: 254px minmax(0, 1fr); min-height: 0; gap: 18px; }
+#reader, .chapters { background: white; border: 1px solid var(--line); border-radius: 14px; }
+#reader { width: 100%; height: 100%; min-height: 0; }
+.chapters { padding: 18px 12px; overflow: auto; }
+.chapter-heading { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 0 8px 12px; border-bottom: 1px solid var(--line); }
+.chapter-heading a { white-space: nowrap; font-size: 13px; }
+#contents { list-style: none; padding: 0; }
+#contents li { padding: 0; }
+#contents li + li { margin-top: 4px; }
+#contents button { width: 100%; text-align: left; font-size: 14px; padding: 10px; color: var(--muted); background: transparent; font-weight: 500; line-height: 1.55; justify-content: flex-start; align-items: baseline; }
+#contents button::before { content: counter(list-item, decimal-leading-zero); font-size: 12px; font-variant-numeric: tabular-nums; }
+#contents button:hover { background: #f1f5fa; }
+#contents button[aria-current] { color: #993e00; background: #fff1e6; font-weight: 600; }
+#jump { display: none; }
+@media (max-width: 900px) {
+  #reading { display: flex; flex-direction: column; gap: 10px; }
+  .chapters { flex: none; padding: 0; background: none; border: 0; }
+  #contents, .chapter-heading h2 { display: none; }
+  .chapter-heading { padding: 0 2px; border: 0; }
+  #jump { display: block; min-width: 0; padding: 0 7px; font-size: 14px; }
+  .reading header { padding: 12px 4px; }
+  .reading .steps { margin-bottom: 12px; }
+  .reading main { margin-bottom: 8px; }
+}
+@media (max-width: 480px) {
+  .steps { gap: 4px; }
+  .steps a { padding-inline: 2px; font-size: 14px; }
+  .steps svg { display: none; }
+}
