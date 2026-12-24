@@ -5,6 +5,7 @@ const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright");
 const template = require("../shared/qoder-env.json");
 const pdf = "https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/QUICKSTART.pdf";
+const mp4 = "https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-agents-api-cbd07d51.mp4";
 const movie = "https://others-file-system.oss-cn-beijing.aliyuncs.com/qoder-agents-api.mov";
 const standard = { id: "mode-8c1e23a59a97435baf5fb5acd977e18e", name: "基础（Standard）" };
 const other = { id: "mode-" + "b".repeat(32), name: "Other model" };
@@ -122,12 +123,53 @@ async function checkVideo(page, base, requests) {
   await page.locator("#settings").waitFor();
   assert.equal(await page.inputValue("#team"), "keep-my-team");
   assert.equal(requests.length, 2);
+
+  // Drive the player callbacks without relying on a particular browser codec in CI.
+  await video.evaluate(v => {
+    Object.defineProperty(v, "error", { value: null });
+    Object.defineProperty(v, "currentTime", { writable: true, value: 0 });
+    v.play = async () => { v.dataset.playedAt = String(v.currentTime); };
+    document.querySelector("#video-error").hidden = true;
+  });
+  await page.click('.steps a[href="#video"]');
+  const topics = page.locator("#topics button");
+  const starts = [0, 32, 48, 88, 115, 162, 188, 244, 273, 290, 305, 384];
+  assert.equal(await topics.count(), starts.length);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await topics.last().click();
+  assert.equal(await video.getAttribute("data-played-at"), "384");
+  assert.equal(await page.innerText("#topic"), "清理资源");
+  await page.setViewportSize({ width: 650, height: 360 });
+  await topics.last().click();
+  assert(await video.evaluate(v => v.getBoundingClientRect().top >= -1 && v.getBoundingClientRect().bottom <= innerHeight + 1));
+  await page.setViewportSize({ width: 1280, height: 820 });
+  for (const [i, start] of starts.entries()) {
+    const button = topics.nth(i);
+    await button.press("Enter");
+    assert.equal(await video.getAttribute("data-played-at"), String(start));
+    assert.equal(await button.getAttribute("aria-current"), "step");
+    assert.equal(await page.locator("#topics [aria-current]").count(), 1);
+  }
+  for (const [seconds, i] of [[31.99, 0], [32, 1], [305, 10], [88, 3]]) {
+    await video.evaluate((v, seconds) => {
+      v.currentTime = seconds;
+      v.dispatchEvent(new Event("timeupdate"));
+    }, seconds);
+    assert.equal(await topics.nth(i).getAttribute("aria-current"), "step");
+  }
+  assert.equal(page.url(), base + "/#video");
   await page.setViewportSize({ width: 360, height: 800 });
 }
 
 async function checkEnvironment(page, queries) {
   await page.click('a[href="#config"]');
   await page.locator("#settings").waitFor();
+  const cleanup = page.locator("#cleanup");
+  assert(await cleanup.isVisible());
+  assert.deepEqual(await cleanup.locator("a").evaluateAll(links => links.map(a => [a.href, a.target])), [
+    ["https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-api-keys", "_blank"],
+    ["https://qoder.com/account/integrations", "_blank"]
+  ]);
   await page.click("#manual");
   await page.fill("#model-id", "mode-test");
   await page.click("#lookup");
@@ -154,6 +196,7 @@ async function checkEnvironment(page, queries) {
 
   await page.click("#lookup");
   await page.locator("#selected").waitFor();
+  assert(await cleanup.isVisible());
   assert.equal(await models.inputValue(), standard.id);
   await models.selectOption(other.id);
   assert.equal(await page.textContent("#chosen"), other.id);
@@ -223,13 +266,13 @@ async function checkEnvironment(page, queries) {
     const unexpected = [];
     const assets = workshopPages();
     const csp = assets["/"].headers["Content-Security-Policy"];
-    assert.equal(csp.split("; ").find(rule => rule.startsWith("media-src")), "media-src " + new URL(movie).origin);
-    assert(!assets["/guide"].headers["Content-Security-Policy"].includes(new URL(movie).origin));
+    assert.equal(csp.split("; ").find(rule => rule.startsWith("media-src")), "media-src " + new URL(mp4).origin);
+    assert(!assets["/guide"].headers["Content-Security-Policy"].includes(new URL(mp4).origin));
     const videoRequests = [];
     let answer;
     await page.context().route("**/*", route => {
       const req = route.request();
-      if (req.url() === movie) {
+      if (req.url() === mp4) {
         videoRequests.push(req.method());
         return route.fulfill({ status: 403, body: "Unavailable" });
       }

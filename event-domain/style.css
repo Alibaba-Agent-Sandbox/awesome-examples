@@ -124,6 +124,8 @@ header a:last-child { background: white; border: 1px solid var(--line); padding:
 #settings .outline:enabled:hover { background: #f2f6fb; border-color: #8194ae; }
 #settings button.text { background: transparent; color: var(--link); padding: 1px; min-height: 22px; font-size: 13px; }
 #settings button.text:hover { text-decoration: underline; }
+#cleanup { padding-left: 10px; border-left: 3px solid #ff9b54; color: var(--ink); }
+#cleanup a { display: inline; white-space: nowrap; }
 #settings #lookup { width: 100%; margin-top: 12px; }
 #selected { justify-content: space-between; gap: 8px; margin-top: 9px; }
 #selected code { font-size: 12px; overflow-wrap: anywhere; user-select: all; }
@@ -171,9 +173,10 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
 
 /* The guide scrolls separately so the workshop tools stay within reach. */
 .reading { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-.reading .intro { display: none; }
-.reading main { width: min(1220px, 95%); display: flex; flex-direction: column; margin: 0 auto 16px; flex: 1; min-height: 0; }
-.reading header { width: min(1220px, 95%); padding: 16px 0; }
+:is(.reading, .watching) .intro { display: none; }
+:is(.reading, .watching) main { width: min(1220px, 95%); margin: 0 auto 16px; }
+.reading main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:is(.reading, .watching) header { width: min(1220px, 95%); padding: 16px 0; }
 #reading { flex: 1; display: grid; grid-template-columns: 254px minmax(0, 1fr); min-height: 0; gap: 18px; }
 #reader, .chapters { background: white; border: 1px solid var(--line); border-radius: 14px; }
 #reader { width: 100%; height: 100%; min-height: 0; }
@@ -194,8 +197,8 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
   #contents, .chapter-heading h2 { display: none; }
   .chapter-heading { padding: 0 2px; border: 0; }
   #jump { display: block; min-width: 0; padding: 0 7px; font-size: 14px; }
-  .reading header { padding: 12px 4px; }
-  .reading .steps { margin-bottom: 12px; }
+  :is(.reading, .watching) header { padding: 12px 4px; }
+  :is(.reading, .watching) .steps { margin-bottom: 12px; }
   .reading main { margin-bottom: 8px; }
 }
 @media (max-width: 480px) {
@@ -203,10 +206,43 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
   .steps svg { display: none; }
 }
 
+#watch { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+#watch nav, .screen { background: white; border: 1px solid var(--line); border-radius: 14px; }
+.screen { padding: 18px; }
 #watch .row { gap: 8px; flex-wrap: wrap; }
-#watch h2 { font-size: 18px; }
-.player { position: relative; margin: 16px 0 10px; border-radius: 10px; overflow: hidden; background: #101f35; }
-#recording { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 60vh; }
+#video-title { font-size: 18px; }
+.player { position: relative; margin: 14px 0; border-radius: 10px; overflow: hidden; background: #101f35; }
+#recording { display: block; width: 100%; aspect-ratio: 1306 / 720; max-height: 70vh; }
+#topic { font-size: 15px; }
+#topic::before { content: ""; display: inline-block; border: 5px solid transparent; border-left: 8px solid #ef6300; }
+#watch nav { padding: 12px; }
+#topics-heading { margin: 4px 8px 8px; }
+#topics { display: grid; font-variant-numeric: tabular-nums; }
+#topics button {
+  justify-content: space-between; min-height: 44px; padding: 10px; border-radius: 8px; line-height: 1.5;
+  background: transparent; color: var(--ink); font-weight: 500; text-align: left;
+}
+#topics span { color: var(--muted); font-size: 13px; }
+#topics button:nth-last-child(2) { margin-top: 8px; }
+#topics button:hover { background: #f1f5fa; }
+#topics button[aria-current] { color: #993e00; background: #fff1e6; font-weight: 600; }
+#topics button[aria-current] span { color: inherit; }
+@media (max-width: 960px) {
+  #watch { grid-template-columns: 1fr; gap: 12px; }
+  #topics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  #topics button:nth-last-child(2) { margin: 0; }
+  @media (min-height: 580px) {
+    .screen { position: sticky; top: 0; z-index: 1; }
+    #recording { max-height: 50vh; }
+  }
+}
+@media (max-width: 630px) {
+  #topics { grid-template-columns: 1fr; }
+  #watch nav, .screen { padding: 10px; }
+  #video-title { font-size: 15px; }
+  #topic { font-size: 13px; }
+  .player { margin: 10px 0; }
+}
 #video-error {
   position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; gap: 14px;
   padding: 12px; color: white; background: #15263e; text-align: center; font-size: 14px;

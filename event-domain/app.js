@@ -161,12 +161,54 @@ reader.addEventListener("load", () => {
 });
 
 const recording = byId("recording");
-recording.addEventListener("error", () => { byId("video-error").hidden = false; });
-window.addEventListener("pagehide", () => recording.pause());
-byId("retry-video").addEventListener("click", () => {
+const chapters = [
+  [0, "获取 Qoder 令牌并选模型"],
+  [32, "登录阿里云，选择 Team"],
+  [48, "创建 Sandbox 模板"],
+  [88, "获取 Team ID 和 API Key"],
+  [115, "创建 RAM 策略和角色"],
+  [162, "给角色授权"],
+  [188, "创建 FC Web 函数"],
+  [244, "粘贴环境变量"],
+  [273, "复制触发器公网地址"],
+  [290, "申请体验域名"],
+  [305, "体验 Agents API"],
+  [384, "清理资源"]
+];
+function reloadVideo() {
   byId("video-error").hidden = true;
   recording.load();
+}
+const topics = chapters.map(([start, title], index) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  const time = document.createElement("span");
+  time.textContent = Math.floor(start / 60) + ":" + String(start % 60).padStart(2, "0");
+  button.append(index < 10 ? String(index + 1).padStart(2, "0") + "　" + title : title, time);
+  button.addEventListener("click", () => {
+    if (recording.error) reloadVideo();
+    recording.currentTime = start;
+    markChapter();
+    recording.scrollIntoView({ block: "nearest" });
+    recording.play().catch(() => { /* Native controls remain available if play is interrupted. */ });
+  });
+  return button;
 });
+byId("topics").append(...topics);
+function markChapter() {
+  let index = chapters.length - 1;
+  while (index > 0 && chapters[index][0] > recording.currentTime) index--;
+  if (topics[index].hasAttribute("aria-current")) return;
+  byId("topics").querySelector("[aria-current]")?.removeAttribute("aria-current");
+  topics[index].setAttribute("aria-current", "step");
+  byId("topic").textContent = chapters[index][1];
+}
+markChapter();
+recording.addEventListener("timeupdate", markChapter);
+recording.addEventListener("seeking", markChapter);
+recording.addEventListener("error", () => { byId("video-error").hidden = false; });
+window.addEventListener("pagehide", () => recording.pause());
+byId("retry-video").addEventListener("click", reloadVideo);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) recording.pause();
 });
@@ -177,12 +219,13 @@ function showPage() {
   const watching = location.hash === "#video";
   const active = config ? "#config" : reading || watching ? location.hash : "#domain";
   byId("watch").hidden = !watching;
-  if (watching && !recording.hasAttribute("src")) recording.src = byId("original").href;
+  if (watching && !recording.hasAttribute("src")) recording.src = recording.dataset.src;
   if (!watching) recording.pause();
   settings.hidden = !config;
   byId("issuance").hidden = active !== "#domain";
   byId("reading").hidden = !reading;
   document.body.classList.toggle("reading", reading);
+  document.body.classList.toggle("watching", watching);
   if (reading && !reader.hasAttribute("src")) reader.src = "/guide";
   for (const tab of document.querySelectorAll(".steps a")) {
     if (tab.hash === active) tab.setAttribute("aria-current", "page");
