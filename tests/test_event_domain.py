@@ -128,6 +128,12 @@ class EventPlayTests(unittest.TestCase):
             conn.close.assert_called_once()
             self.sent = conn.request.call_args
             self.assertNotIn("private-marker", repr(self.sent))
+        if upstream is None or isinstance(upstream, Exception):
+            self.assertEqual(result["headers"]["X-Workshop-Source"], "relay")
+            for name in ("X-Workshop-Upstream-Status", "X-Workshop-Fc-Id", "X-Workshop-Request-Id"):
+                self.assertNotIn(name, result["headers"])
+        else:
+            self.assertEqual(result["headers"]["X-Workshop-Upstream-Status"], str(upstream.status))
         self.assertEqual(result["headers"]["Cache-Control"], "no-store")
         self.assertNotIn("private-marker", repr(result))
         return result
@@ -164,6 +170,7 @@ class EventPlayTests(unittest.TestCase):
         self.assertEqual(self.sent.kwargs["headers"], {**headers, "Content-Type": "application/json"})
         self.assertEqual(json.loads(self.sent.kwargs["body"]), body)
         self.assertEqual(result["statusCode"], 202)
+        self.assertEqual(result["headers"]["X-Workshop-Source"], "target")
         self.assertEqual(result["headers"]["X-Workshop-Fc-Id"], fc_id)
         self.assertEqual(result["headers"]["X-Workshop-Request-Id"], request_id)
         result = self.invoke({}, response(200, CONFIG, {"X-Request-ID": fc_id}))
@@ -181,6 +188,7 @@ class EventPlayTests(unittest.TestCase):
                                                "Content-Disposition": "private-marker", "X-Request-ID": "private-marker"})
             result = self.invoke({"path": path}, upstream)
             self.assertTrue(result["isBase64Encoded"])
+            self.assertEqual(result["headers"]["X-Workshop-Source"], "target")
             self.assertEqual(base64.b64decode(result["body"], validate=True), content)
             self.assertEqual(result["headers"]["Content-Disposition"], "attachment")
 
@@ -203,15 +211,37 @@ class EventPlayTests(unittest.TestCase):
             self.invoke(fields)
         self.assertEqual(self.invoke({}, body=" " * (2 * 1024 * 1024 + 1))["statusCode"], 413)
 
-    def test_no_redirects_replays_or_html(self):
-        for upstream in (response(307, {}, {"Location": "https://other.example.org"}), TimeoutError(), OSError(),
-                         response(200, b"<html>private-marker</html>"), response(200, [])):
+    def test_distinguishes_target_errors_from_relay_errors_without_replay(self):
+        payload = {"method": "POST", "path": self.root, "body": {}}
+        ids = {"X-Fc-Request-Id": "1-654321ab-012345-6789abcdef01", "X-Request-ID": "req_" + "a" * 32}
+        error = {"error": {"code": "serving_request_failed"}}
+        upstream = response(502, error, {**ids, "X-Workshop-Source": "relay", "X-Workshop-Upstream-Status": "200"})
+        result = self.invoke(payload, upstream)
+        self.assertEqual((result["statusCode"], json.loads(result["body"])), (502, error))
+        self.assertEqual(result["headers"]["X-Workshop-Source"], "target")
+        self.assertEqual(result["headers"]["X-Workshop-Fc-Id"], ids["X-Fc-Request-Id"])
+        self.assertEqual(result["headers"]["X-Workshop-Request-Id"], ids["X-Request-ID"])
+        for upstream, status, code in ((TimeoutError(), 504, "play_timeout"), (OSError(), 502, "play_unreachable")):
+            result = self.invoke(payload, upstream)
+            self.assertEqual((result["statusCode"], json.loads(result["body"])["error"]["code"]), (status, code))
+
+    def test_relay_preserves_target_trace_when_response_cannot_be_forwarded(self):
+        ids = {"X-Fc-Request-Id": "1-654321ab-012345-6789abcdef01", "X-Request-ID": "req_" + "a" * 32}
+        slow = response(200, {}, ids)
+        slow.read.side_effect = TimeoutError()
+        for upstream in (response(307, {}, {**ids, "Location": "https://private-marker.example.org"}),
+                         response(403, b"private-marker", ids), response(502, b"<html>private-marker</html>", ids),
+                         response(200, [], ids), slow):
             result = self.invoke({"method": "POST", "path": self.root, "body": {}}, upstream)
-            self.assertIn(result["statusCode"], (502, 504))
-            self.assertIsInstance(json.loads(result["body"])["error"]["code"], str)
+            self.assertEqual(result["statusCode"], 504 if upstream is slow else 502)
+            self.assertEqual(result["headers"]["X-Workshop-Source"], "relay")
+            self.assertEqual(result["headers"]["X-Workshop-Fc-Id"], ids["X-Fc-Request-Id"])
+            self.assertEqual(result["headers"]["X-Workshop-Request-Id"], ids["X-Request-ID"])
+            self.assertNotIn("Location", result["headers"])
         for raw, mime in ((b"<html/>", "text/html"), (b"x" * (1024 * 1024 + 1), "application/octet-stream")):
             result = self.invoke({"path": self.artifact + "/content"}, response(200, raw, {"Content-Type": mime}))
             self.assertEqual(result["statusCode"], 502)
+            self.assertEqual(result["headers"]["X-Workshop-Source"], "relay")
 
 
 class EventDomainTests(unittest.TestCase):

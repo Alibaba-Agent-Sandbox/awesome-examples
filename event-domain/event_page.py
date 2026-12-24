@@ -193,7 +193,9 @@ PLAY_ROUTES = {
 
 
 def play_error(status, code="invalid_play_request"):
-    return reply(status, {"error": {"code": code}})
+    result = reply(status, {"error": {"code": code}})
+    result["headers"]["X-Workshop-Source"] = "relay"
+    return result
 
 
 def play_route(method, path):
@@ -239,15 +241,21 @@ def play_response(response, path):
         if not isinstance(data, dict):
             return play_error(502, "play_invalid_response")
         result = reply(status, data)
-    # The workshop invocation also has its own FC request ID.
+    result["headers"]["X-Workshop-Source"] = "target"
+    return result
+
+
+def target_trace(response):
+    # Preserve the participant's status and request IDs even if reading the body fails.
+    headers = {"X-Workshop-Upstream-Status": str(response.status)}
     for header, pattern, target in (
         ("X-Fc-Request-Id", FC_REQUEST_ID, "X-Workshop-Fc-Id"),
         ("X-Request-ID", SERVING_REQUEST_ID, "X-Workshop-Request-Id"),
     ):
         value = response.getheader(header)
         if isinstance(value, str) and pattern.fullmatch(value):
-            result["headers"][target] = value
-    return result
+            headers[target] = value
+    return headers
 
 
 def play(evt, method):
@@ -296,17 +304,22 @@ def play(evt, method):
     # One request per call. Do not forward browser credentials, follow redirects or retry writes.
     timeout = 90 if method == "POST" and path == SESSIONS else 40
     conn = http.client.HTTPSConnection(match[1].lower(), timeout=timeout)
+    trace = {}
     try:
         conn.request(method, path, body=body, headers=headers)
-        return play_response(conn.getresponse(), path)
+        response = conn.getresponse()
+        trace = target_trace(response)
+        result = play_response(response, path)
     except TimeoutError:
-        return play_error(504, "play_timeout")
+        result = play_error(504, "play_timeout")
     except (OSError, http.client.HTTPException):
-        return play_error(502, "play_unreachable")
+        result = play_error(502, "play_unreachable")
     except (ValueError, RecursionError):
-        return play_error(502, "play_invalid_response")
+        result = play_error(502, "play_invalid_response")
     finally:
         conn.close()
+    result["headers"].update(trace)
+    return result
 
 
 def handler(event, context):
