@@ -5,6 +5,7 @@ const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright");
 const template = require("../shared/qoder-env.json");
 const pdf = "https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/QUICKSTART.pdf";
+const movie = "https://others-file-system.oss-cn-beijing.aliyuncs.com/qoder-agents-api.mov";
 const standard = { id: "mode-8c1e23a59a97435baf5fb5acd977e18e", name: "基础（Standard）" };
 const other = { id: "mode-" + "b".repeat(32), name: "Other model" };
 
@@ -62,14 +63,65 @@ async function checkGuideLinks(page, base) {
   await menu.nth(7).click();
   await page.waitForFunction(() => document.querySelector("#jump").value === "7");
   assert(await steps.nth(6).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
+  // The bottom item is the custom registry. The middle one opens the ACR picker.
+  assert((await guide.locator("main").innerText()).includes("使用自定义仓库中的镜像"));
+  const picker = guide.locator('img[src$="fc-runtime.png"]');
+  assert(await picker.evaluate(img => {
+    const box = getComputedStyle(img.parentElement, "::after");
+    const middle = (parseFloat(box.top) + img.height - parseFloat(box.bottom)) / 2;
+    return parseFloat(box.left) > img.width * 0.4 && middle > img.height * 0.59 && middle < img.height * 0.7;
+  }));
   await page.click('a[href="#config"]');
   await page.fill("#team", "keep-my-team");
-  await page.click('a[href="#guide"]');
+  await page.click('.steps a[href="#guide"]');
   assert(await steps.nth(6).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
   await menu.first().click();
   await guide.locator('a[href$="#config"]').click();
   await page.locator("#settings").waitFor();
   assert.equal(await page.inputValue("#team"), "keep-my-team");
+  await page.setViewportSize({ width: 360, height: 800 });
+}
+
+async function checkVideo(page, base, requests) {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const nav = page.locator(".steps a");
+  assert.deepEqual(await nav.allInnerTexts(), ["图文指南", "演示视频", "环境变量", "体验域名"]);
+  const widths = await nav.evaluateAll(tabs => tabs.map(t => t.getBoundingClientRect().width));
+  assert(Math.max(...widths) - Math.min(...widths) < 1);
+  await page.click('.steps a[href="#guide"]');
+  const link = page.frameLocator("#reader").locator('a[href$="#video"]');
+  await link.click();
+  await page.waitForURL(base + "/#video");
+  const retry = page.locator("#retry-video");
+  await retry.waitFor();
+  assert.equal(await page.locator(".steps [aria-current]").getAttribute("href"), "#video");
+  assert.equal(await page.getAttribute("#original", "href"), movie);
+  assert.equal(await page.getAttribute("#original", "target"), "_blank");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(requests, ["GET"]);
+  await retry.click();
+  await retry.waitFor();
+  assert.deepEqual(requests, ["GET", "GET"]);
+
+  // Observe pause calls even though a failed media request cannot start playback.
+  const video = page.locator("#recording");
+  await video.evaluate(v => {
+    v.pause = () => { v.dataset.paused = "yes"; };
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.hidden;
+  });
+  assert.equal(await video.getAttribute("data-paused"), "yes");
+  await video.evaluate(v => delete v.dataset.paused);
+  await page.click('#watch a[href="#guide"]');
+  await page.locator("#reading").waitFor();
+  assert.equal(await video.getAttribute("data-paused"), "yes");
+  await page.click('.steps a[href="#video"]');
+  await retry.waitFor();
+  await page.click('.steps a[href="#config"]');
+  await page.locator("#settings").waitFor();
+  assert.equal(await page.inputValue("#team"), "keep-my-team");
+  assert.equal(requests.length, 2);
   await page.setViewportSize({ width: 360, height: 800 });
 }
 
@@ -170,9 +222,17 @@ async function checkEnvironment(page, queries) {
     const queries = [];
     const unexpected = [];
     const assets = workshopPages();
+    const csp = assets["/"].headers["Content-Security-Policy"];
+    assert.equal(csp.split("; ").find(rule => rule.startsWith("media-src")), "media-src " + new URL(movie).origin);
+    assert(!assets["/guide"].headers["Content-Security-Policy"].includes(new URL(movie).origin));
+    const videoRequests = [];
     let answer;
     await page.context().route("**/*", route => {
       const req = route.request();
+      if (req.url() === movie) {
+        videoRequests.push(req.method());
+        return route.fulfill({ status: 403, body: "Unavailable" });
+      }
       if (req.url() === pdf) {
         return route.fulfill({ contentType: "text/html", body: "Guide fixture" });
       }
@@ -198,6 +258,10 @@ async function checkEnvironment(page, queries) {
     assert(await page.isVisible("#domain-form"));
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
     await checkGuideLinks(page, base);
+    assert.deepEqual(videoRequests, []);
+    await checkVideo(page, base, videoRequests);
+    assert.deepEqual(queries, []);
+    assert.deepEqual(posts, []);
     await checkEnvironment(page, queries);
     const input = page.locator("#endpoint");
     const submit = page.locator("#submit");
@@ -252,7 +316,7 @@ async function checkEnvironment(page, queries) {
     assert.equal(queries.length, 3);
     assert.equal(posts.length, 2);
     assert.deepEqual(unexpected, []);
-    console.log("Workshop fixtures PASS: guide links, opt-in models, local JSON, reset, domain isolation, errors, mobile layout and clipboard.");
+    console.log("Workshop fixtures PASS: guide links, lazy video and retry, opt-in models, local JSON, reset, domain isolation, errors, mobile layout and clipboard.");
   } finally {
     await browser.close();
   }

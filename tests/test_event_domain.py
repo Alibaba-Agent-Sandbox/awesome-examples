@@ -173,7 +173,7 @@ class EventDomainTests(unittest.TestCase):
         status, data = self.invoke({"endpoint": ENDPOINT}, response(200, CONFIG), failure)
         self.assert_error((status, data))
         self.assertEqual(status, 502)
-        for expected in ("域名管理", "执行角色", "权限", "EXAMPLE_NAME", "后缀", "HTTP 502",
+        for expected in ("域名管理", "执行角色", "权限", "fc:GetFunction", "同名角色", "EXAMPLE_NAME", "后缀", "HTTP 502",
                          "serving_request_failed", "FC Request ID", fc_id):
             self.assertIn(expected, data["error"])
         self.assertNotIn(serving_id, data["error"])
