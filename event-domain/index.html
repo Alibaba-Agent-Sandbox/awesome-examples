@@ -86,22 +86,32 @@
       </nav>
       <iframe id="reader" title="Qoder Agents API 现场部署指南"></iframe>
     </section>
-    <section id="watch" class="panel" aria-labelledby="video-title" hidden>
-      <div class="row">
-        <h2 id="video-title">Qoder Agents API 部署演示</h2>
-        <a id="original" href="https://others-file-system.oss-cn-beijing.aliyuncs.com/qoder-agents-api.mov" target="_blank" rel="noopener noreferrer">打开原片 ↗</a>
-      </div>
-      <div class="player">
-        <video id="recording" controls playsinline preload="metadata" aria-labelledby="video-title"></video>
-        <div id="video-error" hidden>
-          <div role="status">
-            <p>视频暂时无法播放</p>
-            <p>录屏可能尚未上传，或浏览器不支持 MOV。你可以先看图文指南。</p>
+    <section id="watch" aria-labelledby="video-title" hidden>
+      <div class="screen">
+        <div class="row">
+          <h2 id="video-title">Qoder Agents API 部署演示</h2>
+          <a id="original" href="https://others-file-system.oss-cn-beijing.aliyuncs.com/qoder-agents-api.mov" target="_blank" rel="noopener noreferrer">打开原片 ↗</a>
+        </div>
+        <div class="player">
+          <video id="recording" controls playsinline preload="metadata" aria-labelledby="video-title"
+                 data-src="https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-agents-api-cbd07d51.mp4"></video>
+          <div id="video-error" hidden>
+            <div role="status">
+              <p>视频暂时无法播放</p>
+              <p>请重试，或点击「打开原片」。</p>
+            </div>
+            <button id="retry-video" type="button">重新加载</button>
           </div>
-          <button id="retry-video" type="button">重新加载</button>
+        </div>
+        <div class="row">
+          <strong id="topic"></strong>
+          <a href="#guide">查看图文指南 →</a>
         </div>
       </div>
-      <a href="#guide">查看图文指南 →</a>
+      <nav aria-labelledby="topics-heading">
+        <h2 id="topics-heading">视频章节</h2>
+        <div id="topics"></div>
+      </nav>
     </section>
     <div id="settings" hidden>
       <div class="panel">
@@ -114,7 +124,8 @@
             <label for="pat">个人访问令牌 <small>QODER_PAT</small></label>
             <input id="pat" type="password" autocomplete="off" required placeholder="粘贴 Qoder PAT" aria-describedby="consent" spellcheck="false">
             <p class="hint" id="consent">点击授权后，新加坡活动服务只将 PAT 发给 Qoder 查询模型，不保存令牌，不发起推理。</p>
-            <button type="button" class="outline" id="lookup">授权并查询模型</button>
+            <button type="button" class="outline" id="lookup" aria-describedby="consent cleanup">授权并查询模型</button>
+            <p class="hint" id="cleanup">体验结束后，请删除本次创建的 <a href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-api-keys" target="_blank" rel="noopener noreferrer">Sandbox API Key</a>，并撤销 <a href="https://qoder.com/account/integrations" target="_blank" rel="noopener noreferrer">Qoder PAT</a>。</p>
             <p role="status" id="lookup-status"></p>
             <div class="row model-row">
               <label for="models">选择模型 <small>MODEL_NAME</small></label>

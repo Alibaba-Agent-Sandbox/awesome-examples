@@ -46,7 +46,7 @@ DOMAIN_HINTS = {
 
 def reply(status, data, mime="application/json", *, guide=False):
     ancestors = "'self'" if guide else "'none'"
-    media = "; media-src https://others-file-system.oss-cn-beijing.aliyuncs.com" if mime == "text/html" and not guide else ""
+    media = "; media-src https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com" if mime == "text/html" and not guide else ""
     return {
         "statusCode": status,
         "isBase64Encoded": False,
