@@ -78,6 +78,7 @@ const {chromium} = require('playwright');
     const [bundle] = await Promise.all([page.waitForEvent('download'), page.locator('a[download][href$="agents-api-guides.zip"]').click()]);
     assert.deepEqual(readFileSync(await bundle.path()), readFileSync('shared/serving/ui/guides/agents-api-guides.zip'));
     const [reading] = await Promise.all([page.waitForEvent('popup'), page.locator('a[href="/ui/guides/TRY-IMAGES.html"]').first().click()]);
+    reading.on('pageerror', e => errors.push(e.message));
     await reading.waitForLoadState();
     await reading.locator('img[src$="qoder-pat.webp"]').scrollIntoViewIfNeeded();
     assert(await reading.locator('img[src$="qoder-pat.webp"]').evaluate(img => img.complete && img.naturalWidth > 0));
@@ -135,10 +136,10 @@ const {chromium} = require('playwright');
 
     // A denied clipboard permission must still allow the exact template to be copied manually.
     await reading.setViewportSize({width: 390, height: 844});
-    await reading.goto(base + '/ui/guides/QUICKSTART.html');
-    await reading.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    await reading.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
       value: {writeText: async () => { throw new Error('Permission denied'); }}
     }));
+    await reading.reload();
     await reading.locator('#copy-env').click();
     assert.equal(await reading.evaluate(() => window.getSelection().toString()), env.trimEnd());
     await reading.locator('#role-account').fill(account);
@@ -149,6 +150,21 @@ const {chromium} = require('playwright');
       .replaceAll('REPLACE_ACCOUNT_ID', account).replace('functions/REPLACE_FUNCTION_NAME', 'functions/Demo_A')
       .replace('custom-domains/REPLACE_FUNCTION_NAME.', 'custom-domains/demo-a.'));
     await checkPermissionDownload('Demo_A', await reading.locator('#role-json').textContent());
+    assert(await reading.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+
+    // The event guide must work without an account ID, role ARN or policy generator.
+    await reading.goto(base + '/ui/guides/QUICKSTART.html');
+    assert.equal(await reading.locator('#role-builder, #role-account, #role-function').count(), 0);
+    for (const name of ['qoder-role-event.json', 'qoder-env.json']) {
+      const [file] = await Promise.all([reading.waitForEvent('download'), reading.locator(`a[download][href="${name}"]`).click()]);
+      assert.equal(file.suggestedFilename(), name);
+      assert.deepEqual(readFileSync(await file.path()), readFileSync(`shared/${name}`));
+    }
+    await reading.locator('#copy-env').click();
+    assert.equal(await reading.evaluate(() => window.getSelection().toString()), env.trimEnd());
+    await reading.evaluate(() => { navigator.clipboard.writeText = async value => { window.copied = value; }; });
+    await reading.locator('#copy-env').click();
+    assert.equal(await reading.evaluate(() => window.copied), env.trimEnd());
     assert(await reading.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await reading.close();
     assert.equal(writes.length, beforeDraft, 'reading/downloading guides must not create cloud resources');

@@ -100,7 +100,7 @@ Serving 按 `fc3-domain` 的流程获取验证挑战，创建临时验证函数�
 
 创建角色时选「云服务 → 函数计算/FC」，由 RAM 自动生成信任策略。手动设置专用角色的信任关系时，可[下载 FC 信任策略 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-role-trust.json)。如遇 `Role trust policy syntax error resource`，取消编辑并核对角色已信任 FC。下面的执行权限 JSON 保留 `Resource`，粘贴到 **「权限管理 → 权限策略 → 创建权限策略 → 脚本编辑」**，保存后在角色的「权限管理」中新增授权。
 
-隔离活动账号使用默认函数名 `agents-api-demo` 时，可直接复制[默认名策略 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-role-demo.json)。账号位为 `*`，杭州业务函数名固定，不覆盖 `agents-api-demo-1`。共用账号或自定义名称请[下载指南](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/agents-api-guides.zip)，解压后用浏览器打开 `QUICKSTART.html` 第四步，粘贴角色 ARN 并填写函数名，在本地下载或复制专用策略。
+隔离活动账号使用默认函数名 `agents-api-demo` 时，可直接复制[默认名策略 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-role-demo.json)。账号位为 `*`，杭州业务函数名固定，不覆盖 `agents-api-demo-1`。共用账号或自定义名称请[下载指南](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/agents-api-guides.zip)，解压后用浏览器打开 `TRY-IMAGES.html` 第 4.2 节，粘贴角色 ARN 并填写函数名，在本地下载或复制专用策略。
 
 手工使用[最小权限策略](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-role-minimal.json)时，替换全部 `REPLACE_ACCOUNT_ID` 和 `REPLACE_FUNCTION_NAME`。**修改函数名后同步修改 `EXAMPLE_NAME` 和策略中的函数、域名**。域名中的函数名用小写，且将下划线改为连字符。策略中的阿里云账号 ID 与环境变量 `SANDBOX_TEAM_ID` 分开填写。后者从 Sandbox「管理 Team」复制，必须与 API Key 和模板属于同一 Team。
 

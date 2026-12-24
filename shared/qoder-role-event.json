@@ -1,0 +1,21 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "sandbox:ListTemplates",
+        "fc:GetFunction",
+        "fc:CreateFunction",
+        "fc:DeleteFunction",
+        "fc:GetService",
+        "fc:CreateService",
+        "fc:CreateTrigger",
+        "fc:DeleteTrigger",
+        "fc:GetCustomDomain",
+        "fc:CreateCustomDomain"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
