@@ -1,8 +1,8 @@
 # Qoder Agents API 现场部署指南
 
-**[先下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)**，用本地纯文本编辑器打开。接下来都在这份文件里填写环境变量。
+打开活动页 [https://event.serverless-sandbox.com/#config](https://event.serverless-sandbox.com/#config)，边操作边填，第八步复制 JSON。请勿刷新。
 
-每拿到一个值，就替换对应字段右侧双引号里的内容。保留引号和逗号，第八步再整份粘贴到 FC。
+[下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json) · 下方是填写示例，`MODEL_NAME` 以第一步的选择为准。
 
 ```json
 {
@@ -19,13 +19,15 @@
 }
 ```
 
-## 第一步　获取 Qoder 个人访问令牌
+## 第一步　获取 Qoder 令牌并选择模型
 
 登录 [Qoder 服务集成](https://qoder.com/account/integrations)，点击 **创建个人访问令牌**。复制创建时显示的完整令牌，供会话中的 Sandbox 使用。
 
-**填入本地 JSON**　找到 `QODER_PAT`，将 `REPLACE_YOUR_QODER_PAT` 替换为刚复制的令牌，只粘贴令牌值。
-
 ![在个人访问令牌区域点击创建个人访问令牌](images/experience/qoder-pat.webp)
+
+回到活动页，将令牌粘贴到 **个人访问令牌**（`QODER_PAT`）。点击 **授权并查询模型**，在下拉列表选择模型，页面自动填入 `MODEL_NAME`。查询时 PAT 经新加坡活动服务发给 Qoder，服务不保存令牌。
+
+![点击授权并查询模型，然后在下拉列表选择模型](images/experience/event-models.png)
 
 ## 第二步　登录阿里云，选择 Team
 
@@ -41,7 +43,7 @@
 
 点击 [创建模板](https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates/create)，选择 **自定义创建**。模板名称填 `qoder-agents-demo`，规格选 **2 核、4 GB 内存、15 GB 磁盘**。
 
-**核对本地 JSON**　`SANDBOX_TEMPLATE_NAME` 已填 `qoder-agents-demo`。如有改名，填实际模板名。
+回到活动页核对 **模板名称**（`SANDBOX_TEMPLATE_NAME`），如有改名，填实际模板名。
 
 ![选择自定义创建，填写模板名称并调整资源规格](images/experience/sandbox-form.png)
 
@@ -73,7 +75,7 @@ curl -fsS http://127.0.0.1:8080/health
 
 打开 [极速版 → Team 管理](https://console.aliyun.com/sandbox/cn-hangzhou/flash/teams)，找到第二步使用的 Team。**第一行是名称，第二行是 ID**。点击第二行右侧的复制图标。若图标没有显示，点一下 ID，再按一次 Tab 键。
 
-**填入本地 JSON**　将 `SANDBOX_TEAM_ID` 的值替换为刚复制的完整 ID。
+回到活动页，将完整 ID 粘贴到 **Team ID**（`SANDBOX_TEAM_ID`）。
 
 ![在 Team 名称下方第二行复制完整 Team ID](images/experience/team-id-live.png)
 
@@ -82,7 +84,7 @@ curl -fsS http://127.0.0.1:8080/health
 - 已有可用的 Key，点击 **Access Key** 右侧的复制图标，即可复制完整值。
 - 首次使用，点击 **创建 API Key**，描述填 `Qoder 体验`，过期时间选在活动结束后。来源 IP 和 VPC 均选「不限制」，点击 **创建**，复制完整值。
 
-**填入本地 JSON**　将 `SANDBOX_API_KEY` 的值替换为刚复制的 Key。
+回到活动页，将完整 Key 粘贴到 **Sandbox API Key**（`SANDBOX_API_KEY`）。
 
 ![在 API Keys 页创建 API Key 或复制已有的 Access Key](images/experience/team-key-live.png)
 
@@ -134,7 +136,7 @@ curl -fsS http://127.0.0.1:8080/health
 | 运行环境 | 自定义镜像 → 使用 ACR 中的镜像 |
 | 启动命令 / 监听端口 / 执行超时 | 默认模式 / **8080** / **120 秒** |
 
-**核对本地 JSON**　`EXAMPLE_NAME` 必须和「函数名称」完全一致。若函数改名或多了后缀，请同步修改。
+回到活动页核对 **函数名称**（`EXAMPLE_NAME`）。若 FC 中改名或多了后缀，请同步修改。
 
 ![运行环境选择自定义镜像，再点使用 ACR 中的镜像](images/experience/fc-runtime.png)
 
@@ -150,7 +152,9 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 ## 第八步　把填好的环境变量粘贴到 FC
 
-打开第一步前下载的环境变量文件，搜索 `REPLACE_`，确认没有剩余占位符。复制整份 JSON，包含首尾大括号。
+回到活动页，保留 **开启体验页** 和 **允许申请域名** 两项勾选，点击 **复制环境变量 JSON**。
+
+![核对开关并复制完整 JSON](images/experience/event-copy.png)
 
 展开 **高级配置 → 更多配置 → 环境变量**。选 **使用 JSON 格式编辑**，全选替换 `{}`，点 **格式化 → 创建**。
 
@@ -170,9 +174,9 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 ## 第十步　打开体验页并运行示例
 
-打开 [活动域名申请页](https://event.serverless-sandbox.com/)，原样粘贴公网地址。点击 **生成体验域名 → 打开体验页**。域名有效期 **24 小时**。
+回到活动页，点击 [申请体验域名](https://event.serverless-sandbox.com/#domain)，原样粘贴公网地址。点击 **生成体验域名 → 打开体验页**。域名有效期 **24 小时**。
 
-![在活动页面粘贴 HTTP 触发器公网地址](images/experience/event-domain.png)
+![在活动页面粘贴 HTTP 触发器公网地址](images/experience/event-issue.png)
 
 1. 点击 **试试：分析销售数据**，再点 **发送**。首条消息会自动启动 Sandbox。
 2. 等待任务完成，下载 `summary.json`，核对合计 **38**、天数 **3**。

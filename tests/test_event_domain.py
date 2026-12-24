@@ -26,6 +26,79 @@ def response(status, data, headers=None):
     return result
 
 
+class EventModelTests(unittest.TestCase):
+    def invoke(self, upstream=None, *, pat="fixture-pat", **changes):
+        event = {"rawPath": "/api/models", "requestContext": {"http": {"method": "POST"}},
+                 "headers": {"Content-Type": "application/json; charset=utf-8", "Origin": ORIGIN,
+                             "Authorization": "private-header", "Cookie": "private-header"},
+                 "body": json.dumps({"pat": pat}), **changes}
+        with patch.dict(os.environ, EVENT_ORIGIN=ORIGIN), patch("http.client.HTTPSConnection") as connect:
+            conn = connect.return_value
+            conn.getresponse.side_effect = [upstream]
+            result = page.handler(json.dumps(event), None)
+        if upstream is None:
+            connect.assert_not_called()
+        else:
+            connect.assert_called_once()
+            self.assertEqual(connect.call_args.args, ("api.qoder.com",))
+            self.assertGreater(connect.call_args.kwargs["timeout"], 0)
+            conn.request.assert_called_once_with("GET", "/api/v1/cloud/models",
+                                                 headers={"Authorization": "Bearer " + pat})
+            conn.close.assert_called_once()
+        self.assertEqual(result["headers"]["Cache-Control"], "no-store")
+        self.assertNotIn(pat, repr(result))
+        self.assertNotIn("private-marker", repr(result))
+        data = json.loads(result["body"])
+        if result["statusCode"] != 200:
+            self.assertEqual(set(data), {"error"})
+            self.assertRegex(data["error"], r"[\u4e00-\u9fff]")
+        return result["statusCode"], data
+
+    def test_projects_enabled_models_for_this_pat_only(self):
+        first = {"id": "mode-1", "display_name": "基础（Standard）", "is_enabled": True,
+                 "extra": "private-marker"}
+        ignored = [None, {"id": "incomplete"}, {**first, "id": None}, {**first, "display_name": " "},
+                   {**first, "id": "fixture-pat"}, {**first, "display_name": "reflected fixture-pat"},
+                   *({**first, "source": s} for s in ("user", "custom", "unknown", [])),
+                   *({**first, "is_enabled": v} for v in ("false", 1, False, None))]
+        entries = [first, {**first, "id": "mode-2", "source": None},
+                   {**first, "id": "ultimate", "source": "system"}, *ignored]
+        upstream = response(200, {"data": entries, "has_more": False, "other": "private-marker"})
+        self.assertEqual(self.invoke(upstream), (200, {"models": [
+            {"id": entry, "name": first["display_name"]} for entry in ("mode-1", "mode-2", "ultimate")]}))
+        upstream.read.assert_called_once_with(page.CATALOG_LIMIT + 1)
+        other = {"id": "mode-3", "display_name": "Pro", "is_enabled": True, "source": "organization"}
+        body = base64.b64encode(b'{"pat":"second-pat"}').decode()
+        self.assertEqual(self.invoke(response(200, {"data": [other]}), pat="second-pat",
+                                     isBase64Encoded=True, body=body),
+                         (200, {"models": [{"id": "mode-3", "name": "Pro"}]}))
+        for entries in ([], ignored):
+            self.assertEqual(self.invoke(response(200, {"data": entries}))[0], 422)
+
+    def test_bad_model_requests_never_leave_the_workshop(self):
+        for pat in (None, [], 12, "", "a b", "a\r\nb", "a\x00", "令牌", "a" * 1025):
+            self.assertEqual(self.invoke(body=json.dumps({"pat": pat}))[0], 400)
+        for body in ("", "{", "[]", "{}", json.dumps({"endpoint": ENDPOINT}),
+                     json.dumps({"pat": "fixture-pat", "endpoint": ENDPOINT})):
+            self.assertEqual(self.invoke(body=body)[0], 400)
+        self.assertEqual(self.invoke(body="?", isBase64Encoded=True)[0], 400)
+        self.assertEqual(self.invoke(rawQueryString="pat=fixture-pat")[0], 400)
+        self.assertEqual(self.invoke(requestContext={"http": {"method": "GET"}})[0], 405)
+        self.assertEqual(self.invoke(headers={"Origin": ORIGIN, "Content-Type": "text/plain"})[0], 415)
+        for origin in ("", "https://other.example.org", "http://workshop.example.org"):
+            self.assertEqual(self.invoke(headers={"Origin": origin, "Content-Type": "application/json"})[0], 403)
+        self.assertEqual(self.invoke(rawPath="/api/domain",
+                                     body=json.dumps({"pat": "fixture-pat", "endpoint": ENDPOINT}))[0], 400)
+
+    def test_catalog_failures_and_redirects_are_sanitized_without_retries(self):
+        for status in (401, 403, 429, 302, 307, 503):
+            result = self.invoke(response(status, {"error": "private-marker"}, {"Location": ENDPOINT}))
+            self.assertEqual(result[0], status if status in (401, 403, 429) else 502)
+        for failure in (OSError("private-marker"), TimeoutError("private-marker"), response(200, b"private-marker"),
+                        response(200, {"data": {}}), response(200, b" " * page.CATALOG_LIMIT + b'{"data":[]}')):
+            self.assertEqual(self.invoke(failure)[0], 504 if isinstance(failure, TimeoutError) else 502)
+
+
 class EventDomainTests(unittest.TestCase):
     def invoke(self, payload, *replies, encoded=False, content_type="application/json", origin=ORIGIN):
         body = json.dumps(payload)

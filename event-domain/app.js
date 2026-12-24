@@ -93,3 +93,185 @@ document.getElementById("copy").addEventListener("click", async () => {
   }
   feedback.textContent = copied ? "网址已复制" : "已选中网址，请手动复制。";
 });
+
+// Keep the credential-bearing form separate from the public trigger form.
+// Only a deliberate lookup sends the PAT. No draft goes into browser storage.
+const byId = id => document.getElementById(id);
+const settings = byId("settings");
+const pat = byId("pat");
+const lookup = byId("lookup");
+const models = byId("models");
+const manual = byId("manual");
+const modelId = byId("model-id");
+const chosen = byId("chosen");
+const configStatus = byId("config-status");
+const lookupStatus = byId("lookup-status");
+const standard = "mode-8c1e23a59a97435baf5fb5acd977e18e";
+let pending;
+
+function showPage() {
+  const config = location.hash === "#config" || location.hash === "#models";
+  settings.hidden = !config;
+  byId("issuance").hidden = config;
+  for (const tab of document.querySelectorAll(".steps a")) {
+    if (tab.hash === (config ? "#config" : "#domain")) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange", showPage);
+showPage();
+
+function notice(node, message = "", failed = false) {
+  node.textContent = message;
+  node.classList.toggle("failed", failed);
+}
+
+function selection() {
+  const id = models.hidden ? modelId.value.trim() : models.value;
+  chosen.textContent = id;
+  byId("selected").hidden = !id || models.hidden;
+  notice(byId("id-feedback"));
+  notice(configStatus);
+  return id;
+}
+
+function resetModels() {
+  pending?.abort();
+  pending = undefined;
+  manual.disabled = lookup.disabled = false;
+  models.replaceChildren(new Option("请先查询模型", ""));
+  models.disabled = true;
+  modelId.value = "";
+  notice(lookupStatus);
+  selection();
+}
+function manualMode(on) {
+  lookupStatus.hidden = on;
+  models.hidden = on;
+  modelId.hidden = !on;
+  manual.textContent = on ? "从列表选择" : "手动填 ID";
+  document.querySelector(".model-row label").htmlFor = on ? "model-id" : "models";
+  selection();
+}
+models.addEventListener("change", selection);
+manual.addEventListener("click", () => {
+  manualMode(!models.hidden);
+  if (models.hidden) modelId.focus();
+});
+pat.addEventListener("input", resetModels);
+settings.addEventListener("input", () => {
+  notice(configStatus);
+  byId("switch-warning").hidden = byId("ui-on").checked && byId("domain-on").checked;
+});
+
+lookup.addEventListener("click", async () => {
+  if (pending) return;
+  if (!pat.value.trim()) {
+    lookupStatus.hidden = false;
+    notice(lookupStatus, "请先粘贴 Qoder PAT。", true);
+    pat.focus();
+    return;
+  }
+  resetModels();
+  manualMode(false);
+  manual.disabled = lookup.disabled = true;
+  notice(lookupStatus, "正在查询当前账号的模型…");
+  const controller = new AbortController();
+  pending = controller;
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch("/api/models", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({pat: pat.value.trim()}), redirect: "error", credentials: "omit",
+      signal: controller.signal, cache: "no-store"
+    });
+    const data = await response.json();
+    if (pending !== controller) return;
+    if (!response.ok) {
+      notice(lookupStatus, data.error || "查询失败，请重试。", true);
+      return;
+    }
+    if (!data.models?.length) {
+      notice(lookupStatus, "未查到可用模型，请检查账号权限。", true);
+      return;
+    }
+    models.replaceChildren(new Option("请选择本次体验的模型", ""));
+    for (const {id, name} of data.models) models.add(new Option(name, id));
+    models.disabled = false;
+    if (data.models.some(m => m.id === standard)) models.value = standard;
+    notice(lookupStatus, "查到 " + data.models.length + " 个模型，请在下方确认选择。");
+    selection();
+  } catch {
+    if (pending === controller) notice(lookupStatus, "暂时无法查询模型，请稍后重试。", true);
+  } finally {
+    clearTimeout(timer);
+    if (pending === controller) {
+      pending = undefined;
+      manual.disabled = lookup.disabled = false;
+    }
+  }
+});
+
+byId("copy-id").addEventListener("click", async () => {
+  const id = chosen.textContent;
+  try {
+    await navigator.clipboard.writeText(id);
+    if (chosen.textContent === id) notice(byId("id-feedback"), "已复制模型 ID。");
+  } catch {
+    if (chosen.textContent !== id) return;
+    window.getSelection().selectAllChildren(chosen);
+    notice(byId("id-feedback"), "已选中模型 ID，请手动复制。");
+  }
+});
+
+function environment() {
+  const fields = {
+    QODER_PAT: pat, MODEL_NAME: models.hidden ? modelId : models,
+    SANDBOX_TEMPLATE_NAME: byId("template-name"), SANDBOX_TEAM_ID: byId("team"),
+    SANDBOX_API_KEY: byId("key"), EXAMPLE_NAME: byId("function-name")
+  };
+  const values = {AGENT_ID: "qoder", SANDBOX_REGION: "cn-hangzhou"};
+  for (const [key, field] of Object.entries(fields)) {
+    if (!field.value.trim()) {
+      notice(configStatus, key === "MODEL_NAME" ? "请查询并选择模型，或手动填入模型 ID。" : "请填写 " + key + "。", true);
+      (field.disabled ? pat : field).focus();
+      return;
+    }
+    values[key] = field.value.trim();
+  }
+  values.AGENTS_API_UI_ENABLED = String(byId("ui-on").checked);
+  values.AGENTS_API_DOMAIN_ENABLED = String(byId("domain-on").checked);
+  return JSON.stringify(values, null, 2);
+}
+byId("copy-json").addEventListener("click", async () => {
+  const text = environment();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    notice(configStatus, "已复制完整 JSON。请在 FC「环境变量」里选择 JSON 格式并粘贴。");
+  } catch {
+    notice(configStatus, "浏览器未允许复制，请下载 JSON 后用文本编辑器打开。", true);
+  }
+});
+byId("save-json").addEventListener("click", () => {
+  const text = environment();
+  if (!text) return;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text + "\n"], {type: "application/json"}));
+  link.download = "qoder-fc-env.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  notice(configStatus, "已生成 qoder-fc-env.json，请妥善保存。");
+});
+
+function clearSettings() {
+  for (const input of settings.querySelectorAll("input")) {
+    if (input.type === "checkbox") input.checked = input.defaultChecked;
+    else input.value = input.defaultValue;
+  }
+  byId("switch-warning").hidden = true;
+  manualMode(false);
+  resetModels();
+}
+byId("reset").addEventListener("click", clearSettings);
+window.addEventListener("pagehide", clearSettings);
