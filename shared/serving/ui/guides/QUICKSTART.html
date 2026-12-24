@@ -65,7 +65,7 @@
 <p><strong>复制 Sandbox API Key → 填入 FC 的 <code>SANDBOX_API_KEY</code></strong></p>
 <p>回到左侧下拉框，选中同一个 Team → <strong>「API Keys」</strong>。找到已启用且未过期的 Key，鼠标移到第一列「Access Key」，点击旁边的复制图标取得完整值。若图标未显示，可用 Tab 键移到复制按钮。不要手工选中带星号的掩码。</p>
 <p><img src="images/experience/team-key.png" alt="复制同一个 Team 下 Access Key 旁的完整值"></p>
-<p>如果没有可用 Key，请有权限的管理员按<a href="TRY-IMAGES.html#23-%E8%8E%B7%E5%8F%96-team-id-%E5%92%8C-sandbox-api-key">创建 API Key 的说明</a>创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。</p>
+<p>如果没有可用 Key，请有权限的管理员按<a href="TRY-IMAGES.html#23-%E8%8E%B7%E5%8F%96-team-id-%E5%92%8C-sandbox-api-key">完整版第 2.3 节</a>创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。</p>
 <h2 id="第四步创建-fc-web-函数">第四步：创建 FC Web 函数</h2>
 <p>打开 <a href="https://fcnext.console.aliyun.com/cn-hangzhou/functions">FC 函数列表</a>，确认地域为 <strong>华东 1（杭州）</strong>，点击 <strong>「创建函数」→「Web 函数」→「创建 Web 函数」</strong>。</p>
 <h3 id="填写函数名称和规格">填写函数名称和规格</h3>
@@ -123,21 +123,24 @@
 <p>已有两个函数时，给它们分别绑定各自的角色。请勿把带 <code>-1</code> 的专用策略挂到原角色上。</p>
 <h4 id="1-在-ram-创建角色">1. 在 RAM 创建角色</h4>
 <p>请有权限的管理员打开 <a href="https://ram.console.aliyun.com/">RAM 控制台</a> →「身份管理」→「角色」→「创建角色」。信任主体类型选 <strong>「云服务」</strong>，名称选 <strong>「函数计算/FC」</strong>，点击「确定」。角色名称填上表第二列的名字，再点「确定」。</p>
+<p>RAM 自动生成信任策略。已信任 FC 就无需编辑。手动设置专用角色时才用 <a href="qoder-role-trust.json" download>FC 信任策略 JSON</a>。</p>
+<p><strong>看到 <code>Role trust policy syntax error resource</code>？</strong> 取消当前编辑，保留原信任策略。保留权限文件中的 <code>Resource</code>，转到下方「创建权限策略」。</p>
 <p><img src="images/experience/ram-arn.png" alt="在 RAM 角色基本信息中复制完整 ARN"></p>
 <p>图中「策略 A」的账号数字供手工填写模板时使用。网页生成策略时，建议点右侧「复制」获取<strong>完整 ARN</strong>。</p>
-<h4 id="2-复制一份权限策略">2. 复制一份权限策略</h4>
+<h4 id="2-下载一份执行权限策略">2. 下载一份执行权限策略</h4>
 <ul>
-<li><strong>隔离的活动账号，函数名正好是 <code>agents-api-demo</code></strong>。打开<a href="qoder-role-demo.json" download>默认名策略 JSON</a>，全选复制，内容无需修改。账号位 <code>*</code> 匹配任意账号。此策略不包含 <code>agents-api-demo-1</code>。</li>
-<li><strong>函数改过名，或账号里有其他业务</strong>。用网页版或<a href="https://github.com/Alibaba-Agent-Sandbox/awesome-examples/raw/refs/heads/main/shared/serving/ui/guides/agents-api-guides.zip">下载离线指南</a>，解压后打开 <code>QUICKSTART.html</code> 第四步。输入实际函数名，粘贴上图的完整角色 ARN，点击「复制专用策略」。只需这两项，切勿填密钥。<a href="TRY-IMAGES.html#42-%E5%A4%8D%E5%88%B6%E5%87%BD%E6%95%B0%E6%89%A7%E8%A1%8C%E7%AD%96%E7%95%A5">手工填写方法</a></li>
+<li><strong>隔离的活动账号，函数名正好是 <code>agents-api-demo</code></strong>。下载<a href="qoder-role-demo.json" download>默认函数权限 JSON</a>，用文本编辑器打开并全选复制。账号位 <code>*</code> 匹配任意账号。此策略不包含 <code>agents-api-demo-1</code>。</li>
+<li><strong>函数改过名，或账号里有其他业务</strong>。用网页版或<a href="https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/agents-api-guides.zip">下载离线指南</a>，解压后打开 <code>QUICKSTART.html</code> 第四步。输入实际函数名，粘贴上图的完整角色 ARN，点击「下载权限 JSON」或「复制专用策略」。请勿填密钥。<a href="TRY-IMAGES.html#42-%E5%A4%8D%E5%88%B6%E5%87%BD%E6%95%B0%E6%89%A7%E8%A1%8C%E7%AD%96%E7%95%A5">手工填写方法见完整版第 4.2 节</a></li>
 </ul>
 <section class="role-builder" id="role-builder" hidden aria-label="生成函数执行策略">
-  <strong>杭州 · FC 函数执行策略</strong>
+  <strong>杭州 · FC 函数执行权限</strong>
+  <p>在 RAM 打开「权限管理 → 权限策略 → 创建权限策略 → 脚本编辑」。请保留 Resource，勿粘贴到角色的「信任策略」。</p>
   <div class="role-fields">
     <label>函数名称<input id="role-function" value="agents-api-demo" autocomplete="off" spellcheck="false"></label>
     <label>完整角色 ARN 或账号 ID<input id="role-account" placeholder="粘贴 RAM 角色详情中的 ARN" autocomplete="off" spellcheck="false"></label>
   </div>
   <p id="role-scope" aria-live="polite"></p>
-  <div class="env-actions"><button id="copy-role" type="button">复制默认名策略</button><span id="role-status" role="status"></span></div>
+  <div class="env-actions"><button id="copy-role" type="button">复制默认名策略</button><button id="download-role" type="button">下载权限 JSON</button><span id="role-status" role="status"></span></div>
   <details id="role-preview"><summary>查看权限策略 JSON</summary><pre><code id="role-json"></code></pre></details>
   <template id="role-minimal">{
   &quot;Version&quot;: &quot;1&quot;,
@@ -167,13 +170,13 @@
      ]}
   ]
 }</template>
-</section><h4 id="3-把策略授给角色">3. 把策略授给角色</h4>
+</section><h4 id="3-创建权限策略授权给角色">3. 创建权限策略，授权给角色</h4>
 <ol>
 <li>RAM →「权限管理」→「权限策略」→「创建权限策略」→ <strong>「脚本编辑」</strong>。全选替换默认内容，粘贴上一步的 JSON，点「确定」。策略名填上表第三列的名字，再点「确定」。</li>
 <li>RAM →「身份管理」→「角色」→ 刚创建的角色 →「权限管理」→ <strong>「新增授权」</strong>。选「账号级别」，确认授权主体是该角色。在「自定义策略」中搜索并勾选刚创建的策略，点击「确认新增授权」。返回角色页面，检查策略已在列表中。</li>
 </ol>
 <h4 id="4-在-fc-绑定角色">4. 在 FC 绑定角色</h4>
-<p>新建函数在 <strong>「高级配置 → 权限 → 函数角色」</strong> 选上表第二列对应的角色。已有函数进入「配置」→「高级配置」右侧「编辑」→「权限」→「函数角色」，选好后点「部署」。若提示缺少 <code>ram:PassRole</code>，请管理员<a href="TRY-IMAGES.html#44-%E7%AE%A1%E7%90%86%E5%91%98%E7%A1%AE%E8%AE%A4%E9%83%A8%E7%BD%B2%E8%80%85%E5%8F%AF%E4%BB%A5%E5%88%9B%E5%BB%BA%E8%B5%84%E6%BA%90%E5%B9%B6%E7%BB%91%E5%AE%9A%E8%A7%92%E8%89%B2">给操作控制台的身份授权</a>。</p>
+<p>新建函数在 <strong>「高级配置 → 权限 → 函数角色」</strong> 选上表第二列对应的角色。已有函数进入「配置」→「高级配置」右侧「编辑」→「权限」→「函数角色」，选好后点「部署」。若提示缺少 <code>ram:PassRole</code>，请管理员<a href="TRY-IMAGES.html#44-%E7%AE%A1%E7%90%86%E5%91%98%E7%A1%AE%E8%AE%A4%E9%83%A8%E7%BD%B2%E8%80%85%E5%8F%AF%E4%BB%A5%E5%88%9B%E5%BB%BA%E8%B5%84%E6%BA%90%E5%B9%B6%E7%BB%91%E5%AE%9A%E8%A7%92%E8%89%B2">按完整版第 4.4 节给部署者授权</a>。</p>
 <p><img src="images/experience/fc-role.png" alt="FC 高级配置内展开权限，选中函数角色，核对下方权限策略"></p>
 <p><strong>「函数角色」填整串 ARN</strong>，从 <code>acs:ram::</code> 一直复制到角色名末尾。请勿填账号数字或粘贴策略 JSON。</p>
 <h3 id="配置网络和其他选项">配置网络和其他选项</h3>
@@ -275,7 +278,7 @@
 </tr>
 </tbody></table></div>
 <p><strong>函数改名示例</strong>　如果 FC 显示 <code>agents-api-demo-1</code>，将第 3 行改为 <code>&quot;EXAMPLE_NAME&quot;: &quot;agents-api-demo-1&quot;,</code>。给这个函数绑定覆盖 <code>agents-api-demo-1</code> 及其域名的专用角色，再部署。原有域名绑定不会自动迁移。</p>
-<p>确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">模型查询方法</a>取得可用模型的 <code>value</code>，填入 <code>MODEL_NAME</code>。</p>
+<p>确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按<a href="TRY-IMAGES.html#24-%E8%8E%B7%E5%8F%96-qoder-pat-%E5%92%8C%E6%A8%A1%E5%9E%8B-id">完整版第 2.4 节</a>取得可用模型的 <code>value</code>，填入 <code>MODEL_NAME</code>。</p>
 <p>搜索 <code>REPLACE_</code>，确认没有遗留占位符。角色 ARN 只填在第四步的「函数角色」，环境变量无需添加阿里云账号 ID 或云 AK/SK。本例使用 <code>QODER_PAT</code>，不要同时配置 <code>QODER_SERVICE_ACCOUNT_KEY</code>。点击 <strong>「创建」</strong>。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 <code>EXAMPLE_NAME</code> 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。</p>
 <h2 id="第六步开启-http-访问">第六步：开启 HTTP 访问</h2>
 <p>进入函数详情的 <strong>「触发器」</strong> 页签，找到自动创建的 <strong><code>defaultTrigger</code></strong>，点击右侧 <strong>「编辑」</strong>，按下表修改，<strong>先复制公网地址，再点击「确定」</strong>。</p>
@@ -326,7 +329,7 @@
 <pre><code class="language-bash">curl -sS -m 120 -X POST &quot;TRIGGER_URL/v1/agents/preview-domain&quot;
 </code></pre>
 <p>复制返回 JSON 中的完整 <strong><code>url</code></strong> 到浏览器打开，保留返回的 <code>http://</code> 和 <code>/ui</code>。</p>
-<p>打开链接应看到 Qoder 在线体验页。在杭州 FC「域名管理」核对路由的函数名和版本 <code>LATEST</code>。若申请失败，先查有无绑定，再检查第四步中<strong>实际绑定的角色及其策略里的函数名</strong>。域名到期后可重新申请，云资源需手动释放。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明</a></p>
+<p>打开链接应看到 Qoder 在线体验页。在杭州 FC「域名管理」核对路由的函数名和版本 <code>LATEST</code>。若申请失败，先查有无绑定，再检查第四步中<strong>实际绑定的角色及其策略里的函数名</strong>。域名到期后可重新申请，云资源需手动释放。<a href="TRY-IMAGES.html#62-%E7%94%B3%E8%AF%B7%E5%B9%B6%E7%BB%91%E5%AE%9A%E5%9F%9F%E5%90%8D">域名与 HTTPS 说明见完整版第 6.2 节</a></p>
 <h2 id="第八步完成两轮-qoder-对话">第八步：完成两轮 Qoder 对话</h2>
 <p>打开网页后，进入 <strong>「在线体验」</strong>，确认显示 <strong>「已连接」</strong>，点击 <strong>「试试：分析销售数据」</strong>。页面会准备 <code>sales.csv</code>；在「保存产物」填写 <code>summary.json, report.md, chart.svg</code>。</p>
 <p>在任务框粘贴以下内容，点击 <strong>「发送」</strong>：</p>
@@ -336,7 +339,7 @@
 写入 outputs/chart.svg，生成包含合计文字的柱状图。
 实际执行代码并保存三个文件，最终用 Markdown 表格展示结果。
 </code></pre>
-<p>若发送时提示 <code>502 · sandbox_control_failed</code>，按第三步核对 Team ID、Key 和模板，再检查第四步的角色权限。<a href="TRY-IMAGES.html#9-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98%E4%B8%8E%E6%A3%80%E6%9F%A5%E4%BD%8D%E7%BD%AE">查看排查步骤</a></p>
+<p>若发送时提示 <code>502 · sandbox_control_failed</code>，按第三步核对 Team ID、Key 和模板，再检查第四步的角色权限。<a href="TRY-IMAGES.html#9-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98%E4%B8%8E%E6%A3%80%E6%9F%A5%E4%BD%8D%E7%BD%AE">排查步骤见完整版第 9 节</a></p>
 <p>等待完成，下载右侧的三个产物：JSON 应为 <code>total=38</code>、<code>days=3</code>，报告与图表的合计应为 <code>38</code>。</p>
 <p>保持当前会话和「保存产物」，粘贴以下内容，再点击 <strong>「发送」</strong>：</p>
 <pre><code class="language-text">继续使用当前工作区。在 inputs/sales.csv 中新增第 4 天，units 为 5，
