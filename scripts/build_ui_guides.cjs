@@ -18,11 +18,13 @@ function source(name) {
   return bytes;
 }
 const envTemplate = source('shared/qoder-env.json');
+const workshop = 'https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/';
 const downloads = {
   'qoder-env.json': 'https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json',
-  'qoder-role-demo.json': 'https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-demo.json',
-  'qoder-role-minimal.json': 'https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-minimal.json',
-  'qoder-role-workshop.json': 'https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-workshop.json',
+  'qoder-role-trust.json': workshop + 'qoder-role-trust.json',
+  'qoder-role-demo.json': workshop + 'qoder-role-demo.json',
+  'qoder-role-minimal.json': workshop + 'qoder-role-minimal.json',
+  'qoder-role-workshop.json': workshop + 'qoder-role-workshop.json',
 };
 const envText = envTemplate.toString('utf8').trimEnd();
 if (JSON.stringify(JSON.parse(envText), null, 2) !== envText) throw new Error('Expected formatted qoder-env.json');
@@ -54,13 +56,14 @@ files.set('copy-env.js', source('scripts/copy-env.js'));
 for (const name of Object.keys(downloads)) files.set(name, name === 'qoder-env.json' ? envTemplate : source(`shared/${name}`));
 source('scripts/build_ui_guides.cjs');
 const roleBuilder = `<section class="role-builder" id="role-builder" hidden aria-label="生成函数执行策略">
-  <strong>杭州 · FC 函数执行策略</strong>
+  <strong>杭州 · FC 函数执行权限</strong>
+  <p>在 RAM 打开「权限管理 → 权限策略 → 创建权限策略 → 脚本编辑」。请保留 Resource，勿粘贴到角色的「信任策略」。</p>
   <div class="role-fields">
     <label>函数名称<input id="role-function" value="agents-api-demo" autocomplete="off" spellcheck="false"></label>
     <label>完整角色 ARN 或账号 ID<input id="role-account" placeholder="粘贴 RAM 角色详情中的 ARN" autocomplete="off" spellcheck="false"></label>
   </div>
   <p id="role-scope" aria-live="polite"></p>
-  <div class="env-actions"><button id="copy-role" type="button">复制默认名策略</button><span id="role-status" role="status"></span></div>
+  <div class="env-actions"><button id="copy-role" type="button">复制默认名策略</button><button id="download-role" type="button">下载权限 JSON</button><span id="role-status" role="status"></span></div>
   <details id="role-preview"><summary>查看权限策略 JSON</summary><pre><code id="role-json"></code></pre></details>
   <template id="role-minimal">${escape(files.get('qoder-role-minimal.json').toString('utf8').trimEnd())}</template>
 </section>`;
@@ -92,6 +95,17 @@ const indexPath = path.join(root, 'shared/serving/ui/index.html');
 const originalIndex = fs.readFileSync(indexPath, 'utf8');
 const index = originalIndex.replace(/<!-- BEGIN GENERATED BEST PRACTICES -->[\s\S]*?<!-- END GENERATED BEST PRACTICES -->/, block);
 if (!index.includes(block)) throw new Error('Missing guide insertion markers');
+// Chrome may navigate to a sibling file instead of downloading it under file://.
+// Keep HTTP links and PDF destinations intact. Only the offline copy embeds JSON.
+const offline = new Map(files);
+for (const page of ['QUICKSTART.html', 'TRY-IMAGES.html']) {
+  let html = files.get(page).toString('utf8');
+  for (const name of Object.keys(downloads)) {
+    html = html.replaceAll(`href="${name}" download`,
+      `href="data:application/json;base64,${files.get(name).toString('base64')}" download="${name}"`);
+  }
+  offline.set(page, Buffer.from(html));
+}
 const zip = spawnSync(process.env.PYTHON || 'python3', ['-c', `
 import base64,io,json,sys,zipfile
 out=io.BytesIO()
@@ -102,7 +116,7 @@ with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) a
   item.external_attr=0o100644<<16
   archive.writestr(item,base64.b64decode(data))
 sys.stdout.buffer.write(out.getvalue())
-`], {input: JSON.stringify([...files].map(([name, bytes]) => [name, bytes.toString('base64')])), maxBuffer: 20 * 1024 * 1024});
+`], {input: JSON.stringify([...offline].map(([name, bytes]) => [name, bytes.toString('base64')])), maxBuffer: 20 * 1024 * 1024});
 if (zip.status !== 0) throw new Error(zip.stderr.toString());
 files.set('agents-api-guides.zip', zip.stdout);
 async function main() {
@@ -135,12 +149,13 @@ async function main() {
       await page.goto(pathToFileURL(path.join(output, `${name}.html`)).href);
       await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode())); });
       // A downloaded PDF cannot resolve another document on the build machine.
-      // Keep the offline HTML links local; use published source links only in PDF.
-      await page.evaluate(urls => {
+      // Use local links in offline HTML and public downloads in PDFs.
+      await page.evaluate(({urls, workshop}) => {
         for (const link of document.querySelectorAll('a[href]')) {
           const href = link.getAttribute('href');
-          if (/^(TRY-IMAGES|BEST-PRACTICES|QUICKSTART)\.html(?:#|$)/.test(href)) {
-            link.href = 'https://github.com/Alibaba-Agent-Sandbox/awesome-examples/blob/main/shared/' + href.replace('.html', '.md');
+          const guide = /^(TRY-IMAGES|BEST-PRACTICES|QUICKSTART)\.html(?:#|$)/.exec(href);
+          if (guide) {
+            link.href = workshop + guide[1] + '.pdf';
           } else if (Object.hasOwn(urls, href)) {
             link.removeAttribute('download');
             link.href = urls[href];
@@ -148,7 +163,7 @@ async function main() {
             throw new Error(`PDF link has no portable destination: ${href}`);
           }
         }
-      }, downloads);
+      }, {urls: downloads, workshop});
       const bytes = await page.pdf({format: 'A4', printBackground: true, preferCSSPageSize: true,
         displayHeaderFooter: true, tagged: true, outline: true, headerTemplate: '<span></span>',
         footerTemplate: `<div style="font-family:sans-serif;font-size:8px;color:#63748a;width:100%;margin:0 17mm;display:flex;justify-content:space-between"><span>${escape(title)}</span><span class="pageNumber"></span></div>`});

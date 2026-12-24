@@ -33,7 +33,14 @@ const builder = byId('role-builder');
 const policy = byId('role-json');
 const roleTemplate = byId('role-minimal').content.textContent;
 const button = byId('copy-role');
-enableCopy(button, policy, byId('role-status'), '已复制，请粘贴到 RAM 的「脚本编辑」。');
+const download = byId('download-role');
+enableCopy(button, policy, byId('role-status'), '已复制，请粘贴到「创建权限策略 → 脚本编辑」。');
+download.addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'qoder-permissions-' + byId('role-function').value.trim() + '.json';
+  link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(policy.textContent + '\n');
+  link.click();
+});
 
 function updatePolicy() {
   const name = byId('role-function').value.trim();
@@ -44,7 +51,7 @@ function updatePolicy() {
   const valid = validName && (demo || /^[0-9]{8,20}$/.test(account));
   byId('role-status').textContent = '';
   byId('copy-status').textContent = '';
-  button.disabled = !valid;
+  button.disabled = download.disabled = !valid;
   button.textContent = demo ? '复制默认名策略' : '复制专用策略';
   byId('role-preview').hidden = !valid;
   byId('copy-env').disabled = !validName;

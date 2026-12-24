@@ -84,7 +84,7 @@ curl -fsS http://127.0.0.1:8080/health
 
 ![复制同一个 Team 下 Access Key 旁的完整值](images/experience/team-key.png)
 
-如果没有可用 Key，请有权限的管理员按[创建 API Key 的说明](TRY-IMAGES.md#23-获取-team-id-和-sandbox-api-key)创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。
+如果没有可用 Key，请有权限的管理员按[完整版第 2.3 节](TRY-IMAGES.md#23-获取-team-id-和-sandbox-api-key)创建。两个值都在第五步使用，Key 必须属于创建模板的 Team。
 
 ## 第四步：创建 FC Web 函数
 
@@ -133,25 +133,29 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 请有权限的管理员打开 [RAM 控制台](https://ram.console.aliyun.com/) →「身份管理」→「角色」→「创建角色」。信任主体类型选 **「云服务」**，名称选 **「函数计算/FC」**，点击「确定」。角色名称填上表第二列的名字，再点「确定」。
 
+RAM 自动生成信任策略。已信任 FC 就无需编辑。手动设置专用角色时才用 [FC 信任策略 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-role-trust.json)。
+
+**看到 `Role trust policy syntax error resource`？** 取消当前编辑，保留原信任策略。保留权限文件中的 `Resource`，转到下方「创建权限策略」。
+
 ![在 RAM 角色基本信息中复制完整 ARN](images/experience/ram-arn.png)
 
 图中「策略 A」的账号数字供手工填写模板时使用。网页生成策略时，建议点右侧「复制」获取**完整 ARN**。
 
-#### 2. 复制一份权限策略
+#### 2. 下载一份执行权限策略
 
-- **隔离的活动账号，函数名正好是 `agents-api-demo`**。打开[默认名策略 JSON](https://raw.githubusercontent.com/Alibaba-Agent-Sandbox/awesome-examples/main/shared/qoder-role-demo.json)，全选复制，内容无需修改。账号位 `*` 匹配任意账号。此策略不包含 `agents-api-demo-1`。
-- **函数改过名，或账号里有其他业务**。用网页版或[下载离线指南](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/raw/refs/heads/main/shared/serving/ui/guides/agents-api-guides.zip)，解压后打开 `QUICKSTART.html` 第四步。输入实际函数名，粘贴上图的完整角色 ARN，点击「复制专用策略」。只需这两项，切勿填密钥。[手工填写方法](TRY-IMAGES.md#42-复制函数执行策略)
+- **隔离的活动账号，函数名正好是 `agents-api-demo`**。下载[默认函数权限 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/qoder-role-demo.json)，用文本编辑器打开并全选复制。账号位 `*` 匹配任意账号。此策略不包含 `agents-api-demo-1`。
+- **函数改过名，或账号里有其他业务**。用网页版或[下载离线指南](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/agents-api-guides.zip)，解压后打开 `QUICKSTART.html` 第四步。输入实际函数名，粘贴上图的完整角色 ARN，点击「下载权限 JSON」或「复制专用策略」。请勿填密钥。[手工填写方法见完整版第 4.2 节](TRY-IMAGES.md#42-复制函数执行策略)
 
 <!-- qoder-role -->
 
-#### 3. 把策略授给角色
+#### 3. 创建权限策略，授权给角色
 
 1. RAM →「权限管理」→「权限策略」→「创建权限策略」→ **「脚本编辑」**。全选替换默认内容，粘贴上一步的 JSON，点「确定」。策略名填上表第三列的名字，再点「确定」。
 2. RAM →「身份管理」→「角色」→ 刚创建的角色 →「权限管理」→ **「新增授权」**。选「账号级别」，确认授权主体是该角色。在「自定义策略」中搜索并勾选刚创建的策略，点击「确认新增授权」。返回角色页面，检查策略已在列表中。
 
 #### 4. 在 FC 绑定角色
 
-新建函数在 **「高级配置 → 权限 → 函数角色」** 选上表第二列对应的角色。已有函数进入「配置」→「高级配置」右侧「编辑」→「权限」→「函数角色」，选好后点「部署」。若提示缺少 `ram:PassRole`，请管理员[给操作控制台的身份授权](TRY-IMAGES.md#44-管理员确认部署者可以创建资源并绑定角色)。
+新建函数在 **「高级配置 → 权限 → 函数角色」** 选上表第二列对应的角色。已有函数进入「配置」→「高级配置」右侧「编辑」→「权限」→「函数角色」，选好后点「部署」。若提示缺少 `ram:PassRole`，请管理员[按完整版第 4.4 节给部署者授权](TRY-IMAGES.md#44-管理员确认部署者可以创建资源并绑定角色)。
 
 ![FC 高级配置内展开权限，选中函数角色，核对下方权限策略](images/experience/fc-role.png)
 
@@ -216,7 +220,7 @@ cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-se
 
 **函数改名示例**　如果 FC 显示 `agents-api-demo-1`，将第 3 行改为 `"EXAMPLE_NAME": "agents-api-demo-1",`。给这个函数绑定覆盖 `agents-api-demo-1` 及其域名的专用角色，再部署。原有域名绑定不会自动迁移。
 
-确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按[模型查询方法](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
+确认自己的 Qoder 账号支持基础（Standard）模型。如需换模型，按[完整版第 2.4 节](TRY-IMAGES.md#24-获取-qoder-pat-和模型-id)取得可用模型的 `value`，填入 `MODEL_NAME`。
 
 搜索 `REPLACE_`，确认没有遗留占位符。角色 ARN 只填在第四步的「函数角色」，环境变量无需添加阿里云账号 ID 或云 AK/SK。本例使用 `QODER_PAT`，不要同时配置 `QODER_SERVICE_ACCOUNT_KEY`。点击 **「创建」**。在函数详情中确认「函数角色」已绑定第四步选择的角色，核对 `EXAMPLE_NAME` 与实际函数名称一致，再确认 Team ID、API Key 和模板属于同一个 Team。已有函数修改后点击「部署」。
 
@@ -264,7 +268,7 @@ curl -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 
 复制返回 JSON 中的完整 **`url`** 到浏览器打开，保留返回的 `http://` 和 `/ui`。
 
-打开链接应看到 Qoder 在线体验页。在杭州 FC「域名管理」核对路由的函数名和版本 `LATEST`。若申请失败，先查有无绑定，再检查第四步中**实际绑定的角色及其策略里的函数名**。域名到期后可重新申请，云资源需手动释放。[域名与 HTTPS 说明](TRY-IMAGES.md#62-申请并绑定域名)
+打开链接应看到 Qoder 在线体验页。在杭州 FC「域名管理」核对路由的函数名和版本 `LATEST`。若申请失败，先查有无绑定，再检查第四步中**实际绑定的角色及其策略里的函数名**。域名到期后可重新申请，云资源需手动释放。[域名与 HTTPS 说明见完整版第 6.2 节](TRY-IMAGES.md#62-申请并绑定域名)
 
 ## 第八步：完成两轮 Qoder 对话
 
@@ -280,7 +284,7 @@ curl -sS -m 120 -X POST "TRIGGER_URL/v1/agents/preview-domain"
 实际执行代码并保存三个文件，最终用 Markdown 表格展示结果。
 ```
 
-若发送时提示 `502 · sandbox_control_failed`，按第三步核对 Team ID、Key 和模板，再检查第四步的角色权限。[查看排查步骤](TRY-IMAGES.md#9-常见问题与检查位置)
+若发送时提示 `502 · sandbox_control_failed`，按第三步核对 Team ID、Key 和模板，再检查第四步的角色权限。[排查步骤见完整版第 9 节](TRY-IMAGES.md#9-常见问题与检查位置)
 
 等待完成，下载右侧的三个产物：JSON 应为 `total=38`、`days=3`，报告与图表的合计应为 `38`。
 

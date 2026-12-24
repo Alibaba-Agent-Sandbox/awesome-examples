@@ -1,4 +1,5 @@
 import base64
+from html.parser import HTMLParser
 import json
 import io
 import os
@@ -63,6 +64,26 @@ class PlaygroundTests(unittest.TestCase):
             self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "fixture"})
             cloud.assert_not_called()
 
+    def test_offline_json_links_download_the_packaged_bytes(self):
+        class Downloads(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                link = dict(attrs)
+                if tag == "a" and "download" in link:
+                    links.append((link["download"], link["href"]))
+
+        with zipfile.ZipFile(playground.DIRECTORY / "guides" / "agents-api-guides.zip") as archive:
+            for page in ("QUICKSTART.html", "TRY-IMAGES.html"):
+                links = []
+                Downloads().feed(archive.read(page).decode())
+                for name, href in links:
+                    scheme, data = href.split(",", 1)
+                    self.assertEqual(scheme, "data:application/json;base64")
+                    self.assertEqual(base64.b64decode(data, validate=True), archive.read(name))
+                expected = {"qoder-env.json", "qoder-role-trust.json", "qoder-role-demo.json"}
+                if page == "TRY-IMAGES.html":
+                    expected.update({"qoder-role-minimal.json", "qoder-role-workshop.json"})
+                self.assertEqual({name for name, href in links}, expected)
+
     def test_packaged_guide_downloads_match_sources_without_cloud_access(self):
         root = Path(__file__).resolve().parents[1]
         with patch.dict(os.environ, {"AGENTS_API_UI_ENABLED": "true"}, clear=True), patch.object(index, "cloud") as cloud:
@@ -78,7 +99,8 @@ class PlaygroundTests(unittest.TestCase):
                     self.assertEqual(archive.read(name + ".md"), (root / "shared" / (name + ".md")).read_bytes())
                 self.assertEqual(archive.read("images/experience/qoder-pat.webp"), (root / "shared/images/experience/qoder-pat.webp").read_bytes())
                 self.assertEqual(archive.read("qoder-env.json"), (root / "shared/qoder-env.json").read_bytes())
-                for name in ("qoder-role-minimal.json", "qoder-role-demo.json", "qoder-role-workshop.json"):
+                for name in ("qoder-role-trust.json", "qoder-role-minimal.json",
+                             "qoder-role-demo.json", "qoder-role-workshop.json"):
                     policy = (root / "shared" / name).read_bytes()
                     result = self.call("/ui/guides/" + name)
                     self.assertEqual(result["statusCode"], 200)
@@ -86,7 +108,15 @@ class PlaygroundTests(unittest.TestCase):
                     self.assertEqual(base64.b64decode(result["body"]), policy)
                     self.assertEqual(archive.read(name), policy)
                     self.assertIn(name.encode(), archive.read("TRY-IMAGES.md"))
+                    if name == "qoder-role-trust.json":
+                        self.assertEqual(json.loads(policy), {"Version": "1", "Statement": [{
+                            "Effect": "Allow", "Principal": {"Service": ["fc.aliyuncs.com"]},
+                            "Action": "sts:AssumeRole",
+                        }]})
+                        continue
                     for statement in json.loads(policy)["Statement"]:
+                        self.assertNotIn("Principal", statement)
+                        self.assertTrue(statement["Resource"])
                         if "fc:DeleteFunction" in statement["Action"]:
                             self.assertEqual(len(statement["Resource"]), 1)
                             self.assertTrue(statement["Resource"][0].endswith(":services/serverless-devs-check/functions/domain*"))
