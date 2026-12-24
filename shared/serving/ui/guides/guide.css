@@ -33,7 +33,33 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
 .quickstart li::marker { color: #146c5a; font-weight: bold; }
 .quickstart h1 { font-size: 22pt; margin: 1mm 0 3mm; }
 .quickstart h2 { font-size: 15pt; margin: 5mm 0 3mm; padding-bottom: 2mm; }
-.quickstart img { max-height: 80mm; }
+/* Keep the two click targets aligned with each console capture at any scale. */
+.quickstart p:has(> img) {
+  position: relative; width: fit-content; max-width: 100%; margin: 3mm auto;
+  break-inside: avoid;
+}
+.quickstart img { margin: 0; max-height: none; }
+.quickstart p:has(> img[src$=".png"])::before,
+.quickstart p:has(> img[src$=".png"])::after {
+  content: ""; position: absolute; pointer-events: none;
+  border-radius: 4px; box-shadow: 0 0 0 2px #008269; inset: var(--first, 50%);
+}
+.quickstart p:has(> img[src$=".png"])::after { inset: var(--second, 50%); }
+.quickstart p:has(> img[src$="sandbox-entry.png"]) { --first: 87% 78% 0 1%; --second: 56% 62% 26% 27%; }
+.quickstart p:has(> img[src$="sandbox-form.png"]) { --first: 11% 26% 79% 51%; --second: 87% 2% 3% 2%; }
+.quickstart p:has(> img[src$="sandbox-mirror.png"]) { --first: 41% 86% 48% 1.5%; --second: 62% 2% 26% 2%; }
+.quickstart p:has(> img[src$="team-id-live.png"]) { --first: 86% 39% 6% 5%; --second: 85% 32% 5% 61.5%; }
+.quickstart p:has(> img[src$="team-key-live.png"]) { --first: 45% 74.5% 42% 1%; --second: 89% 66.5% 2% 26.5%; }
+.quickstart p:has(> img[src$="ram-policy.png"]) { --first: 11% 64% 81% 17.5%; --second: 90% 85% 2% 2.5%; }
+.quickstart p:has(> img[src$="ram-create.png"]) { --first: 35% 85% 59.5% 2%; --second: 69.5% 2% 23.5% 2%; }
+.quickstart p:has(> img[src$="ram-roles.png"]) { --first: 33% 26% 53% 15%; --second: 84% 2% 4% 88%; }
+.quickstart p:has(> img[src$="ram-grant.png"]) { --first: 51.5% 55.5% 41% 30.5%; --second: 66% 77% 28% 3%; }
+.quickstart p:has(> img[src$="ram-confirm.png"]) { --first: 2% 86.5% 77% 1%; --second: 73% 75% 5% 8%; }
+.quickstart p:has(> img[src$="fc-runtime.png"]) { --first: 9% 55% 68% 4%; --second: 31% 4% 47% 47%; }
+.quickstart p:has(> img[src$="fc-role-live.png"]) { --first: 34% 10% 55% 30.5%; --second: 71% 55% 19% 30%; }
+.quickstart p:has(> img[src$="fc-json.png"]) { --first: 8% 46% 69% 28%; --second: 39% 4% 39% 87%; }
+.quickstart p:has(> img[src$="fc-trigger-live.png"]) { --first: 29.4% 23% 66% 25.5%; --second: 78% 61% 16% 25.5%; }
+.quickstart p:has(> img[src$="event-domain.png"]) { --first: 44% 27% 46% 4%; --second: 44% 4% 46% 74.5%; }
 .quickstart pre { font-size: 7.8pt; }
 .quickstart th, .quickstart td { padding: 1.5mm 2mm; }
 .env-actions, .role-builder { display: none; }
@@ -64,15 +90,25 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
   .quickstart .guide-table, .quickstart main > ol:last-child { break-inside: avoid; }
   .quickstart hr { display: none; }
   .quickstart hr + h2 { margin-top: 0; break-before: page; }
-  .quickstart table { font-size: 9.5pt; }
+  .quickstart table { font-size: 9.5pt; margin: 2mm 0; }
+  .quickstart th, .quickstart td { padding: 1mm 2mm; }
   .quickstart th:first-child { width: 40%; }
   .quickstart a { font-weight: bold; }
   .quickstart .cover p, .quickstart main > p { margin-bottom: 2mm; }
-  .quickstart .cover pre { margin: 2mm 0; line-height: 1.35; }
+  .quickstart .cover pre { margin: 3mm 0; line-height: 1.5; font-size: 9pt; }
   .quickstart pre { padding: 2mm 3mm; }
   .quickstart h2 { margin-top: 4mm; }
-  .quickstart img[src$="team-menu.png"] { max-height: 38mm; }
-  .quickstart img[src$="fc-role.png"] { max-height: 55mm; }
-  .quickstart img[src$="fc-http-trigger.png"] { max-height: 86mm; }
-  .quickstart img[src$="event-domain.png"] { max-height: 70mm; }
+  .quickstart img { max-height: 80mm; }
+  .quickstart img[src$="sandbox-form.png"] { max-height: 70mm; }
+  .quickstart img[src$="sandbox-mirror.png"] { max-height: 58mm; }
+  .quickstart img[src$="team-key-live.png"] { max-height: 85mm; }
+  .quickstart img[src$="ram-policy.png"], .quickstart img[src$="ram-create.png"] { max-height: 90mm; }
+  .quickstart img[src$="ram-roles.png"] { max-height: 54mm; }
+  .quickstart img[src$="ram-grant.png"] { max-height: 90mm; }
+  .quickstart img[src$="ram-confirm.png"] { max-height: 46mm; }
+  .quickstart img[src$="fc-runtime.png"] { max-height: 27mm; }
+  .quickstart img[src$="fc-role-live.png"] { max-height: 49mm; }
+  .quickstart img[src$="fc-json.png"] { max-height: 28mm; }
+  .quickstart img[src$="fc-trigger-live.png"] { max-height: 93mm; }
+  .quickstart img[src$="event-domain.png"] { max-height: 69mm; }
 }

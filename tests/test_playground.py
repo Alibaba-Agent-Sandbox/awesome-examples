@@ -67,27 +67,33 @@ class PlaygroundTests(unittest.TestCase):
             self.assertEqual(json.loads(result["body"]), {"agent": "qoder", "model": "fixture"})
             cloud.assert_not_called()
 
-    def test_offline_json_links_download_the_packaged_bytes(self):
-        class Downloads(HTMLParser):
+    def test_offline_guide_links_and_json_downloads(self):
+        class GuideLinks(HTMLParser):
             def handle_starttag(self, tag, attrs):
-                link = dict(attrs)
-                if tag == "a" and "download" in link:
-                    links.append((link["download"], link["href"]))
+                if tag == "a":
+                    links.append(dict(attrs))
 
         with zipfile.ZipFile(playground.DIRECTORY / "guides" / "agents-api-guides.zip") as archive:
             for page in ("QUICKSTART.html", "TRY-IMAGES.html"):
                 links = []
-                Downloads().feed(archive.read(page).decode())
-                for name, href in links:
-                    scheme, data = href.split(",", 1)
+                GuideLinks().feed(archive.read(page).decode())
+                downloads = [link for link in links if "download" in link]
+                for link in downloads:
+                    self.assertNotIn("target", link)
+                    scheme, data = link["href"].split(",", 1)
                     self.assertEqual(scheme, "data:application/json;base64")
-                    self.assertEqual(base64.b64decode(data, validate=True), archive.read(name))
+                    self.assertEqual(base64.b64decode(data, validate=True), archive.read(link["download"]))
                 if page == "QUICKSTART.html":
                     expected = {"qoder-env.json", "qoder-role-event.json"}
+                    external = [link for link in links if link["href"].startswith("https://")]
+                    self.assertTrue(external)
+                    for link in external:
+                        self.assertEqual(link["target"], "_blank")
+                        self.assertTrue({"noopener", "noreferrer"} <= set(link["rel"].split()))
                 else:
                     expected = {"qoder-env.json", "qoder-role-trust.json", "qoder-role-demo.json",
                                 "qoder-role-minimal.json", "qoder-role-workshop.json"}
-                self.assertEqual({name for name, href in links}, expected)
+                self.assertEqual({link["download"] for link in downloads}, expected)
 
     def test_packaged_guide_downloads_match_sources_without_cloud_access(self):
         root = Path(__file__).resolve().parents[1]

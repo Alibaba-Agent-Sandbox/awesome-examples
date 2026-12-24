@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'shared/serving/ui/guides');
 const check = process.argv.includes('--check');
 const guides = ['TRY-IMAGES', 'BEST-PRACTICES', 'QUICKSTART'];
+const newTabAnchor = '<a target="_blank" rel="noopener noreferrer" href=';
 const escape = value => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const inputs = {}, files = new Map(), titles = new Map();
@@ -48,7 +49,7 @@ function render(markdown, prefix = '') {
   for (const [name, url] of Object.entries(downloads)) {
     body = body.replaceAll(`href="${url}"`, `href="${prefix}${name}" download`);
   }
-  if (prefix) body = body.replace(/<a href=/g, '<a target="_blank" rel="noopener noreferrer" href=');
+  if (prefix) body = body.replaceAll('<a href=', newTabAnchor);
   body = body.replace(/<table>/g, '<div class="guide-table"><table>').replace(/<\/table>/g, '</table></div>');
   return {body, headings};
 }
@@ -80,7 +81,9 @@ for (const name of guides) {
     throw new Error(`${name}.md needs one exact copy of shared/qoder-env.json and a download link`);
   }
   const toc = name === 'QUICKSTART' ? '' : `<nav class="contents" aria-label="目录"><h2>目录</h2>${headings.map(h => `<a href="#${h.id}">${escape(h.text)}</a>`).join('\n')}</nav>`;
-  const content = body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '');
+  let content = body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '');
+  // JSON downloads already use local paths. Keep the guide open while participants visit the consoles.
+  if (name === 'QUICKSTART') content = content.replaceAll('<a href="https://', newTabAnchor + '"https://');
   const start = content.indexOf('<h2'), intro = content.slice(0, start), chapters = content.slice(start);
   const style = name === 'QUICKSTART' ? 'quickstart' : name === 'TRY-IMAGES' ? 'long-guide full-guide' : 'long-guide';
   if (name === 'TRY-IMAGES' && chapters.split('<!-- qoder-role -->').length !== 2) throw new Error(`${name} needs one policy builder`);
