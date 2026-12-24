@@ -166,6 +166,23 @@ const {chromium} = require('playwright');
     await reading.locator('#copy-env').click();
     assert.equal(await reading.evaluate(() => window.copied), env.trimEnd());
     assert(await reading.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+
+    // Intercept the first navigation of each new tab before it can reach a real console.
+    const guideUrl = reading.url();
+    const external = await reading.locator('a[href^="https://"]').all();
+    assert(external.length > 0);
+    await reading.context().route('https://**/*', route => route.fulfill({contentType: 'text/html', body: 'Fixture'}));
+    for (const link of external) {
+      const destination = await link.evaluate(a => a.href);
+      const [tab] = await Promise.all([reading.waitForEvent('popup'), link.click()]);
+      await tab.waitForLoadState();
+      assert.equal(tab.url(), destination);
+      assert(await tab.evaluate(() => window.opener === null && document.referrer === ''));
+      await tab.close();
+      assert.equal(reading.url(), guideUrl);
+      assert.equal(await reading.evaluate(() => window.copied), env.trimEnd());
+    }
+    await reading.context().unroute('https://**/*');
     await reading.close();
     assert.equal(writes.length, beforeDraft, 'reading/downloading guides must not create cloud resources');
     await page.locator('.guide-toc a').nth(1).click();
