@@ -44,7 +44,8 @@ DOMAIN_HINTS = {
 }
 
 
-def reply(status, data, mime="application/json"):
+def reply(status, data, mime="application/json", *, guide=False):
+    ancestors = "'self'" if guide else "'none'"
     return {
         "statusCode": status,
         "isBase64Encoded": False,
@@ -53,7 +54,7 @@ def reply(status, data, mime="application/json"):
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+            "Content-Security-Policy": f"default-src 'self'; base-uri 'none'; frame-ancestors {ancestors}; "
                                        "object-src 'none'; form-action 'none'; img-src 'self' data:",
         },
         "body": json.dumps(data, ensure_ascii=False) if mime == "application/json" else data,
@@ -180,7 +181,7 @@ def handler(event, context):
     if path in ASSETS and method in ("GET", "HEAD"):
         filename, mime = ASSETS[path]
         body = Path(__file__).with_name(filename).read_text(encoding="utf-8") if method == "GET" else ""
-        return reply(200, body, mime)
+        return reply(200, body, mime, guide=path == "/guide")
     if path not in ("/api/domain", "/api/models"):
         return error(404, "页面不存在。")
     models = path == "/api/models"

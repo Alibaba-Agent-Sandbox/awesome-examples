@@ -19,9 +19,6 @@
       Agent Sandbox
     </div>
     <nav aria-label="实验资料">
-      <a href="/guide" target="_blank" rel="noopener noreferrer">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1ZM12 6v15"/></svg>图文指南
-      </a>
       <a href="https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261224/QUICKSTART.pdf" target="_blank" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载 PDF
       </a>
@@ -33,7 +30,7 @@
       <div>
         <p class="kicker">现场实验 <span>/</span> 杭州 · 极速版</p>
         <h1 id="title">Qoder Agents API</h1>
-        <p>生成配置，按图文指南部署函数，再申请体验域名。</p>
+        <p>按图文指南部署 Qoder，生成配置并申请体验域名。</p>
       </div>
       <svg class="diagram" viewBox="0 0 330 185" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <defs>
@@ -70,10 +67,24 @@
         </g>
       </svg>
     </section>
-    <nav class="steps" aria-label="实验工具">
+    <nav class="steps" aria-label="现场实验">
+      <a href="#guide">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1ZM12 6v15"/></svg>图文指南
+      </a>
       <a href="#config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7Q5 4 5 6v4l-2 2 2 2v4q0 2 2 2h2M15 4h2q2 0 2 2v4l2 2-2 2v4q0 2-2 2h-2"/></svg>生成环境变量</a>
       <a href="#domain" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>申请体验域名</a>
     </nav>
+    <section id="reading" aria-label="在线图文指南" hidden>
+      <nav class="chapters" aria-label="实验步骤">
+        <div class="chapter-heading">
+          <h2>实验步骤</h2>
+          <select id="jump" aria-label="跳转到步骤" disabled><option>加载中…</option></select>
+          <a href="/guide" target="_blank" rel="noopener noreferrer">独立阅读 ↗</a>
+        </div>
+        <ol id="contents" start="0"></ol>
+      </nav>
+      <iframe id="reader" title="Qoder Agents API 现场部署指南"></iframe>
+    </section>
     <div id="settings" hidden>
       <div class="panel">
         <div class="columns">
@@ -176,8 +187,8 @@
           <p id="http-notice" hidden>此体验页使用 HTTP，请勿在页面上提交敏感数据。</p>
         </section>
 
-        <section class="help" aria-labelledby="guide">
-          <h2 id="guide">申请前核对函数配置</h2>
+        <section class="help" aria-labelledby="checklist">
+          <h2 id="checklist">申请前核对函数配置</h2>
           <ol>
             <li>在杭州 FC 打开已部署的 Web 函数，确认已绑定有域名申请权限的函数角色。</li>
             <li>核对环境变量 <code>EXAMPLE_NAME</code> 和函数名称完全一致，包括后缀。</li>

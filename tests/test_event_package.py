@@ -42,6 +42,7 @@ class EventPackageTests(unittest.TestCase):
             fc.extractall(unpacked)
         handler = runpy.run_path(str(unpacked / "event_page.py"))["handler"]
         for path, name, mime in (
+            ("/", "index.html", "text/html"),
             ("/guide", "guide.html", "text/html"),
             ("/guide.css", "guide.css", "text/css"),
             ("/copy-env.js", "copy-env.js", "text/javascript"),
@@ -51,7 +52,10 @@ class EventPackageTests(unittest.TestCase):
                 response = handler(json.dumps(event), None)
                 self.assertEqual(response["statusCode"], 200)
                 self.assertTrue(response["headers"]["Content-Type"].startswith(mime))
-                self.assertIn("img-src 'self' data:", response["headers"]["Content-Security-Policy"])
+                policy = response["headers"]["Content-Security-Policy"]
+                self.assertIn("img-src 'self' data:", policy)
+                ancestors = "'self'" if path == "/guide" else "'none'"
+                self.assertIn(f"frame-ancestors {ancestors};", policy)
                 content = (unpacked / name).read_text(encoding="utf-8")
                 self.assertEqual(response["body"], content if method == "GET" else "")
 

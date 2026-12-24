@@ -109,12 +109,68 @@ const lookupStatus = byId("lookup-status");
 const standard = "mode-8c1e23a59a97435baf5fb5acd977e18e";
 let pending;
 
+// Build the step list from the packaged guide so the two views stay in sync.
+const reader = byId("reader");
+const jump = byId("jump");
+reader.addEventListener("load", () => {
+  const doc = reader.contentDocument;
+  if (!doc?.querySelector(".cover")) return;
+  // Keep the participant's draft in this tab. Console links still open separately.
+  for (const link of doc.querySelectorAll('a[href^="https://event.serverless-sandbox.com/#"]')) {
+    if (link.hash !== "#config" && link.hash !== "#domain") continue;
+    link.href = "/" + link.hash;
+    link.target = "_parent";
+  }
+  doc.getElementById("copy-env").textContent = "复制空白模板";
+  const headings = [...doc.querySelectorAll(".cover, main > h2")];
+  const contents = byId("contents");
+  const steps = headings.map((heading, i) => {
+    const title = i ? heading.textContent.split("　").at(-1) : "准备环境变量";
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.textContent = title;
+    button.type = "button";
+    button.addEventListener("click", () => heading.scrollIntoView({behavior: "instant"}));
+    item.append(button);
+    return item;
+  });
+  contents.replaceChildren(...steps);
+  jump.replaceChildren(...steps.map((item, i) => new Option(
+    i ? headings[i].textContent : item.textContent, String(i)
+  )));
+  jump.disabled = false;
+  jump.onchange = () => headings[jump.selectedIndex].scrollIntoView({behavior: "instant"});
+  function markStep() {
+    if (byId("reading").hidden) return;
+    let current = 0;
+    for (const [i, heading] of headings.entries()) {
+      if (heading.getBoundingClientRect().top <= 48) current = i;
+    }
+    if (doc.documentElement.scrollTop + doc.documentElement.clientHeight >= doc.documentElement.scrollHeight - 1) {
+      current = steps.length - 1;
+    }
+    if (steps[current].firstChild.hasAttribute("aria-current") && jump.selectedIndex === current) return;
+    jump.selectedIndex = current;
+    for (const [i, item] of steps.entries()) {
+      if (i === current) item.firstChild.setAttribute("aria-current", "step");
+      else item.firstChild.removeAttribute("aria-current");
+    }
+  }
+  doc.addEventListener("scroll", markStep);
+  new ResizeObserver(markStep).observe(reader);
+});
+
 function showPage() {
   const config = location.hash === "#config" || location.hash === "#models";
+  const reading = location.hash === "#guide";
+  const active = reading ? "#guide" : config ? "#config" : "#domain";
   settings.hidden = !config;
-  byId("issuance").hidden = config;
+  byId("issuance").hidden = active !== "#domain";
+  byId("reading").hidden = !reading;
+  document.body.classList.toggle("reading", reading);
+  if (reading && !reader.hasAttribute("src")) reader.src = "/guide";
   for (const tab of document.querySelectorAll(".steps a")) {
-    if (tab.hash === (config ? "#config" : "#domain")) tab.setAttribute("aria-current", "page");
+    if (tab.hash === active) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
 }
