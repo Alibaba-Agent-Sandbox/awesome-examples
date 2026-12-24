@@ -12,6 +12,7 @@ const session = root + "/" + sid;
 const turn = { id: "turn_" + "b".repeat(32), created_at: 123, status: "completed", output_text: "Total **38**" };
 const artifact = { id: "art_" + "c".repeat(32), path: "summary.json", size_bytes: 12 };
 const fcId = "1-01234567-89abcd-0123456789ab";
+const relayId = "1-12345678-abcdef-123456789abc";
 const requestId = "req_" + "d".repeat(32);
 
 const assets = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", `
@@ -36,7 +37,8 @@ async function exercise(browser, relay) {
   const ctx = await browser.newContext();
   ctx.setDefaultTimeout(8000);
   const writes = [], problems = [];
-  let directChecks = 0, loseCreateResponse = false, failConfig = false;
+  let directChecks = 0, createFailure, failConfig = false;
+  let delayItems = false, delayedReadFinished = false;
   await ctx.addInitScript(() => {
     window.handoffs = [];
     window.addEventListener("message", event => {
@@ -71,18 +73,35 @@ async function exercise(browser, relay) {
       if (relay) return route.abort("failed"); // Simulate an unreadable cross-origin probe.
     }
     if (call.endpoint !== trigger || viaRelay !== relay) problems.push("unexpected transport or endpoint");
-    const headers = relay ? { "X-Workshop-Fc-Id": fcId, "X-Workshop-Request-Id": requestId } :
+    const headers = relay ? { "X-Workshop-Fc-Id": fcId, "X-Workshop-Request-Id": requestId,
+      "X-Fc-Request-Id": relayId, "X-Workshop-Source": "target", "X-Workshop-Upstream-Status": "200" } :
       { "Access-Control-Allow-Origin": site, "Access-Control-Expose-Headers": "X-Fc-Request-Id, X-Request-Id",
         "X-Fc-Request-Id": fcId, "X-Request-Id": requestId };
-    const reply = (json, status = 200) => route.fulfill({ status, headers, json });
+    const reply = (json, status = 200, upstreamStatus = status) => {
+      if (relay) headers["X-Workshop-Upstream-Status"] = String(upstreamStatus);
+      return route.fulfill({ status, headers, json });
+    };
     if (call.method !== "GET") writes.push(call);
     if (path === "/ui/config") {
       if (failConfig) return relay ? reply({ agent: "codex" }) : reply({ error: { code: "forbidden" } }, 403);
       return reply({ agent: "qoder", model: "test" });
     }
-    if (path === root && loseCreateResponse) return route.abort("failed");
+    if (path === root && createFailure === "lost") return route.abort("failed");
+    if (path === root && createFailure === "target") return reply({ error: { code: "sandbox_control_failed" } }, 502);
+    if (path === root && createFailure === "relay") {
+      headers["X-Workshop-Source"] = "relay";
+      return reply({ error: { code: "play_invalid_response" } }, 502, 403);
+    }
     if (path === root) return reply({ id: sid }, 201);
-    if (path === session) return reply(call.method === "DELETE" ? { id: sid, deleted: true } : { id: sid, status: "idle" });
+    if (path === session && call.method === "DELETE") {
+      if (relay && !delayedReadFinished) problems.push("released while the poll was still reading items");
+      return reply({ id: sid, deleted: true });
+    }
+    if (path === session) return reply({ id: sid, status: relay && !delayItems ? "in_progress" : "idle" });
+    if (path === session + "/items" && delayItems) {
+      await new Promise(resolve => setTimeout(resolve, 900));
+      delayedReadFinished = true;
+    }
     if (path === session + "/events") return reply(turn, 202);
     if (path === session + "/artifacts/" + artifact.id + "/content") {
       return route.fulfill({ headers, contentType: "application/octet-stream", body: Buffer.from('{"total":38}') });
@@ -108,6 +127,7 @@ async function exercise(browser, relay) {
     relay ? page.press("#endpoint", "Enter") : page.click("#play")]))[0];
   const play = await open();
   await play.locator("#connection-label").filter({ hasText: "已连接" }).waitFor();
+  assert((await play.innerText("#workshop-target")).includes(new URL(trigger).hostname));
   assert.equal(play.url(), site + "/play");
   assert.deepEqual(await play.evaluate(() => window.handoffs), [{ endpoint: trigger }]);
   assert(await play.evaluate(() => window.opener === null));
@@ -123,9 +143,23 @@ async function exercise(browser, relay) {
   const [file] = await Promise.all([play.waitForEvent("download"), play.click("#artifacts button")]);
   assert.equal(await readFile(await file.path(), "utf8"), '{"total":38}');
   await play.click("#http-open");
-  await play.getByText(fcId, { exact: true }).first().waitFor();
-  await play.getByText(requestId, { exact: true }).first().waitFor();
+  await play.locator("#request-list").getByText("POST " + root, { exact: true }).click();
+  const field = label => play.locator("#request-detail").getByText(label, { exact: true })
+    .evaluate(el => el.nextElementSibling.textContent);
+  assert.equal(await field("目标请求"), "POST " + trigger + root);
+  assert.equal(await field("Request ID"), requestId);
+  assert.equal(await field("目标 FC Request ID"), fcId);
+  if (relay) {
+    assert.equal(await field("浏览器请求"), "POST " + site + "/api/play");
+    assert.equal(await field("活动页 FC Request ID"), relayId);
+    assert.equal(await field("目标 HTTP 状态"), "201");
+  }
   await play.click('#http-drawer [data-close]');
+  if (relay) {
+    // Release during the automatic poll, not during the initial blocking submit.
+    delayItems = true;
+    await play.waitForRequest(req => req.url() === site + "/api/play" && req.postDataJSON().path.startsWith(session + "/items?"));
+  }
   await play.click("#delete-session");
   await play.click('#confirm-dialog button[value="confirm"]');
   await play.locator("#delete-session").waitFor({ state: "hidden" });
@@ -134,11 +168,19 @@ async function exercise(browser, relay) {
   assert.match(new Headers(writes[1].headers).get("Idempotency-Key"), /^[0-9a-f]{32}$/);
   if (!relay) {
     // A lost write response can still mean a billable sandbox exists. Never replay it through the relay.
-    loseCreateResponse = true;
+    createFailure = "lost";
     await play.fill("#prompt", "Send once");
     await play.click("#send-task");
     await play.locator("#notice").filter({ hasText: "请求未取得响应" }).waitFor();
     assert.equal(writes.length, 4);
+  } else {
+    for (const [source, message] of [["target", /目标函数.*HTTP 502.*sandbox_control_failed/],
+                                    ["relay", /活动页.*403.*HTTP 502.*play_invalid_response/]]) {
+      createFailure = source;
+      await play.fill("#prompt", "Check " + source);
+      await play.click("#send-task");
+      await play.locator("#notice").filter({ hasText: message }).waitFor();
+    }
   }
   await play.close();
   // A readable HTTP denial must not trigger another transport. A non-Qoder function cannot start tasks.
@@ -148,7 +190,7 @@ async function exercise(browser, relay) {
   assert.match(await failed.innerText("#notice"), relay ? /Qoder/ : /403/);
   for (const id of ["#send-task", "#resume-open", "#api-send", "#upload", "#copy-curl", "#sample-task"]) assert(await failed.isDisabled(id));
   assert.equal(directChecks, 2);
-  assert.equal(writes.length, relay ? 3 : 4);
+  assert.equal(writes.length, relay ? 5 : 4);
   assert.deepEqual(problems, []);
   await ctx.close();
 }

@@ -74,7 +74,9 @@ function requestDetail() {
   const detail = $('request-detail'); detail.replaceChildren();
   detail.append(node('h3', record.method + ' ' + record.path));
   detail.append(node('p', `${new Date(record.at).toLocaleString('zh-CN', {hour12: false})} · ${record.status ?? '请求中'} · ${record.duration == null ? '等待响应' : record.duration + ' ms'}`));
-  for (const [label, value] of [['Request ID', record.requestId], ['FC Request ID', record.fcRequestId]]) {
+  const fields = workshop ? workshop.details(record) : [];
+  fields.push(['Request ID', record.requestId], [workshop ? '目标 FC Request ID' : 'FC Request ID', record.fcRequestId]);
+  for (const [label, value] of fields) {
     detail.append(node('strong', label), node('code', value || '未返回'));
   }
   for (const [label, value] of [['查询参数', record.query], ['请求头', record.requestHeaders],
@@ -108,6 +110,11 @@ async function request(method, path, body, options = {}) {
   if (!(path === '/ui/config' || path === '/v1/agents/preview-domain' || path === ROOT || path.startsWith(ROOT + '/'))) {
     throw new Error('只能调用当前部署的 Agents API。');
   }
+  if (method === 'DELETE' && state.session && path === ROOT + '/' + encodeURIComponent(state.session)) {
+    // A late collection read can race deletion and report a misleading Sandbox error.
+    stopPolling();
+    await Promise.allSettled(activeReads);
+  }
   const headers = {...options.headers};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.idempotency) headers['Idempotency-Key'] = options.idempotency;
@@ -118,10 +125,10 @@ async function request(method, path, body, options = {}) {
   requestRows();
   let response, value;
   try {
-    const send = workshop ? workshop.send : fetch;
     const creating = workshop && path === ROOT && method === 'POST';
-    response = await send(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(creating ? 100000 : 45000)});
+    const init = {method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(creating ? 100000 : 45000)};
+    response = workshop ? await workshop.send(record, init) : await fetch(path, init);
     if (options.binary && response.ok) value = await response.blob();
     else {
       const raw = await response.text();
@@ -139,9 +146,8 @@ async function request(method, path, body, options = {}) {
   }
   if (!response.ok) {
     if (value?.error?.code === 'sandbox_cleanup_pending' && value.id && !state.session) setSession(value.id, '清理待完成');
-    const uncertain = workshop && method !== 'GET' && response.status >= 500;
-    const hint = uncertain ? ' 操作可能已生效，请先到 Sandbox 控制台核对实例，避免重复创建。' : '';
-    const error = new Error(`HTTP ${response.status} · ${value?.error?.code || '请求失败'}` + hint);
+    const reason = value?.error?.code || '请求失败';
+    const error = new Error(workshop ? workshop.failure(record, reason) : `HTTP ${response.status} · ${reason}`);
     error.status = response.status; throw error;
   }
   return value;
@@ -282,6 +288,9 @@ function renderTurns(items, turns) {
     const recent = turn.id === state.latest?.id ? state.events[0] : null;
     const activity = recent ? `${recent.name} · ${recent.status} · ${localTime(recent.created_at * 1000)}` : '等待 Agent 响应…';
     el.append(node('p', unavailable ? '会话已不可用，无法取得最终结果。可新建对话。' : turn.error?.message || (turn.status === 'in_progress' ? activity : '任务已停止'), turn.status === 'failed' || unavailable ? 'failed' : 'task-activity'));
+    if (workshop && turn.error?.message === 'incomplete_native_result') {
+      el.append(node('p', 'Qoder 未返回完整结果。请在活动页「环境变量」中重新查询模型，核对函数的 QODER_PAT 和 MODEL_NAME。'));
+    }
     if (turn.status === 'in_progress' && !unavailable) el.append(node('small', '持续获取执行进度，完成后自动显示完整回复。', 'task-hint'));
     messages.append(el);
   }
@@ -306,7 +315,13 @@ function progressSummary() {
     link.onclick = () => openRequest(record); container.append(link);
   }
 }
+const activeReads = new Set();
 async function refresh() {
+  const read = refreshSession();
+  activeReads.add(read);
+  try { await read; } finally { activeReads.delete(read); }
+}
+async function refreshSession() {
   const id = state.session, generation = state.generation;
   if (!id) return;
   const current = () => id === state.session && generation === state.generation;
@@ -451,7 +466,6 @@ $('resume-form').onsubmit = e => { e.preventDefault(); action(async () => {
 }); };
 $('delete-session').onclick = () => action(async () => {
   if (!await confirmed('释放这个会话？', '实例、会话历史、输入文件和产物将一起删除。请先下载需要保留的文件。')) return;
-  stopPolling();
   const id = state.session;
   await request('DELETE', `${ROOT}/${encodeURIComponent(id)}`);
   forgetSession(id);
