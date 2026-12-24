@@ -71,8 +71,9 @@
       <a href="#guide">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1ZM12 6v15"/></svg>图文指南
       </a>
-      <a href="#config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7Q5 4 5 6v4l-2 2 2 2v4q0 2 2 2h2M15 4h2q2 0 2 2v4l2 2-2 2v4q0 2-2 2h-2"/></svg>生成环境变量</a>
-      <a href="#domain" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>申请体验域名</a>
+      <a href="#video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 8 6 4-6 4Z"/></svg>演示视频</a>
+      <a href="#config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7Q5 4 5 6v4l-2 2 2 2v4q0 2 2 2h2M15 4h2q2 0 2 2v4l2 2-2 2v4q0 2-2 2h-2"/></svg><span><span class="wide">生成</span>环境变量</span></a>
+      <a href="#domain" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span><span class="wide">申请</span>体验域名</span></a>
     </nav>
     <section id="reading" aria-label="在线图文指南" hidden>
       <nav class="chapters" aria-label="实验步骤">
@@ -84,6 +85,23 @@
         <ol id="contents" start="0"></ol>
       </nav>
       <iframe id="reader" title="Qoder Agents API 现场部署指南"></iframe>
+    </section>
+    <section id="watch" class="panel" aria-labelledby="video-title" hidden>
+      <div class="row">
+        <h2 id="video-title">Qoder Agents API 部署演示</h2>
+        <a id="original" href="https://others-file-system.oss-cn-beijing.aliyuncs.com/qoder-agents-api.mov" target="_blank" rel="noopener noreferrer">打开原片 ↗</a>
+      </div>
+      <div class="player">
+        <video id="recording" controls playsinline preload="metadata" aria-labelledby="video-title"></video>
+        <div id="video-error" hidden>
+          <div role="status">
+            <p>视频暂时无法播放</p>
+            <p>录屏可能尚未上传，或浏览器不支持 MOV。你可以先看图文指南。</p>
+          </div>
+          <button id="retry-video" type="button">重新加载</button>
+        </div>
+      </div>
+      <a href="#guide">查看图文指南 →</a>
     </section>
     <div id="settings" hidden>
       <div class="panel">

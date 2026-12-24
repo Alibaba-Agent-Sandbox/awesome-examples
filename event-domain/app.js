@@ -117,7 +117,7 @@ reader.addEventListener("load", () => {
   if (!doc?.querySelector(".cover")) return;
   // Keep the participant's draft in this tab. Console links still open separately.
   for (const link of doc.querySelectorAll('a[href^="https://event.serverless-sandbox.com/#"]')) {
-    if (link.hash !== "#config" && link.hash !== "#domain") continue;
+    if (!["#video", "#config", "#domain"].includes(link.hash)) continue;
     link.href = "/" + link.hash;
     link.target = "_parent";
   }
@@ -160,10 +160,25 @@ reader.addEventListener("load", () => {
   new ResizeObserver(markStep).observe(reader);
 });
 
+const recording = byId("recording");
+recording.addEventListener("error", () => { byId("video-error").hidden = false; });
+window.addEventListener("pagehide", () => recording.pause());
+byId("retry-video").addEventListener("click", () => {
+  byId("video-error").hidden = true;
+  recording.load();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) recording.pause();
+});
+
 function showPage() {
   const config = location.hash === "#config" || location.hash === "#models";
   const reading = location.hash === "#guide";
-  const active = reading ? "#guide" : config ? "#config" : "#domain";
+  const watching = location.hash === "#video";
+  const active = config ? "#config" : reading || watching ? location.hash : "#domain";
+  byId("watch").hidden = !watching;
+  if (watching && !recording.hasAttribute("src")) recording.src = byId("original").href;
+  if (!watching) recording.pause();
   settings.hidden = !config;
   byId("issuance").hidden = active !== "#domain";
   byId("reading").hidden = !reading;

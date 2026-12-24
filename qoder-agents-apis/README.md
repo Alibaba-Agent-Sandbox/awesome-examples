@@ -14,7 +14,7 @@
 
 ## 在控制台体验 Qoder
 
-[在线图文指南](https://event.serverless-sandbox.com/#guide) · [图文步骤](../shared/QUICKSTART.md) · [完整部署指南](../shared/TRY-IMAGES.md) · [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)
+[在线图文指南](https://event.serverless-sandbox.com/#guide) · [演示视频](https://event.serverless-sandbox.com/#video) · [图文步骤](../shared/QUICKSTART.md) · [完整部署指南](../shared/TRY-IMAGES.md) · [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json)
 
 1. 等镜像提供方发布 `v0.0.2` 后，在杭州创建 Sandbox 模板，镜像地址填 `fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2`，按图文步骤填写启动命令和就绪检查。
 2. 创建 FC Web 函数，容器镜像填 `cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1`，使用默认启动模式，监听端口填 `8080`。

@@ -2,7 +2,7 @@
 
 打开活动页 [https://event.serverless-sandbox.com/#config](https://event.serverless-sandbox.com/#config)，边操作边填，第八步复制 JSON。请勿刷新。
 
-[下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json) · 下方是填写示例，`MODEL_NAME` 以第一步的选择为准。
+[观看演示视频](https://event.serverless-sandbox.com/#video) · [下载环境变量 JSON](https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json) · 下方是填写示例，`MODEL_NAME` 以第一步的选择为准。
 
 ```json
 {
@@ -104,6 +104,8 @@ curl -fsS http://127.0.0.1:8080/health
 
 信任主体类型选 **云服务**，在「信任主体名称」中搜索 `fc`，选择 **函数计算 / FC**（`fc.aliyuncs.com`）。点「确定」，角色名称填 `QoderEventRole`，再点「确定」。信任策略由控制台自动生成。
 
+**重做实验时**，如果已删除原角色，请用新名字创建角色，后续授权和 FC 配置都选这个新角色。
+
 ![选择云服务，搜索 fc 并选中函数计算 / FC](images/experience/ram-create.png)
 
 ---
@@ -133,14 +135,14 @@ curl -fsS http://127.0.0.1:8080/health
 | 函数名称 | `agents-api-demo`，自定义时用字母开头，最长 63 个字符 |
 | 实例规格 | 弹性实例，1 vCPU、1 GB 内存、512 MB 磁盘 |
 | 弹性配置 | 最小实例数 **0**，单实例并发度 **20** |
-| 运行环境 | 自定义镜像 → 使用 ACR 中的镜像 |
+| 运行环境 | 自定义镜像 → **使用自定义仓库中的镜像**（最后一项） |
 | 启动命令 / 监听端口 / 执行超时 | 默认模式 / **8080** / **120 秒** |
 
 回到活动页核对 **函数名称**（`EXAMPLE_NAME`）。若 FC 中改名或多了后缀，请同步修改。
 
-![运行环境选择自定义镜像，再点使用 ACR 中的镜像](images/experience/fc-runtime.png)
+![选择自定义镜像，再点右侧最后一项使用自定义仓库中的镜像](images/experience/fc-runtime.png)
 
-在 **容器镜像** 输入框直接粘贴整行地址，无需打开镜像选择器。
+在 **容器镜像** 输入框粘贴下方完整地址。
 
 ```text
 cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1

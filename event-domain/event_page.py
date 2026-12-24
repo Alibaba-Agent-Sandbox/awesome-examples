@@ -27,8 +27,8 @@ CONFIG_ERROR = "未找到 Qoder 体验页面。请检查函数地址、镜像和
 DOMAIN_HINTS = {
     "serving_request_failed": (
         "函数处理申请时出错。请先在杭州 FC「域名管理」核对绑定。\n"
-        "若未绑定，请检查函数是否已绑定有域名申请权限的执行角色，"
-        "并确认 EXAMPLE_NAME 与实际函数名完全一致（含后缀）。"
+        "若未绑定，请核对执行角色的权限（包括 fc:GetFunction）及 EXAMPLE_NAME 与实际函数名（含后缀）。\n"
+        "如果刚删除并重建了同名角色，建议换新角色名，授权后在 FC 重新选择并部署。"
     ),
     "domain_account_not_configured": "函数未获取账号 ID。请检查 FC 运行环境中的 FC_ACCOUNT_ID。",
     "invalid_domain_target": "请核对 FC 账号 ID、SANDBOX_REGION 和 EXAMPLE_NAME 与实际部署是否一致。",
@@ -46,6 +46,7 @@ DOMAIN_HINTS = {
 
 def reply(status, data, mime="application/json", *, guide=False):
     ancestors = "'self'" if guide else "'none'"
+    media = "; media-src https://others-file-system.oss-cn-beijing.aliyuncs.com" if mime == "text/html" and not guide else ""
     return {
         "statusCode": status,
         "isBase64Encoded": False,
@@ -55,7 +56,7 @@ def reply(status, data, mime="application/json", *, guide=False):
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": f"default-src 'self'; base-uri 'none'; frame-ancestors {ancestors}; "
-                                       "object-src 'none'; form-action 'none'; img-src 'self' data:",
+                                       f"object-src 'none'; form-action 'none'; img-src 'self' data:{media}",
         },
         "body": json.dumps(data, ensure_ascii=False) if mime == "application/json" else data,
     }

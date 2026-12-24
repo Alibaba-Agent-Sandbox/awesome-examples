@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qoder Agents API 现场部署指南</title><link rel="stylesheet" href="guide.css"><script defer src="copy-env.js"></script></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Qoder Agents API 现场部署指南</h1><p>打开活动页 <a target="_blank" rel="noopener noreferrer" href="https://event.serverless-sandbox.com/#config">https://event.serverless-sandbox.com/#config</a>，边操作边填，第八步复制 JSON。请勿刷新。</p>
-<p><a href="qoder-env.json" download>下载环境变量 JSON</a> · 下方是填写示例，<code>MODEL_NAME</code> 以第一步的选择为准。</p>
+<p><a target="_blank" rel="noopener noreferrer" href="https://event.serverless-sandbox.com/#video">观看演示视频</a> · <a href="qoder-env.json" download>下载环境变量 JSON</a> · 下方是填写示例，<code>MODEL_NAME</code> 以第一步的选择为准。</p>
 <div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="env-name"></span><span id="copy-status" role="status"></span></div>
 <pre><code id="qoder-env">{
   &quot;AGENT_ID&quot;: &quot;qoder&quot;,
@@ -59,6 +59,7 @@
 <p><img src="images/experience/ram-policy.png" alt="切换到脚本编辑，粘贴活动权限 JSON 后点确定"></p>
 <p><strong>2．<a target="_blank" rel="noopener noreferrer" href="https://ram.console.aliyun.com/roles/create">身份管理 → 角色 → 创建角色</a></strong></p>
 <p>信任主体类型选 <strong>云服务</strong>，在「信任主体名称」中搜索 <code>fc</code>，选择 <strong>函数计算 / FC</strong>（<code>fc.aliyuncs.com</code>）。点「确定」，角色名称填 <code>QoderEventRole</code>，再点「确定」。信任策略由控制台自动生成。</p>
+<p><strong>重做实验时</strong>，如果已删除原角色，请用新名字创建角色，后续授权和 FC 配置都选这个新角色。</p>
 <p><img src="images/experience/ram-create.png" alt="选择云服务，搜索 fc 并选中函数计算 / FC"></p>
 <hr>
 <h2 id="第六步把权限策略授予角色">第六步　把权限策略授予角色</h2>
@@ -92,7 +93,7 @@
 </tr>
 <tr>
 <td>运行环境</td>
-<td>自定义镜像 → 使用 ACR 中的镜像</td>
+<td>自定义镜像 → <strong>使用自定义仓库中的镜像</strong>（最后一项）</td>
 </tr>
 <tr>
 <td>启动命令 / 监听端口 / 执行超时</td>
@@ -100,8 +101,8 @@
 </tr>
 </tbody></table></div>
 <p>回到活动页核对 <strong>函数名称</strong>（<code>EXAMPLE_NAME</code>）。若 FC 中改名或多了后缀，请同步修改。</p>
-<p><img src="images/experience/fc-runtime.png" alt="运行环境选择自定义镜像，再点使用 ACR 中的镜像"></p>
-<p>在 <strong>容器镜像</strong> 输入框直接粘贴整行地址，无需打开镜像选择器。</p>
+<p><img src="images/experience/fc-runtime.png" alt="选择自定义镜像，再点右侧最后一项使用自定义仓库中的镜像"></p>
+<p>在 <strong>容器镜像</strong> 输入框粘贴下方完整地址。</p>
 <pre><code class="language-text">cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
 </code></pre>
 <p><strong>高级配置 → 权限 → 函数角色</strong> 选 <code>QoderEventRole</code>。在「网络」开启 <strong>允许默认网卡访问公网</strong>。</p>

@@ -146,7 +146,8 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
   header nav svg { display: none; }
   header a:last-child { padding: 5px 8px; }
   .brand { font-size: 16px; }
-  .steps { gap: 12px; justify-content: space-around; margin-bottom: 14px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-bottom: 14px; }
+  .steps .wide { display: none; }
   .steps a { font-size: 15px; padding: 10px 0; gap: 6px; }
   .intro { margin-bottom: 10px; }
   .intro p { font-size: 14px; }
@@ -198,7 +199,20 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #244f
   .reading main { margin-bottom: 8px; }
 }
 @media (max-width: 480px) {
-  .steps { gap: 4px; }
   .steps a { padding-inline: 2px; font-size: 14px; }
   .steps svg { display: none; }
 }
+
+#watch .row { gap: 8px; flex-wrap: wrap; }
+#watch h2 { font-size: 18px; }
+.player { position: relative; margin: 16px 0 10px; border-radius: 10px; overflow: hidden; background: #101f35; }
+#recording { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 60vh; }
+#video-error {
+  position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; gap: 14px;
+  padding: 12px; color: white; background: #15263e; text-align: center; font-size: 14px;
+}
+#video-error p:first-child { font-size: 18px; font-weight: 600; margin-bottom: 5px; }
+#video-error p + p { color: #c9d6ea; }
+#watch .player:has(#video-error:not([hidden])) video { visibility: hidden; height: clamp(196px, 36vh, 320px); }
+#retry-video { padding: 9px 16px; color: var(--ink); background: white; }
+#retry-video:hover { background: #ebf1fc; }

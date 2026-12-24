@@ -34,17 +34,17 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
 .quickstart h1 { font-size: 22pt; margin: 1mm 0 3mm; }
 .quickstart h2 { font-size: 15pt; margin: 5mm 0 3mm; padding-bottom: 2mm; }
 /* Keep the two click targets aligned with each console capture at any scale. */
-.quickstart p:has(> img) {
+.quickstart p:has(> img), p:has(> img[src$="fc-runtime.png"]) {
   position: relative; width: fit-content; max-width: 100%; margin: 3mm auto;
   break-inside: avoid;
 }
-.quickstart img { margin: 0; max-height: none; }
-.quickstart p:has(> img[src$=".png"])::before,
-.quickstart p:has(> img[src$=".png"])::after {
+.quickstart img, img[src$="fc-runtime.png"] { margin: 0; max-height: none; }
+:is(.quickstart p:has(> img[src$=".png"]), p:has(> img[src$="fc-runtime.png"]))::before,
+:is(.quickstart p:has(> img[src$=".png"]), p:has(> img[src$="fc-runtime.png"]))::after {
   content: ""; position: absolute; pointer-events: none;
   border-radius: 4px; box-shadow: 0 0 0 2px #008269; inset: var(--first, 50%);
 }
-.quickstart p:has(> img[src$=".png"])::after { inset: var(--second, 50%); }
+:is(.quickstart p:has(> img[src$=".png"]), p:has(> img[src$="fc-runtime.png"]))::after { inset: var(--second, 50%); }
 .quickstart p:has(> img[src$="sandbox-entry.png"]) { --first: 87% 78% 0 1%; --second: 56% 62% 26% 27%; }
 .quickstart p:has(> img[src$="sandbox-form.png"]) { --first: 11% 26% 79% 51%; --second: 87% 2% 3% 2%; }
 .quickstart p:has(> img[src$="sandbox-mirror.png"]) { --first: 41% 86% 48% 1.5%; --second: 62% 2% 26% 2%; }
@@ -55,7 +55,7 @@ img { display: block; max-width: 100%; max-height: 115mm; width: auto; height: a
 .quickstart p:has(> img[src$="ram-roles.png"]) { --first: 33% 26% 53% 15%; --second: 84% 2% 4% 88%; }
 .quickstart p:has(> img[src$="ram-grant.png"]) { --first: 51.5% 55.5% 41% 30.5%; --second: 66% 77% 28% 3%; }
 .quickstart p:has(> img[src$="ram-confirm.png"]) { --first: 2% 86.5% 77% 1%; --second: 73% 75% 5% 8%; }
-.quickstart p:has(> img[src$="fc-runtime.png"]) { --first: 9% 55% 68% 4%; --second: 31% 4% 47% 47%; }
+p:has(> img[src$="fc-runtime.png"]) { --first: 9% 55% 68% 4%; --second: 53% 4% 26% 47%; }
 .quickstart p:has(> img[src$="fc-role-live.png"]) { --first: 34% 10% 55% 30.5%; --second: 71% 55% 19% 30%; }
 .quickstart p:has(> img[src$="fc-json.png"]) { --first: 8% 46% 69% 28%; --second: 39% 4% 39% 87%; }
 .quickstart p:has(> img[src$="fc-trigger-live.png"]) { --first: 29.4% 23% 66% 25.5%; --second: 78% 61% 16% 25.5%; }
