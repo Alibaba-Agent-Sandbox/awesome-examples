@@ -1,7 +1,7 @@
 {
   "inputs": {
     "shared/qoder-env.json": "b5583c0b57568aae833224d059df276be72d12830c340ea909269d32b245c109",
-    "scripts/guide.css": "af9c5f7971a0c448e8186733e4e945f3c2c48ad744a18b1646bebc26a11d1e29",
+    "scripts/guide.css": "7dfb1c0dd2ad7b1ca98ec6d0372094dabb9b1eca9ce676e5e1e65f39ab3e23ec",
     "scripts/copy-env.js": "6c427fccae9d7b46804f22713b8138d6302d97707ba7ab0e767068bca452770a",
     "shared/qoder-role-trust.json": "b65529aeae0100de64066cfe4bdac9ee9ad6f5eb89164f4e1fd06c4b5a09941c",
     "shared/qoder-role-event.json": "1d0172b7513ab865c0e924c0231235b65af902bd3ca30d69895e9bd1a5612d04",
@@ -31,7 +31,8 @@
     "shared/images/experience/event-domain.png": "3c2d674406268916d54924021fff5214ee7c718eef3ff2de2a974e91661584c3",
     "shared/images/experience/qoder-two-turns.png": "19de152c26b23177b9e3853e6afdb8ff8c1056290ddfef7b9c56d730ee24f97c",
     "shared/BEST-PRACTICES.md": "5be95cb26ae861d7fd867b1a10f8feed71131366f95fcf46d3f2b0fe84135734",
-    "shared/QUICKSTART.md": "5d27419b0af69f0ab1013c077d9529472a50b8fd746b05d7552a0441c5efdb90",
+    "shared/QUICKSTART.md": "ebdc4735d5c7f062c45f6c27c305118bae817be0044842db5840555e1b30c5f5",
+    "shared/images/experience/event-models.png": "258a355cbe87c092d0806a1587dff6bca118f1c67dbc3f346ab7e1404a73812d",
     "shared/images/experience/sandbox-entry.png": "75ae86a74c4b6d85a503e5eca7abd6dee269c595f8b400986be3c8b9f09eee05",
     "shared/images/experience/sandbox-form.png": "3d3b6a9c4993d9e07dd0782c2ff58cda5018154c95c3dae7df8bf69cf3c721b1",
     "shared/images/experience/sandbox-mirror.png": "e8face3c1ac68345aed8ee44403a42565de949918fba3268350cf680991db38c",
@@ -44,11 +45,13 @@
     "shared/images/experience/ram-confirm.png": "c9a03802a73be66bb510cc9c7d160659ecaf3933f6936cb530cfafecea9df4b4",
     "shared/images/experience/fc-runtime.png": "9168905f2e3a288a8dde0da3da72d7abbb57148be3f804b1ad37a20c08fb8526",
     "shared/images/experience/fc-role-live.png": "4122cc74102ee53866ebb264c19879b4ae9be71e5213826fca84f463cdbad30e",
+    "shared/images/experience/event-copy.png": "3817fc5d75c2a78ca4f38e512a02cf8be39aa688ae0a4ef3c08be277c2fcd33d",
     "shared/images/experience/fc-json.png": "e19ecc366e50b6be122a455ad043a849c465b951fba4a834b947c8157a4a1214",
-    "shared/images/experience/fc-trigger-live.png": "96f38ffb27954adcadcb9adc8d4a7b936c9c81d9583653d0356710b7ca59ede6"
+    "shared/images/experience/fc-trigger-live.png": "96f38ffb27954adcadcb9adc8d4a7b936c9c81d9583653d0356710b7ca59ede6",
+    "shared/images/experience/event-issue.png": "eda42fb45d4981d7251518c92ae60f8436359258be386244b561fa492b864fe9"
   },
   "files": {
-    "guide.css": "af9c5f7971a0c448e8186733e4e945f3c2c48ad744a18b1646bebc26a11d1e29",
+    "guide.css": "7dfb1c0dd2ad7b1ca98ec6d0372094dabb9b1eca9ce676e5e1e65f39ab3e23ec",
     "copy-env.js": "6c427fccae9d7b46804f22713b8138d6302d97707ba7ab0e767068bca452770a",
     "qoder-env.json": "b5583c0b57568aae833224d059df276be72d12830c340ea909269d32b245c109",
     "qoder-role-trust.json": "b65529aeae0100de64066cfe4bdac9ee9ad6f5eb89164f4e1fd06c4b5a09941c",
@@ -80,8 +83,9 @@
     "images/experience/qoder-two-turns.png": "19de152c26b23177b9e3853e6afdb8ff8c1056290ddfef7b9c56d730ee24f97c",
     "BEST-PRACTICES.md": "5be95cb26ae861d7fd867b1a10f8feed71131366f95fcf46d3f2b0fe84135734",
     "BEST-PRACTICES.html": "6338c4b34cda9f74c023430ab58aa85a68150619fcadb446cc46ea99d944481f",
-    "QUICKSTART.md": "5d27419b0af69f0ab1013c077d9529472a50b8fd746b05d7552a0441c5efdb90",
-    "QUICKSTART.html": "8fe258a42a5e70c827f4a56e41e562652d3277d7c55391711af5af8494d3e76f",
+    "QUICKSTART.md": "ebdc4735d5c7f062c45f6c27c305118bae817be0044842db5840555e1b30c5f5",
+    "QUICKSTART.html": "7277fe7669c850ca5d32fa5362ea60d86bb80f36d116f45c82ecbfd0c9c5498a",
+    "images/experience/event-models.png": "258a355cbe87c092d0806a1587dff6bca118f1c67dbc3f346ab7e1404a73812d",
     "images/experience/sandbox-entry.png": "75ae86a74c4b6d85a503e5eca7abd6dee269c595f8b400986be3c8b9f09eee05",
     "images/experience/sandbox-form.png": "3d3b6a9c4993d9e07dd0782c2ff58cda5018154c95c3dae7df8bf69cf3c721b1",
     "images/experience/sandbox-mirror.png": "e8face3c1ac68345aed8ee44403a42565de949918fba3268350cf680991db38c",
@@ -94,11 +98,13 @@
     "images/experience/ram-confirm.png": "c9a03802a73be66bb510cc9c7d160659ecaf3933f6936cb530cfafecea9df4b4",
     "images/experience/fc-runtime.png": "9168905f2e3a288a8dde0da3da72d7abbb57148be3f804b1ad37a20c08fb8526",
     "images/experience/fc-role-live.png": "4122cc74102ee53866ebb264c19879b4ae9be71e5213826fca84f463cdbad30e",
+    "images/experience/event-copy.png": "3817fc5d75c2a78ca4f38e512a02cf8be39aa688ae0a4ef3c08be277c2fcd33d",
     "images/experience/fc-json.png": "e19ecc366e50b6be122a455ad043a849c465b951fba4a834b947c8157a4a1214",
     "images/experience/fc-trigger-live.png": "96f38ffb27954adcadcb9adc8d4a7b936c9c81d9583653d0356710b7ca59ede6",
-    "agents-api-guides.zip": "4cedac9f616f75f60ae2af32d914dfe296814b993eebfb1176ebe013c86d49aa",
+    "images/experience/event-issue.png": "eda42fb45d4981d7251518c92ae60f8436359258be386244b561fa492b864fe9",
+    "agents-api-guides.zip": "c6a43ba383623ac75acf1e10e10c918df6a66978a16baf326088520abb81ace0",
     "TRY-IMAGES.pdf": "9aa7d71cf5ccad6c5491d91af633eb682abb26923b0b69f5c2d433d906c9246d",
     "BEST-PRACTICES.pdf": "144c385178f4023fe008a8dbd005466f6b76939b62becad4a486380ce296b23d",
-    "QUICKSTART.pdf": "f67b701343acfdbfa72b07e7598dc3bf86f11f0f5da84cdc7d677a4a40ef6ebe"
+    "QUICKSTART.pdf": "50c93fe38ad866298579224354d0f81f8a3cd6091d8408706ce7f7e381f24418"
   }
 }

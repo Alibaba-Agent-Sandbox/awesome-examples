@@ -13,8 +13,12 @@ TRIGGER = re.compile(rf"https://({LABEL}\.cn-hangzhou\.fcapp\.run)/?", re.I | re
 PREVIEW = re.compile(rf"{LABEL}\.fcv3\.[0-9]{{8,20}}\.cn-hangzhou\.fc\.devsapp\.net")
 FC_REQUEST_ID = re.compile(r"1-[0-9a-f]{8}-[0-9a-f]{6}-[0-9a-f]{12}", re.I | re.ASCII)
 SERVING_REQUEST_ID = re.compile(r"req_[0-9a-f]{32}")
+CATALOG_LIMIT = 256 * 1024
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/guide": ("guide.html", "text/html"),
+    "/guide.css": ("guide.css", "text/css"),
+    "/copy-env.js": ("copy-env.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
@@ -50,7 +54,7 @@ def reply(status, data, mime="application/json"):
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
-                                       "object-src 'none'; form-action 'none'",
+                                       "object-src 'none'; form-action 'none'; img-src 'self' data:",
         },
         "body": json.dumps(data, ensure_ascii=False) if mime == "application/json" else data,
     }
@@ -126,6 +130,49 @@ def apply(host):
         return reply(200, {"url": url, "domain_name": domain})
 
 
+def list_models(pat):
+    # This connection is never shared with the domain workflow or another participant.
+    conn = http.client.HTTPSConnection("api.qoder.com", timeout=10)
+    try:
+        conn.request("GET", "/api/v1/cloud/models", headers={"Authorization": "Bearer " + pat})
+        response = conn.getresponse()
+        if response.status == 401:
+            return error(401, "Qoder 未接受此 PAT。请核对令牌是否完整、有效。")
+        if response.status == 403:
+            return error(403, "Qoder 拒绝了查询。请检查账号和 PAT 的访问权限。")
+        if response.status == 429:
+            return error(429, "查询过于频繁，请稍后再试。")
+        if response.status != 200:
+            return error(502, "Qoder 模型列表暂时不可用，请稍后再试。")
+        raw = response.read(CATALOG_LIMIT + 1)
+        data = json.loads(raw) if len(raw) <= CATALOG_LIMIT else None
+    except TimeoutError:
+        return error(504, "连接 Qoder 超时，请稍后再试。")
+    except (OSError, http.client.HTTPException):
+        return error(502, "无法连接 Qoder，请稍后再试。")
+    except (ValueError, RecursionError):
+        data = None
+    finally:
+        conn.close()
+
+    if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+        return error(502, "Qoder 返回的模型列表格式异常，请稍后再试。")
+    models = []
+    for item in data["data"]:
+        if not isinstance(item, dict) or item.get("is_enabled") is not True:
+            continue
+        if item.get("source") not in (None, "system", "organization"):
+            continue
+        model_id, name = item.get("id"), item.get("display_name")
+        if not all(isinstance(s, str) and s.strip() and s.isprintable() and pat not in s
+                   for s in (model_id, name)):
+            continue
+        models.append({"id": model_id, "name": name})
+    if not models:
+        return error(422, "当前账号没有可用于本次体验的已启用模型，请检查 Qoder 模型权限。")
+    return reply(200, {"models": models})
+
+
 def handler(event, context):
     evt = json.loads(event)
     path = evt.get("rawPath")
@@ -134,23 +181,33 @@ def handler(event, context):
         filename, mime = ASSETS[path]
         body = Path(__file__).with_name(filename).read_text(encoding="utf-8") if method == "GET" else ""
         return reply(200, body, mime)
-    if path != "/api/domain":
+    if path not in ("/api/domain", "/api/models"):
         return error(404, "页面不存在。")
+    models = path == "/api/models"
+    page_hint = "请通过活动页查询模型。" if models else "请通过活动页申请域名。"
     if method != "POST":
-        return error(405, "请通过活动页申请域名。")
+        return error(405, page_hint)
     headers = {k.lower(): v for k, v in (evt.get("headers") or {}).items()}
     origin = os.getenv("EVENT_ORIGIN")
-    if not origin or headers.get("origin") != origin:
-        return error(403, "请通过活动页申请域名。")
+    if not origin or headers.get("origin") != origin or (models and not origin.startswith("https://")):
+        return error(403, page_hint)
     if headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         return error(415, "请提交 JSON。")
     body = evt.get("body")
+    input_hint = "请只填写 Qoder 个人访问令牌（PAT）。" if models else "请只填写公网地址。"
     if evt.get("rawQueryString") or not isinstance(body, str) or len(body) > 1024:
-        return error(400, "请只填写公网地址。")
+        return error(400, input_hint)
     try:
         payload = json.loads(base64.b64decode(body, validate=True) if evt.get("isBase64Encoded") else body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return error(400, "请求格式有误。")
+    if models:
+        if not isinstance(payload, dict) or set(payload) != {"pat"}:
+            return error(400, input_hint)
+        pat = payload["pat"]
+        if not isinstance(pat, str) or not pat or not pat.isascii() or not pat.isprintable() or " " in pat:
+            return error(400, input_hint)
+        return list_models(pat)
     if not isinstance(payload, dict) or set(payload) != {"endpoint"} or not isinstance(payload["endpoint"], str):
         return error(400, "请只填写公网地址。")
     match = TRIGGER.fullmatch(payload["endpoint"])

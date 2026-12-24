@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qoder Agents API 现场部署指南</title><link rel="stylesheet" href="guide.css"><script defer src="copy-env.js"></script></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Qoder Agents API 现场部署指南</h1><p><strong><a href="qoder-env.json" download>先下载环境变量 JSON</a></strong>，用本地纯文本编辑器打开。接下来都在这份文件里填写环境变量。</p>
-<p>每拿到一个值，就替换对应字段右侧双引号里的内容。保留引号和逗号，第八步再整份粘贴到 FC。</p>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qoder Agents API 现场部署指南</title><link rel="stylesheet" href="guide.css"><script defer src="copy-env.js"></script></head><body class="quickstart"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>Qoder Agents API 现场部署指南</h1><p>打开活动页 <a target="_blank" rel="noopener noreferrer" href="https://event.serverless-sandbox.com/#config">https://event.serverless-sandbox.com/#config</a>，边操作边填，第八步复制 JSON。请勿刷新。</p>
+<p><a href="qoder-env.json" download>下载环境变量 JSON</a> · 下方是填写示例，<code>MODEL_NAME</code> 以第一步的选择为准。</p>
 <div class="env-actions"><button id="copy-env" type="button" hidden>复制环境变量 JSON</button><span id="env-name"></span><span id="copy-status" role="status"></span></div>
 <pre><code id="qoder-env">{
   &quot;AGENT_ID&quot;: &quot;qoder&quot;,
@@ -14,10 +14,11 @@
   &quot;AGENTS_API_UI_ENABLED&quot;: &quot;true&quot;,
   &quot;AGENTS_API_DOMAIN_ENABLED&quot;: &quot;true&quot;
 }</code></pre>
-</header><main><h2 id="第一步获取-qoder-个人访问令牌">第一步　获取 Qoder 个人访问令牌</h2>
+</header><main><h2 id="第一步获取-qoder-令牌并选择模型">第一步　获取 Qoder 令牌并选择模型</h2>
 <p>登录 <a target="_blank" rel="noopener noreferrer" href="https://qoder.com/account/integrations">Qoder 服务集成</a>，点击 <strong>创建个人访问令牌</strong>。复制创建时显示的完整令牌，供会话中的 Sandbox 使用。</p>
-<p><strong>填入本地 JSON</strong>　找到 <code>QODER_PAT</code>，将 <code>REPLACE_YOUR_QODER_PAT</code> 替换为刚复制的令牌，只粘贴令牌值。</p>
 <p><img src="images/experience/qoder-pat.webp" alt="在个人访问令牌区域点击创建个人访问令牌"></p>
+<p>回到活动页，将令牌粘贴到 <strong>个人访问令牌</strong>（<code>QODER_PAT</code>）。点击 <strong>授权并查询模型</strong>，在下拉列表选择模型，页面自动填入 <code>MODEL_NAME</code>。查询时 PAT 经新加坡活动服务发给 Qoder，服务不保存令牌。</p>
+<p><img src="images/experience/event-models.png" alt="点击授权并查询模型，然后在下拉列表选择模型"></p>
 <h2 id="第二步登录阿里云选择-team">第二步　登录阿里云，选择 Team</h2>
 <p><a target="_blank" rel="noopener noreferrer" href="https://account.aliyun.com/login/login.htm">登录阿里云</a>。没有账号请先<a target="_blank" rel="noopener noreferrer" href="https://account.aliyun.com/register/register.htm">注册</a>并完成<a target="_blank" rel="noopener noreferrer" href="https://help.aliyun.com/zh/account/real-name-authentication">实名认证</a>。本次活动使用独立体验账号，地域统一选 <strong>华东 1（杭州）</strong>。</p>
 <p>打开 <a target="_blank" rel="noopener noreferrer" href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates">Sandbox 模板</a>，首次使用按提示开通服务。点击左侧「极速版」下的下拉框，选好本次使用的 Team。</p>
@@ -25,7 +26,7 @@
 <hr>
 <h2 id="第三步创建-sandbox-模板">第三步　创建 Sandbox 模板</h2>
 <p>点击 <a target="_blank" rel="noopener noreferrer" href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-templates/create">创建模板</a>，选择 <strong>自定义创建</strong>。模板名称填 <code>qoder-agents-demo</code>，规格选 <strong>2 核、4 GB 内存、15 GB 磁盘</strong>。</p>
-<p><strong>核对本地 JSON</strong>　<code>SANDBOX_TEMPLATE_NAME</code> 已填 <code>qoder-agents-demo</code>。如有改名，填实际模板名。</p>
+<p>回到活动页核对 <strong>模板名称</strong>（<code>SANDBOX_TEMPLATE_NAME</code>），如有改名，填实际模板名。</p>
 <p><img src="images/experience/sandbox-form.png" alt="选择自定义创建，填写模板名称并调整资源规格"></p>
 <p>选 <strong>自定义镜像 → 公网访问</strong>，不勾选「配置用户名和密码」。将整行粘贴到「镜像地址」。</p>
 <pre><code class="language-text">fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2
@@ -41,14 +42,14 @@
 <hr>
 <h2 id="第四步复制同一个-team-的-id-和-api-key">第四步　复制同一个 Team 的 ID 和 API Key</h2>
 <p>打开 <a target="_blank" rel="noopener noreferrer" href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/teams">极速版 → Team 管理</a>，找到第二步使用的 Team。<strong>第一行是名称，第二行是 ID</strong>。点击第二行右侧的复制图标。若图标没有显示，点一下 ID，再按一次 Tab 键。</p>
-<p><strong>填入本地 JSON</strong>　将 <code>SANDBOX_TEAM_ID</code> 的值替换为刚复制的完整 ID。</p>
+<p>回到活动页，将完整 ID 粘贴到 <strong>Team ID</strong>（<code>SANDBOX_TEAM_ID</code>）。</p>
 <p><img src="images/experience/team-id-live.png" alt="在 Team 名称下方第二行复制完整 Team ID"></p>
 <p>打开 <a target="_blank" rel="noopener noreferrer" href="https://console.aliyun.com/sandbox/cn-hangzhou/flash/sandbox-api-keys">极速版 → API Keys</a>，确认左侧选中同一个 Team。</p>
 <ul>
 <li>已有可用的 Key，点击 <strong>Access Key</strong> 右侧的复制图标，即可复制完整值。</li>
 <li>首次使用，点击 <strong>创建 API Key</strong>，描述填 <code>Qoder 体验</code>，过期时间选在活动结束后。来源 IP 和 VPC 均选「不限制」，点击 <strong>创建</strong>，复制完整值。</li>
 </ul>
-<p><strong>填入本地 JSON</strong>　将 <code>SANDBOX_API_KEY</code> 的值替换为刚复制的 Key。</p>
+<p>回到活动页，将完整 Key 粘贴到 <strong>Sandbox API Key</strong>（<code>SANDBOX_API_KEY</code>）。</p>
 <p><img src="images/experience/team-key-live.png" alt="在 API Keys 页创建 API Key 或复制已有的 Access Key"></p>
 <hr>
 <h2 id="第五步在-ram-创建权限策略和角色">第五步　在 RAM 创建权限策略和角色</h2>
@@ -98,7 +99,7 @@
 <td>默认模式 / <strong>8080</strong> / <strong>120 秒</strong></td>
 </tr>
 </tbody></table></div>
-<p><strong>核对本地 JSON</strong>　<code>EXAMPLE_NAME</code> 必须和「函数名称」完全一致。若函数改名或多了后缀，请同步修改。</p>
+<p>回到活动页核对 <strong>函数名称</strong>（<code>EXAMPLE_NAME</code>）。若 FC 中改名或多了后缀，请同步修改。</p>
 <p><img src="images/experience/fc-runtime.png" alt="运行环境选择自定义镜像，再点使用 ACR 中的镜像"></p>
 <p>在 <strong>容器镜像</strong> 输入框直接粘贴整行地址，无需打开镜像选择器。</p>
 <pre><code class="language-text">cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1
@@ -106,7 +107,8 @@
 <p><strong>高级配置 → 权限 → 函数角色</strong> 选 <code>QoderEventRole</code>。在「网络」开启 <strong>允许默认网卡访问公网</strong>。</p>
 <p><img src="images/experience/fc-role-live.png" alt="在高级配置中展开权限并选择函数角色"></p>
 <h2 id="第八步把填好的环境变量粘贴到-fc">第八步　把填好的环境变量粘贴到 FC</h2>
-<p>打开第一步前下载的环境变量文件，搜索 <code>REPLACE_</code>，确认没有剩余占位符。复制整份 JSON，包含首尾大括号。</p>
+<p>回到活动页，保留 <strong>开启体验页</strong> 和 <strong>允许申请域名</strong> 两项勾选，点击 <strong>复制环境变量 JSON</strong>。</p>
+<p><img src="images/experience/event-copy.png" alt="核对开关并复制完整 JSON"></p>
 <p>展开 <strong>高级配置 → 更多配置 → 环境变量</strong>。选 <strong>使用 JSON 格式编辑</strong>，全选替换 <code>{}</code>，点 <strong>格式化 → 创建</strong>。</p>
 <p><img src="images/experience/fc-json.png" alt="选择使用 JSON 格式编辑，粘贴环境变量后点格式化"></p>
 <hr>
@@ -116,8 +118,8 @@
 <p>复制自己函数的 <strong>公网访问地址</strong>（<code>https://…cn-hangzhou.fcapp.run</code>），点 <strong>确定</strong>。图中网址仅作示例。</p>
 <p><img src="images/experience/fc-trigger-live.png" alt="复制公网访问地址并选择无需认证"></p>
 <h2 id="第十步打开体验页并运行示例">第十步　打开体验页并运行示例</h2>
-<p>打开 <a target="_blank" rel="noopener noreferrer" href="https://event.serverless-sandbox.com/">活动域名申请页</a>，原样粘贴公网地址。点击 <strong>生成体验域名 → 打开体验页</strong>。域名有效期 <strong>24 小时</strong>。</p>
-<p><img src="images/experience/event-domain.png" alt="在活动页面粘贴 HTTP 触发器公网地址"></p>
+<p>回到活动页，点击 <a target="_blank" rel="noopener noreferrer" href="https://event.serverless-sandbox.com/#domain">申请体验域名</a>，原样粘贴公网地址。点击 <strong>生成体验域名 → 打开体验页</strong>。域名有效期 <strong>24 小时</strong>。</p>
+<p><img src="images/experience/event-issue.png" alt="在活动页面粘贴 HTTP 触发器公网地址"></p>
 <ol>
 <li>点击 <strong>试试：分析销售数据</strong>，再点 <strong>发送</strong>。首条消息会自动启动 Sandbox。</li>
 <li>等待任务完成，下载 <code>summary.json</code>，核对合计 <strong>38</strong>、天数 <strong>3</strong>。</li>

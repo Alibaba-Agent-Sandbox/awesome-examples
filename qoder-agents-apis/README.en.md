@@ -18,8 +18,8 @@ Each deployer provides their own Qoder credential. Create a personal PAT under A
 
 1. Once the image provider publishes `v0.0.2`, create a Sandbox template in Hangzhou using `fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2`. Follow the illustrated steps for the start command and readiness check.
 2. Create an FC web function using the container image `cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1`. Keep the default startup command and set the listening port to `8080`.
-3. Paste the JSON into the FC environment editor. Replace the three placeholders with the Team ID, Sandbox API key and personal PAT. Follow the guide to configure the execution role and HTTP trigger.
-4. Copy the trigger's public HTTPS URL. Paste it into the [event page](https://event.serverless-sandbox.com/) or [request a domain directly with cURL](../shared/PLAYGROUND.en.md#request-a-test-domain). Open the returned URL. The event page is for this event only. The temporary domain is valid for **24 hours**.
+3. Open the [workshop](https://event.serverless-sandbox.com/#config), enter your PAT and choose a model after authorizing the lookup, or enter a model ID manually. For lookup only, the Singapore workshop service forwards the PAT to Qoder without saving it. Enter the Team ID and Sandbox API key, check the template and function names and copy the browser-generated JSON into FC. Configure the role and trigger as shown in the guide.
+4. Copy the trigger's public HTTPS URL. Paste it into the [event page](https://event.serverless-sandbox.com/#domain) or [request a domain directly with cURL](../shared/PLAYGROUND.en.md#request-a-test-domain). Open the returned URL. The event page is for this event only. The temporary domain is valid for **24 hours**.
 
 ## Deploy from source
 

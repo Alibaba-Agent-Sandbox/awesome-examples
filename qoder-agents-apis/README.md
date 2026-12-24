@@ -18,8 +18,8 @@
 
 1. 等镜像提供方发布 `v0.0.2` 后，在杭州创建 Sandbox 模板，镜像地址填 `fc-e2b-registry.cn-hangzhou.cr.aliyuncs.com/runtime-v2/qoder-agents-apis:v0.0.2`，按图文步骤填写启动命令和就绪检查。
 2. 创建 FC Web 函数，容器镜像填 `cap-demo-public-registry.cn-hangzhou.cr.aliyuncs.com/cap-app/qoder:agents-api-serving-20261216-guides-v1`，使用默认启动模式，监听端口填 `8080`。
-3. 在 FC 中粘贴环境变量 JSON，将三个占位值替换为 Team ID、Sandbox API Key 和个人 PAT。按指南配置执行角色和 HTTP 触发器。
-4. 复制触发器的 HTTPS 公网地址，粘贴到[活动域名申请页](https://event.serverless-sandbox.com/)，或按[终端操作说明](../shared/TRY-IMAGES.md#62-申请并绑定域名)用 cURL 直接申请。打开返回的体验网址。活动页仅限本次活动使用，临时域名有效期为 **24 小时**。
+3. 在[活动页](https://event.serverless-sandbox.com/#config)粘贴个人 PAT，点击「授权并查询模型」后选择模型，也可手动填写 ID。授权查询时，新加坡活动服务仅向 Qoder 转发 PAT，不保存令牌。填写同一 Team 的 ID 和 Sandbox API Key，核对模板名和函数名，复制浏览器生成的 JSON 到 FC。按图文步骤配置执行角色和触发器。
+4. 复制触发器的 HTTPS 公网地址，粘贴到[活动域名申请页](https://event.serverless-sandbox.com/#domain)，或按[终端操作说明](../shared/TRY-IMAGES.md#62-申请并绑定域名)用 cURL 直接申请。打开返回的体验网址。活动页仅限本次活动使用，临时域名有效期为 **24 小时**。
 
 ## 从源码部署
 
