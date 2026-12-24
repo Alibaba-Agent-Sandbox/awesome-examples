@@ -22,6 +22,7 @@ const workshop = 'https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs
 const downloads = {
   'qoder-env.json': 'https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com/qoder/20261222/qoder-image-env.json',
   'qoder-role-trust.json': workshop + 'qoder-role-trust.json',
+  'qoder-role-event.json': workshop + 'qoder-role-event.json',
   'qoder-role-demo.json': workshop + 'qoder-role-demo.json',
   'qoder-role-minimal.json': workshop + 'qoder-role-minimal.json',
   'qoder-role-workshop.json': workshop + 'qoder-role-workshop.json',
@@ -82,7 +83,7 @@ for (const name of guides) {
   const content = body.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, '');
   const start = content.indexOf('<h2'), intro = content.slice(0, start), chapters = content.slice(start);
   const style = name === 'QUICKSTART' ? 'quickstart' : name === 'TRY-IMAGES' ? 'long-guide full-guide' : 'long-guide';
-  if (deploy && chapters.split('<!-- qoder-role -->').length !== 2) throw new Error(`${name} needs one policy builder`);
+  if (name === 'TRY-IMAGES' && chapters.split('<!-- qoder-role -->').length !== 2) throw new Error(`${name} needs one policy builder`);
   const script = deploy ? '<script defer src="copy-env.js"></script>' : '';
   const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="stylesheet" href="guide.css">${script}</head><body class="${style}"><header class="cover"><span>AGENT SANDBOX · AGENTS API</span><h1>${escape(title)}</h1>${intro}</header>${toc}<main>${chapters.replace('<!-- qoder-role -->', roleBuilder)}</main></body></html>\n`;
   files.set(`${name}.html`, Buffer.from(html));
