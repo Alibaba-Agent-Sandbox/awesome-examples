@@ -2,7 +2,7 @@
   "name": "agent-api-examples-tests",
   "private": true,
   "scripts": {
-    "test:ui": "node tests/playground.cjs && node tests/playground_live.cjs && node tests/event_domain.cjs",
+    "test:ui": "node tests/playground.cjs && node tests/playground_live.cjs && node tests/event_domain.cjs && node tests/workshop_play.cjs",
     "check:ui-vendor": "node scripts/build_ui_vendor.cjs --check"
   },
   "devDependencies": {

@@ -196,6 +196,10 @@ dialog input { width: 100%; font-size: 12px; }
   .topbar { flex-basis: 54px; padding: 0 14px; }
   .brand { font-size: 14px; gap: 8px; }
   .brand small, .connection { display: none; }
+  .workshop .connection { display: flex; gap: 4px; }
+  .workshop .brand-icon { display: none; }
+  .workshop .topbar, .workshop .top-actions { gap: 6px; }
+  .workshop .topbar { padding: 0 8px; }
   .sidebar { padding: 3px 10px; }
   main { padding: 10px; gap: 8px; }
   #playground-view, #docs-view, #guide-view { gap: 8px; }

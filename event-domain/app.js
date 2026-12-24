@@ -15,7 +15,7 @@ const originPattern = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.cn-hangz
 const previewPattern = /^https?:\/\/([a-z0-9-]{1,63}\.fcv3\.\d{8,20}\.cn-hangzhou\.fc\.devsapp\.net)\/ui$/;
 const unknown = "暂时无法确认申请结果。请先到 FC 的「域名管理」核对绑定，再决定是否重新申请。";
 
-submit.disabled = false;
+document.getElementById("play").disabled = submit.disabled = false;
 endpoint.addEventListener("input", () => {
   if (endpoint.readOnly) return;
   endpoint.removeAttribute("aria-invalid");
@@ -27,9 +27,25 @@ endpoint.addEventListener("input", () => {
   submit.disabled = false;
 });
 
+function openPlayground(address) {
+  const tab = window.open("/play", "_blank");
+  if (!tab) {
+    error.textContent = "浏览器拦截了新标签页。请允许此网站打开弹窗后再点击「在线体验」。";
+    return;
+  }
+  // Hand off only the trigger origin to this tab, never the configuration form or secrets.
+  const ready = event => {
+    if (event.origin !== location.origin || event.source !== tab || event.data !== "workshop-ready") return;
+    window.removeEventListener("message", ready);
+    clearTimeout(timer);
+    tab.postMessage({endpoint: new URL(address).origin}, location.origin);
+  };
+  window.addEventListener("message", ready);
+  const timer = setTimeout(() => window.removeEventListener("message", ready), 30000);
+}
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (submit.disabled) return;
   const address = endpoint.value.trim();
   if (!originPattern.test(address)) {
     endpoint.setAttribute("aria-invalid", "true");
@@ -37,6 +53,12 @@ form.addEventListener("submit", async event => {
     endpoint.focus();
     return;
   }
+  if (event.submitter !== submit) {
+    error.textContent = "";
+    openPlayground(address);
+    return;
+  }
+  if (submit.disabled) return;
   submit.disabled = endpoint.readOnly = true;
   submit.setAttribute("aria-busy", "true");
   label.textContent = "正在申请…";
@@ -276,6 +298,9 @@ pat.addEventListener("input", resetModels);
 settings.addEventListener("input", () => {
   notice(configStatus);
   byId("switch-warning").hidden = byId("ui-on").checked && byId("domain-on").checked;
+  byId("switch-warning").textContent = byId("ui-on").checked
+    ? "仍可在线体验。如需独立链接，请开启「允许申请域名」。"
+    : "在线体验和申请域名都需要开启「体验页」。";
 });
 
 lookup.addEventListener("click", async () => {

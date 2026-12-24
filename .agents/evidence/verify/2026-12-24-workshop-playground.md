@@ -1,0 +1,9 @@
+# Workshop Playground verification
+
+Base be268fe2. See [issue 47](https://github.com/Alibaba-Agent-Sandbox/awesome-examples/issues/47) and the [decision record](../../notes/2026-12-24-workshop-playground.md).
+
+- PASS. `python -m unittest discover -s tests -v` ran 53 tests including native Codex with its local protocol fixture. The workshop handler tests cover the session operations in the current OpenAPI file, the route and origin restrictions, 1 MiB binary input/output, rejection of redirects, request IDs, and failed writes without replay.
+- PASS. `npm run test:ui` exercised the shared Playground, the local HTTP worker and the workshop in Chrome. The new packaged-site test covers both transports with simulated participant replies, handoff isolation, keyboard and button activation, failed configuration, sending, Markdown, file download, HTTP history, release and a lost creation response. The existing domain, video, guide and environment form tests passed.
+- PASS. `python scripts/check_docs.py`, `python scripts/build_ui_reference.py --check`, `node scripts/build_ui_guides.cjs --check`, `npm run check:ui-vendor` and `git diff --check`.
+- PASS. `python scripts/package_event.py OUTPUT_DIR` produced the reproducible event archive. The Singapore function code was updated and downloaded again. Its SHA-256 prefix matched 37bdc8c21476c1a5. The handler and environment were unchanged. The existing guide assets matched the previous archive and no video was bundled.
+- PASS. Chrome on the public event site opened a new tab, read the existing test Qoder function's configuration directly, then succeeded via the deployed relay when direct access was blocked in the browser. Both paths returned 200. No domain or session request was sent. Checked the reference, guide, and layouts from 320 to 1280 pixels. Real inference, billable Sandbox creation and participant-specific policies were outside this read-only cloud check.

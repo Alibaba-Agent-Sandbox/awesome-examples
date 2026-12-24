@@ -2,6 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const ROOT = '/v1/agents/sessions';
+const workshop = window.workshopTransport;
 const state = {session: '', running: false, busy: false, poll: 0, generation: 0,
   agent: '', turns: [], items: [], events: [], latest: null, unavailable: false, needsSync: false, lastChecked: 0, pollMessage: '', observation: null,
   history: [], historyTotal: 0, selectedRequest: null, submissions: new Map(),
@@ -22,24 +23,29 @@ function notice(text, error = false) {
   $('notice').hidden = !text;
 }
 function controls() {
-  $('create-session').disabled = state.busy;
-  $('resume-open').disabled = state.busy;
-  $('session-select').disabled = state.busy;
+  const disabled = state.busy || !!(workshop && !state.agent);
+  $('create-session').disabled = disabled;
+  $('resume-open').disabled = disabled;
+  $('session-select').disabled = disabled;
   $('session-select').value = state.session;
-  $('send-task').disabled = state.running || state.busy || state.unavailable;
+  $('send-task').disabled = state.running || disabled || state.unavailable;
   $('delete-session').hidden = !state.session;
   $('delete-session').disabled = state.busy;
   $('refresh-session').disabled = !state.session || state.busy;
-  $('upload').disabled = state.running || state.busy;
+  $('upload').disabled = state.running || disabled;
   $('cancel-turn').hidden = !state.running;
   $('cancel-turn').disabled = state.busy;
-  $('api-send').disabled = state.busy;
+  $('api-send').disabled = disabled;
   $('composer-hint').textContent = state.session ? 'Ctrl / ⌘ + Enter 发送' : '首条消息将创建计费 Sandbox';
   document.querySelectorAll('.file-remove').forEach(b => { b.disabled = state.busy || state.running; });
-  if ($('sample-task')) $('sample-task').disabled = state.busy || state.running;
+  if ($('sample-task')) $('sample-task').disabled = disabled || state.running;
+  if (workshop) {
+    $('copy-curl').disabled = disabled;
+    document.querySelectorAll('[data-example]').forEach(button => { button.disabled = disabled; });
+  }
 }
 async function action(fn) {
-  if (state.busy) return;
+  if (state.busy || (workshop && !state.agent)) return;
   state.busy = true; controls(); notice('');
   try { await fn(); }
   catch (error) { notice(error.message, true); }
@@ -112,8 +118,10 @@ async function request(method, path, body, options = {}) {
   requestRows();
   let response, value;
   try {
-    response = await fetch(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(45000)});
+    const send = workshop ? workshop.send : fetch;
+    const creating = workshop && path === ROOT && method === 'POST';
+    response = await send(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(creating ? 100000 : 45000)});
     if (options.binary && response.ok) value = await response.blob();
     else {
       const raw = await response.text();
@@ -131,7 +139,9 @@ async function request(method, path, body, options = {}) {
   }
   if (!response.ok) {
     if (value?.error?.code === 'sandbox_cleanup_pending' && value.id && !state.session) setSession(value.id, '清理待完成');
-    const error = new Error(`HTTP ${response.status} · ${value?.error?.code || '请求失败'}`);
+    const uncertain = workshop && method !== 'GET' && response.status >= 500;
+    const hint = uncertain ? ' 操作可能已生效，请先到 Sandbox 控制台核对实例，避免重复创建。' : '';
+    const error = new Error(`HTTP ${response.status} · ${value?.error?.code || '请求失败'}` + hint);
     error.status = response.status; throw error;
   }
   return value;
@@ -417,10 +427,17 @@ $('http-open').onclick = () => openRequest();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).close());
 async function loadConfig() {
   try {
-    const config = await request('GET', '/ui/config'); state.agent = config.agent;
+    const config = await request('GET', '/ui/config');
+    if (workshop && config?.agent !== 'qoder') throw new Error('该地址没有返回 Qoder 配置。');
+    state.agent = config.agent;
     $('agent-name').textContent = names[config.agent] || config.agent;
-    $('connection-label').textContent = '已连接'; $('connection-dot').classList.add('online');
-  } catch (error) { $('connection-label').textContent = '连接失败'; notice(error.message, true); }
+    $('connection-label').textContent = workshop ? workshop.label : '已连接';
+    $('connection-dot').classList.add('online');
+  } catch (error) {
+    $('connection-label').textContent = '连接失败';
+    $('agent-name').textContent = '未连接';
+    notice(error.message + (workshop ? ' 请返回活动页核对触发器地址、无需认证和 AGENTS_API_UI_ENABLED=true。' : ''), true);
+  } finally { controls(); }
 }
 $('create-session').onclick = () => action(async () => {
   if (state.session) setSession('');
@@ -589,7 +606,7 @@ $('api-form').onsubmit = e => { e.preventDefault(); action(async () => {
 }); };
 $('copy-curl').onclick = () => action(async () => {
   const r = referenceRequest(), quote = text => "'" + text.replaceAll("'", "'\\''") + "'";
-  let curl = `curl -X ${r.method} ${quote(location.origin + r.path)}`;
+  let curl = `curl -X ${r.method} ${quote((workshop?.origin || location.origin) + r.path)}`;
   if (r.idempotency) curl += ` \\\n  -H ${quote('Idempotency-Key: ' + r.idempotency)}`;
   for (const [name, value] of Object.entries(r.headers)) curl += ' -H ' + quote(name + ': ' + value);
   if (r.body !== undefined) curl += ` \\\n  -H 'Content-Type: application/json' \\\n  --data ${quote(JSON.stringify(r.body))}`;
@@ -601,7 +618,7 @@ async function loadReference() {
   if (!response.ok) throw new Error('API 文档加载失败。');
   state.spec = await response.json(); let first;
   for (const [path, item] of Object.entries(state.spec.paths)) for (const method of ['get', 'post', 'delete', 'put', 'patch']) {
-    if (!item[method]) continue;
+    if (!item[method] || (workshop && path === '/v1/agents/preview-domain')) continue;
     const op = {path, method, data: item[method]}, button = node('button', undefined, 'operation-button');
     button.append(node('span', method.toUpperCase(), 'method ' + method), node('span', op.data.summary));
     button.onclick = () => selectOperation(op, button); $('operations').append(button); if (!first) first = button;

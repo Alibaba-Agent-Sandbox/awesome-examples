@@ -99,6 +99,121 @@ class EventModelTests(unittest.TestCase):
             self.assertEqual(self.invoke(failure)[0], 504 if isinstance(failure, TimeoutError) else 502)
 
 
+class EventPlayTests(unittest.TestCase):
+    root = "/v1/agents/sessions"
+    session = root + "/sbx-session." + "a" * 32
+    file = session + "/files/file_" + "b" * 32
+    artifact = session + "/artifacts/art_" + "c" * 32
+    turn = session + "/turns/turn_" + "d" * 32
+
+    def invoke(self, payload, upstream=None, *, encoded=False, **changes):
+        body = json.dumps({"endpoint": ENDPOINT + "/", "method": "GET", "path": "/ui/config", **payload})
+        event = {"rawPath": "/api/play", "requestContext": {"http": {"method": "POST"}},
+                 "headers": {"Origin": ORIGIN, "Content-Type": "application/json; charset=utf-8",
+                             "Cookie": "private-marker", "Authorization": "private-marker"},
+                 "isBase64Encoded": encoded,
+                 "body": base64.b64encode(body.encode()).decode() if encoded else body, **changes}
+        with patch.dict(os.environ, EVENT_ORIGIN=ORIGIN), patch("http.client.HTTPSConnection") as connect:
+            conn = connect.return_value
+            conn.getresponse.side_effect = [upstream]
+            result = page.handler(json.dumps(event), None)
+        if upstream is None:
+            connect.assert_not_called()
+            self.assertGreaterEqual(result["statusCode"], 400)
+            self.assertIsInstance(json.loads(result["body"])["error"]["code"], str)
+        else:
+            creating = payload.get("method") == "POST" and payload.get("path") == self.root
+            connect.assert_called_once_with(HOST, timeout=90 if creating else 40)
+            conn.request.assert_called_once()
+            conn.close.assert_called_once()
+            self.sent = conn.request.call_args
+            self.assertNotIn("private-marker", repr(self.sent))
+        self.assertEqual(result["headers"]["Cache-Control"], "no-store")
+        self.assertNotIn("private-marker", repr(result))
+        return result
+
+    def test_config_and_all_session_operations(self):
+        self.assertEqual(json.loads(self.invoke({}, response(200, CONFIG))["body"]), CONFIG)
+        self.assertEqual(self.sent.args, ("GET", "/ui/config"))
+        self.assertEqual(self.sent.kwargs, {"headers": {}, "body": None})
+        ids = {"session_id": self.session.split("/")[-1], "turn_id": self.turn.split("/")[-1],
+               "file_id": self.file.split("/")[-1], "artifact_id": self.artifact.split("/")[-1]}
+        paths = json.loads((source.parents[1] / "shared/serving/ui/openapi.json").read_text())["paths"]
+        for template, methods in paths.items():
+            if not template.startswith(self.root):
+                continue
+            path = template.format(**ids)
+            for method in methods.keys() - {"parameters"}:
+                with self.subTest(method=method, path=path):
+                    error = {"error": {"code": "session_not_found"}}
+                    result = self.invoke({"path": path, "method": method.upper()}, response(404, error))
+                    self.assertEqual(self.sent.args, (method.upper(), path))
+                    self.assertEqual((result["statusCode"], json.loads(result["body"])), (404, error))
+        for path in (self.turn + "/events?limit=100&order=desc",
+                     self.session + "/artifacts?after=art_abc&environment_id=sbx-1"):
+            self.invoke({"path": path}, response(200, {"object": "list", "data": []}))
+            self.assertEqual(self.sent.args, ("GET", path))
+
+    def test_message_preserves_inner_request_ids_and_key(self):
+        headers = {"Idempotency-Key": "first-send", "OpenAI-Beta": "agents=v1"}
+        body = {"events": [{"type": "agent.session.input.message", "input": [{"text": "测试"}]}]}
+        fc_id, request_id = "1-654321ab-012345-6789abcdef01", "req_" + "e" * 32
+        result = self.invoke({"path": self.session + "/events", "method": "POST", "body": body, "headers": headers},
+                             response(202, {"id": "turn"}, {"X-Fc-Request-Id": fc_id, "X-Request-ID": request_id,
+                                                          "Set-Cookie": "private-marker"}))
+        self.assertEqual(self.sent.kwargs["headers"], {**headers, "Content-Type": "application/json"})
+        self.assertEqual(json.loads(self.sent.kwargs["body"]), body)
+        self.assertEqual(result["statusCode"], 202)
+        self.assertEqual(result["headers"]["X-Workshop-Fc-Id"], fc_id)
+        self.assertEqual(result["headers"]["X-Workshop-Request-Id"], request_id)
+        result = self.invoke({}, response(200, CONFIG, {"X-Request-ID": fc_id}))
+        self.assertEqual(result["headers"]["X-Workshop-Request-Id"], fc_id)
+
+    def test_full_size_file_upload_and_binary_download(self):
+        content = bytes(range(256)) * 4096
+        body = {"content_base64": base64.b64encode(content).decode(), "path": "input.bin"}
+        result = self.invoke({"method": "POST", "path": self.session + "/files", "body": body},
+                             response(201, {"id": "file"}), encoded=True)
+        self.assertEqual(result["statusCode"], 201)
+        self.assertEqual(json.loads(self.sent.kwargs["body"]), body)
+        for path in (self.artifact + "/content", self.file + "/content", self.turn + "/artifacts/result.md"):
+            upstream = response(200, content, {"Content-Type": "application/octet-stream",
+                                               "Content-Disposition": "private-marker", "X-Request-ID": "private-marker"})
+            result = self.invoke({"path": path}, upstream)
+            self.assertTrue(result["isBase64Encoded"])
+            self.assertEqual(base64.b64decode(result["body"], validate=True), content)
+            self.assertEqual(result["headers"]["Content-Disposition"], "attachment")
+
+    def test_only_same_origin_session_requests_are_forwarded(self):
+        for changes in ({"requestContext": {"http": {"method": "GET"}}}, {"rawQueryString": "target=X"},
+                        {"headers": {"Origin": "https://outside.example.org", "Content-Type": "application/json"}},
+                        {"headers": {"Origin": ORIGIN, "Content-Type": "text/plain"}},
+                        {"body": "?", "isBase64Encoded": True}, {"body": "[]"}):
+            self.invoke({}, **changes)
+        for endpoint in ("http://" + HOST, ENDPOINT + "/ui", ENDPOINT + ".example.com", "https://other.invalid",
+                         "https://user@" + HOST, ENDPOINT + ":8080", None):
+            self.invoke({"endpoint": endpoint})
+        for path in ("/ui", "/model/example", "/v1/agents/preview-domain", self.session + "/../events",
+                     self.session + "/%2e%2e", self.session + "/items?limit=1&limit=2", self.session + "/files?pat=x",
+                     self.session + "/files?order=asc#fragment", self.turn + "/events?environment_id=test", []):
+            self.invoke({"path": path})
+        for fields in ({"method": "DELETE"}, {"method": "POST", "path": "/v1/agents/preview-domain"},
+                       {"method": []}, {"body": {}}, {"pat": "x"}, {"headers": {"Authorization": "x"}},
+                       {"headers": {"Idempotency-Key": "test"}}, {"headers": {"OpenAI-Beta": "test\n"}}):
+            self.invoke(fields)
+        self.assertEqual(self.invoke({}, body=" " * (2 * 1024 * 1024 + 1))["statusCode"], 413)
+
+    def test_no_redirects_replays_or_html(self):
+        for upstream in (response(307, {}, {"Location": "https://other.example.org"}), TimeoutError(), OSError(),
+                         response(200, b"<html>private-marker</html>"), response(200, [])):
+            result = self.invoke({"method": "POST", "path": self.root, "body": {}}, upstream)
+            self.assertIn(result["statusCode"], (502, 504))
+            self.assertIsInstance(json.loads(result["body"])["error"]["code"], str)
+        for raw, mime in ((b"<html/>", "text/html"), (b"x" * (1024 * 1024 + 1), "application/octet-stream")):
+            result = self.invoke({"path": self.artifact + "/content"}, response(200, raw, {"Content-Type": mime}))
+            self.assertEqual(result["statusCode"], 502)
+
+
 class EventDomainTests(unittest.TestCase):
     def invoke(self, payload, *replies, encoded=False, content_type="application/json", origin=ORIGIN):
         body = json.dumps(payload)

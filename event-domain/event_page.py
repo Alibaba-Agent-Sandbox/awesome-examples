@@ -12,10 +12,12 @@ LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 TRIGGER = re.compile(rf"https://({LABEL}\.cn-hangzhou\.fcapp\.run)/?", re.I | re.ASCII)
 PREVIEW = re.compile(rf"{LABEL}\.fcv3\.[0-9]{{8,20}}\.cn-hangzhou\.fc\.devsapp\.net")
 FC_REQUEST_ID = re.compile(r"1-[0-9a-f]{8}-[0-9a-f]{6}-[0-9a-f]{12}", re.I | re.ASCII)
-SERVING_REQUEST_ID = re.compile(r"req_[0-9a-f]{32}")
+SERVING_REQUEST_ID = re.compile(r"req_[0-9a-f]{32}|" + FC_REQUEST_ID.pattern, re.I | re.ASCII)
 CATALOG_LIMIT = 256 * 1024
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/play": ("play.html", "text/html"),
+    "/play.js": ("play.js", "text/javascript"),
     "/guide": ("guide.html", "text/html"),
     "/guide.css": ("guide.css", "text/css"),
     "/copy-env.js": ("copy-env.js", "text/javascript"),
@@ -44,9 +46,11 @@ DOMAIN_HINTS = {
 }
 
 
-def reply(status, data, mime="application/json", *, guide=False):
+def reply(status, data, mime="application/json", *, guide=False, playground=False):
     ancestors = "'self'" if guide else "'none'"
     media = "; media-src https://agents-api-examples-hz-7b54e2.oss-cn-hangzhou.aliyuncs.com" if mime == "text/html" and not guide else ""
+    if playground:
+        media = "; connect-src 'self' https://*.cn-hangzhou.fcapp.run"
     return {
         "statusCode": status,
         "isBase64Encoded": False,
@@ -175,6 +179,136 @@ def list_models(pat):
     return reply(200, {"models": models})
 
 
+PLAY_LIMIT = 2 * 1024 * 1024
+SESSIONS = "/v1/agents/sessions"
+SESSION = SESSIONS + r"/[a-zA-Z0-9_-]{1,128}\.[0-9a-f]{32}"
+TURN = r"turns/turn_[0-9a-f]{32}"
+FILE = r"(?:files/file_|artifacts/art_)[0-9a-f]{32}"
+COLLECTION = rf"(?:items|files|artifacts|turns|{TURN}/(?:items|events))"
+PLAY_ROUTES = {
+    "GET": re.compile(rf"/ui/config|{SESSION}(?:/(?:{COLLECTION}|{TURN}(?:/artifacts/result\.md)?|{FILE}(?:/content)?))?"),
+    "POST": re.compile(rf"{SESSIONS}|{SESSION}(?:/(?:events|files))?"),
+    "DELETE": re.compile(rf"{SESSION}(?:/{FILE})?"),
+}
+
+
+def play_error(status, code="invalid_play_request"):
+    return reply(status, {"error": {"code": code}})
+
+
+def play_route(method, path):
+    if not isinstance(method, str) or method not in PLAY_ROUTES or not isinstance(path, str):
+        return False
+    route, separator, query = path.partition("?")
+    if not PLAY_ROUTES[method].fullmatch(route):
+        return False
+    if not separator:
+        return True
+    if method != "GET" or not re.fullmatch(rf"{SESSION}/{COLLECTION}", route):
+        return False
+    keys = {"limit", "order", "after"}
+    if route.endswith("/artifacts"):
+        keys.add("environment_id")
+    for pair in query.split("&"):
+        key, _, value = pair.partition("=")
+        if key not in keys or not re.fullmatch("[a-zA-Z0-9_-]{1,128}", value):
+            return False
+        keys.remove(key)
+    return True
+
+
+def play_response(response, path):
+    status = response.status
+    if not (200 <= status < 300 or 400 <= status < 600):
+        return play_error(502, "play_invalid_response")
+    download = status == 200 and path.endswith(("/content", "/result.md"))
+    limit = 1024 * 1024 if download else 6 * 1024 * 1024
+    raw = response.read(limit + 1)
+    if len(raw) > limit:
+        return play_error(502, "play_response_too_large")
+    if download:
+        mime = (response.getheader("Content-Type") or "").split(";")[0].strip().lower()
+        if mime != "application/octet-stream":
+            return play_error(502, "play_invalid_response")
+        result = reply(status, base64.b64encode(raw).decode("ascii"), mime)
+        result["isBase64Encoded"] = True
+        result["headers"]["Content-Type"] = mime
+        result["headers"]["Content-Disposition"] = "attachment"
+    else:
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            return play_error(502, "play_invalid_response")
+        result = reply(status, data)
+    # The workshop invocation also has its own FC request ID.
+    for header, pattern, target in (
+        ("X-Fc-Request-Id", FC_REQUEST_ID, "X-Workshop-Fc-Id"),
+        ("X-Request-ID", SERVING_REQUEST_ID, "X-Workshop-Request-Id"),
+    ):
+        value = response.getheader(header)
+        if isinstance(value, str) and pattern.fullmatch(value):
+            result["headers"][target] = value
+    return result
+
+
+def play(evt, method):
+    if method != "POST":
+        return play_error(405)
+    incoming = {k.lower(): v for k, v in (evt.get("headers") or {}).items()}
+    origin = os.getenv("EVENT_ORIGIN", "")
+    if not origin.startswith("https://") or incoming.get("origin") != origin:
+        return play_error(403, "play_origin_denied")
+    if incoming.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        return play_error(415)
+    raw = evt.get("body")
+    if evt.get("rawQueryString") or not isinstance(raw, str):
+        return play_error(400)
+    try:
+        if len(raw) > PLAY_LIMIT * 4 // 3 + 4:
+            return play_error(413, "play_request_too_large")
+        raw = base64.b64decode(raw, validate=True) if evt.get("isBase64Encoded") else raw.encode()
+        if len(raw) > PLAY_LIMIT:
+            return play_error(413, "play_request_too_large")
+        payload = json.loads(raw)
+        if not isinstance(payload, dict) or payload.keys() - {"endpoint", "method", "path", "headers", "body"}:
+            return play_error(400)
+        endpoint = payload.get("endpoint")
+        match = isinstance(endpoint, str) and TRIGGER.fullmatch(endpoint)
+        method, path = payload.get("method"), payload.get("path")
+        if not match or not play_route(method, path):
+            return play_error(400)
+        headers = payload.get("headers", {})
+        if not isinstance(headers, dict) or headers.keys() - {"Idempotency-Key", "OpenAI-Beta"}:
+            return play_error(400)
+        for name, value in headers.items():
+            if not isinstance(value, str) or not re.fullmatch(r"[!-~]{1,256}", value):
+                return play_error(400)
+            if name == "Idempotency-Key" and (method != "POST" or not path.endswith("/events")):
+                return play_error(400)
+        body = None
+        if "body" in payload:
+            if method != "POST" or not isinstance(payload["body"], dict):
+                return play_error(400)
+            body = json.dumps(payload["body"], ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+            headers["Content-Type"] = "application/json"
+    except (ValueError, RecursionError):
+        return play_error(400)
+
+    # One request per call. Do not forward browser credentials, follow redirects or retry writes.
+    timeout = 90 if method == "POST" and path == SESSIONS else 40
+    conn = http.client.HTTPSConnection(match[1].lower(), timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers)
+        return play_response(conn.getresponse(), path)
+    except TimeoutError:
+        return play_error(504, "play_timeout")
+    except (OSError, http.client.HTTPException):
+        return play_error(502, "play_unreachable")
+    except (ValueError, RecursionError):
+        return play_error(502, "play_invalid_response")
+    finally:
+        conn.close()
+
+
 def handler(event, context):
     evt = json.loads(event)
     path = evt.get("rawPath")
@@ -182,7 +316,16 @@ def handler(event, context):
     if path in ASSETS and method in ("GET", "HEAD"):
         filename, mime = ASSETS[path]
         body = Path(__file__).with_name(filename).read_text(encoding="utf-8") if method == "GET" else ""
-        return reply(200, body, mime, guide=path == "/guide")
+        return reply(200, body, mime, guide=path == "/guide", playground=path == "/play")
+    if method in ("GET", "HEAD") and path and path.startswith("/ui/") and path != "/ui/":
+        import playground
+        if path in playground.ASSETS:
+            result = playground.asset(path)
+            if method == "HEAD":
+                result["body"] = ""
+            return result
+    if path == "/api/play":
+        return play(evt, method)
     if path not in ("/api/domain", "/api/models"):
         return error(404, "页面不存在。")
     models = path == "/api/models"
