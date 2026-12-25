@@ -97,8 +97,13 @@ class EventPackageTests(unittest.TestCase):
                 for data, name in downloads:
                     self.assertEqual(b64decode(data, validate=True), src.read(name.decode()))
                 links = re.findall(rb'<a [^>]*href="https://[^>]+>', html)
-                self.assertEqual(links, re.findall(rb'<a [^>]*href="https://[^>]+>', source))
-                self.assertTrue(links)
+                self.assertEqual([re.search(rb'href="([^"]+)"', link)[1] for link in links[:4]], [
+                    b"https://qoder.com/users/sign-up",
+                    b"https://account.aliyun.com/register/register.htm",
+                    b"https://myaccount.console.aliyun.com/certificate",
+                    b"https://billing-cost.console.aliyun.com/fortune/fund-management/recharge",
+                ])
+                self.assertEqual(links[4:], re.findall(rb'<a [^>]*href="https://[^>]+>', source))
                 for link in links:
                     self.assertIn(b'target="_blank"', link)
                     self.assertIn(b'rel="noopener noreferrer"', link)

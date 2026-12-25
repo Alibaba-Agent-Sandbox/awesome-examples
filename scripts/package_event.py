@@ -35,8 +35,11 @@ def package(output):
     with ZipFile(GUIDES) as guides:
         # The offline guide already embeds both downloadable JSON files.
         html = guides.read("QUICKSTART.html")
-        if any(html.count(tag) != 1 for tag in (STYLE, SCRIPT, b"</body>")):
+        if any(html.count(tag) != 1 for tag in (STYLE, SCRIPT, b"</h1>", b"</body>")):
             raise ValueError("Unexpected QUICKSTART.html layout")
+        # Keep the workshop account setup in the cover, outside the ten deployment steps.
+        setup = (ROOT / "event-domain/prerequisites.html").read_bytes()
+        html = html.replace(b"</h1>", b"</h1>" + setup)
 
         def image(match):
             name = match[1]

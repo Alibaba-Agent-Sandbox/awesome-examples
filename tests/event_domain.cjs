@@ -39,6 +39,10 @@ async function checkGuideLinks(page, base) {
   const jump = page.locator("#jump");
   await page.locator("#contents button[aria-current]").waitFor({state: "attached"});
   assert.equal(await jump.inputValue(), "0");
+  const setup = guide.getByRole("heading", { name: "前置准备" });
+  assert.equal(await jump.locator("option:checked").innerText(), await setup.innerText());
+  assert.equal(await guide.locator(".cover li").count(), 2);
+  assert(await guide.locator(".cover li").last().getByRole("link", { name: "充值 1 元" }).isVisible());
   await jump.selectOption("4");
   await page.waitForFunction(() => document.querySelector("#contents button[aria-current]").textContent.includes("API Key"));
   assert(await steps.nth(3).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
@@ -61,6 +65,7 @@ async function checkGuideLinks(page, base) {
   });
   const menu = page.locator("#contents button");
   assert.equal(await menu.count(), 11);
+  assert.equal(await menu.first().innerText(), await setup.innerText());
   await menu.nth(7).click();
   await page.waitForFunction(() => document.querySelector("#jump").value === "7");
   assert(await steps.nth(6).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
@@ -77,6 +82,7 @@ async function checkGuideLinks(page, base) {
   await page.click('.steps a[href="#guide"]');
   assert(await steps.nth(6).evaluate(h => Math.abs(h.getBoundingClientRect().top) < 2));
   await menu.first().click();
+  assert(await setup.evaluate(h => h.getBoundingClientRect().top < innerHeight && h.getBoundingClientRect().top >= 0));
   await guide.locator('a[href$="#config"]').click();
   await page.locator("#settings").waitFor();
   assert.equal(await page.inputValue("#team"), "keep-my-team");
