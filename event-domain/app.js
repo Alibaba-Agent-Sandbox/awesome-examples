@@ -147,7 +147,7 @@ reader.addEventListener("load", () => {
   const headings = [...doc.querySelectorAll(".cover, main > h2")];
   const contents = byId("contents");
   const steps = headings.map((heading, i) => {
-    const title = i ? heading.textContent.split("　").at(-1) : "准备环境变量";
+    const title = i ? heading.textContent.split("　").at(-1) : heading.querySelector("h2").textContent;
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.textContent = title;
